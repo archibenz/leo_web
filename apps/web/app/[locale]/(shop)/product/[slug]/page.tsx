@@ -8,7 +8,7 @@ import {storefrontForViewer, wantsEditing} from '../../../../../lib/catalogue/vi
 import {EditorProvider} from '../../../../../components/editor/EditorProvider';
 import EditorUnavailable from '../../../../../components/editor/EditorUnavailable';
 import {CATALOGUE_SLUGS} from '../../../../../lib/generated/product-slugs';
-import {findProductBySlug, whiteProductHref, whitePriceRange} from '../../../../../lib/catalogue/select';
+import {findProductBySlug, selectPdpPeerProducts, whiteProductHref, whitePriceRange} from '../../../../../lib/catalogue/select';
 import {safeJsonLd, buildBreadcrumbJsonLd} from '../../../../../lib/jsonLd';
 import {SITE_URL} from '../../../../../lib/siteUrl';
 import {buildProductMeta} from '../../../../../lib/productMeta';
@@ -24,12 +24,9 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// Остаётся страховкой, но сегодня ничего не решает: ни одна страница
-// не пререндерится (лейаут локали ждёт headers() ради CSP-нонса), каталог
-// приезжает в рантайме, и слаг, которого не было на сборке, спокойно
-// рисуется — проверено на стенде. Тело «не найдено» рисует notFound() ниже,
-// а статус ставит middleware: переписыватель next-intl иначе отдаёт 200.
-export const dynamicParams = false;
+// Product models published after the build may render on the first request.
+// Middleware still limits the paths, and only published API data renders a card.
+export const dynamicParams = true;
 
 // Stock is read per request from a snapshot on disk, so the page must not be
 // frozen at build time. Revalidating every ten minutes keeps it a cached static
@@ -72,12 +69,13 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
   const {locale, slug} = await params;
   const {products} = await getStorefront();
   const product = findProductBySlug(products, slug);
+  if (!product && ['yubka-s-bahromoy', 'bomber-polupalto', 'bomber-iz-zhakkarda', 'bomber-iz-velveta', 'sportivnyy-kostyum-s-vyshivkoy', 'sportivnyy-kostyum-s-lampasami', 'svitshot-s-bantom-na-spine', 'svitshot-s-kruzhevom', 'svitshot-s-kantom', 'svitshot-s-ryushami-na-spine', 'svitshot-s-ryushami-na-rukavah', 'svitshot-s-volanami', 'svitshot-s-tsvetami', 'svitshot-s-gipyurom'].includes(slug)) return {robots: {index: false, follow: false}};
   if (!product) notFound();
   const ru = locale === 'ru';
   const name = ru ? product.ru : product.en;
   const description = ru ? product.descRu : product.descEn;
   const href = whiteProductHref(locale, product);
-  const ogImage = product.image ? `${SITE_URL}${product.image}` : brandCardUrl(locale);
+  const ogImage = product.image ? new URL(product.image, SITE_URL).href : brandCardUrl(locale);
   return {
     title: {absolute: `${name} · REINASLEO`},
     alternates: {
@@ -128,9 +126,8 @@ export default async function WhiteProductSlugPage({params, searchParams}: Props
     '@type': 'Product',
     name: ru ? product.ru : product.en,
     description: ru ? product.descRu : product.descEn,
-    image: [...new Set(images)].map((src) => `${SITE_URL}${src}`),
-    sku: String(product.nm),
-    mpn: String(product.nm),
+    image: [...new Set(images)].map((src) => new URL(src, SITE_URL).href),
+    ...(product.nm == null ? {} : {sku: String(product.nm), mpn: String(product.nm)}),
     brand: {'@type': 'Brand', name: 'REINASLEO'},
     category: ru ? product.ru : product.en,
     material: ru ? product.compositionRu : product.compositionEn,
@@ -169,8 +166,8 @@ export default async function WhiteProductSlugPage({params, searchParams}: Props
     <>
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: safeJsonLd(productJsonLd)}} />
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: safeJsonLd(breadcrumbJsonLd)}} />
-      <EditorProvider editing={view.editing} wantsEdit={view.wantsEdit} brokenDrafts={view.storefront.brokenDrafts}>
-        <WhitePdpShowcase locale={locale} product={product} products={products} sets={sets} onWildberries={onWildberries} />
+      <EditorProvider editing={view.editing} wantsEdit={view.wantsEdit} brokenDrafts={view.storefront.brokenDrafts} locale={locale} products={view.editing ? products : []}>
+        <WhitePdpShowcase locale={locale} product={product} products={selectPdpPeerProducts(product, products, sets)} sets={sets} onWildberries={onWildberries} />
       </EditorProvider>
     </>
   );

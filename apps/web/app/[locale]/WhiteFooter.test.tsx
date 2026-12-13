@@ -39,10 +39,11 @@ describe('WhiteFooter contract', () => {
     expect(fetchMock).toHaveBeenCalledWith('/newsletter', expect.objectContaining({method: 'POST'}));
   });
 
-  it('points the three legal links at their exact addresses', () => {
+  it('points all legal links at their exact addresses', () => {
     render(<WhiteFooter locale="ru" socials={FIXTURE_SOCIALS} />);
 
     expect(screen.getByRole('link', {name: 'privacy'})).toHaveAttribute('href', '/ru/privacy');
+    expect(screen.getByRole('link', {name: 'cookies'})).toHaveAttribute('href', '/ru/cookies');
     expect(screen.getByRole('link', {name: 'offer'})).toHaveAttribute('href', '/ru/offer');
     expect(screen.getByRole('link', {name: 'terms'})).toHaveAttribute('href', '/ru/terms');
   });

@@ -3,6 +3,7 @@ import {headers} from 'next/headers';
 import {safeJsonLd} from '../../../lib/jsonLd';
 import {SITE_URL} from '../../../lib/siteUrl';
 import {brandMeta} from '../../../lib/openGraph';
+import {toCardProduct} from '../../../lib/catalogue/select';
 import {storefrontForViewer, wantsEditing} from '../../../lib/catalogue/viewer';
 import {EditorProvider} from '../../../components/editor/EditorProvider';
 import EditorUnavailable from '../../../components/editor/EditorUnavailable';
@@ -77,9 +78,9 @@ export default async function WhiteVariantPage({params, searchParams}: Props) {
         wantsEdit={view.wantsEdit}
         brokenDrafts={view.storefront.brokenDrafts}
         locale={locale}
-        products={products}
+        products={view.editing ? products : []}
       >
-        <WhiteShowcase locale={locale} featured={featured} hero={hero} setsTeaser={setsTeaser} ticker={ticker} nonce={nonce} />
+        <WhiteShowcase locale={locale} featured={featured.map(toCardProduct)} hero={hero} setsTeaser={setsTeaser} ticker={ticker} nonce={nonce} />
       </EditorProvider>
     </>
   );

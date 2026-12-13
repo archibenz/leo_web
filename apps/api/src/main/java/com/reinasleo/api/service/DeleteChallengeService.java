@@ -7,7 +7,6 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,16 +20,6 @@ import java.util.Optional;
 
 /**
  * R8: одноразовый код подтверждения удаления аккаунта для TG-only пользователей.
- *
- * <p>Старый flow ({@code DELETE /api/auth/me} с credential = telegramId)
- * слабый: telegramId статичен, светится в URL некоторых клиентов, угоняется
- * одним XSS. Новый flow:</p>
- * <ol>
- *   <li>{@code POST /api/auth/me/delete-challenge} — генерим 6 цифр,
- *       сохраняем SHA-256 хеш с TTL 5 минут, отправляем код в TG-бот.</li>
- *   <li>{@code DELETE /api/auth/me} — credential = код, сверяем
- *       {@link MessageDigest#isEqual} по хешу.</li>
- * </ol>
  */
 @Service
 public class DeleteChallengeService {
@@ -45,6 +34,7 @@ public class DeleteChallengeService {
 
     private final TelegramDeleteChallengeRepository repository;
     private final TelegramNotifier telegramNotifier;
+    private final OtpAttemptRecorder otpAttemptRecorder;
 
     private final Counter issuedCounter;
     private final Counter consumedCounter;
@@ -53,9 +43,11 @@ public class DeleteChallengeService {
 
     public DeleteChallengeService(TelegramDeleteChallengeRepository repository,
                                   TelegramNotifier telegramNotifier,
+                                  OtpAttemptRecorder otpAttemptRecorder,
                                   MeterRegistry meters) {
         this.repository = repository;
         this.telegramNotifier = telegramNotifier;
+        this.otpAttemptRecorder = otpAttemptRecorder;
         this.issuedCounter = Counter.builder("reinasleo.delete_challenge.issued").register(meters);
         this.consumedCounter = Counter.builder("reinasleo.delete_challenge.consumed").register(meters);
         this.failedCounter = Counter.builder("reinasleo.delete_challenge.failed")
@@ -77,8 +69,6 @@ public class DeleteChallengeService {
         TelegramDeleteChallenge challenge = repository.findByTelegramId(telegramId)
                 .orElseGet(() -> new TelegramDeleteChallenge(telegramId, codeHash, expiresAt));
 
-        // Существующий вызов перезаписывает код, обнуляет attempts. Это даёт
-        // пользователю запросить новый код, если предыдущий не дошёл.
         challenge.rotate(codeHash, expiresAt);
         repository.save(challenge);
 
@@ -87,11 +77,6 @@ public class DeleteChallengeService {
         log.info("delete_challenge.issued telegram_id={}", telegramId);
     }
 
-    /**
-     * Проверяет код, инкрементит счётчик неудач. После {@link #MAX_ATTEMPTS}
-     * запись помечается просроченной (expires_at в прошлом) — пользователь
-     * вынужден запросить новый код.
-     */
     @Transactional
     public boolean consumeCode(Long telegramId, String providedCode) {
         if (telegramId == null || providedCode == null || providedCode.isBlank()) {
@@ -115,25 +100,13 @@ public class DeleteChallengeService {
 
         if (expired || !hashMatches) {
             if (!expired) {
-                challenge.incrementFailedAttempts();
-                boolean locked = challenge.getFailedAttempts() >= MAX_ATTEMPTS;
-                if (locked) {
-                    challenge.expire();
+                OtpAttemptRecorder.AttemptOutcome outcome =
+                        otpAttemptRecorder.recordDeleteChallengeFailure(challenge.getTelegramId(), MAX_ATTEMPTS);
+                if (outcome == OtpAttemptRecorder.AttemptOutcome.LOCKED) {
                     log.warn("delete_challenge.locked telegram_id={} attempts={}",
                             telegramId, MAX_ATTEMPTS);
-                }
-                try {
-                    repository.save(challenge);
-                } catch (ObjectOptimisticLockingFailureException race) {
-                    // Конкурентный запрос уже инкрементил счётчик: для anti-bruteforce
-                    // безопаснее уронить нашу попытку, чем дать атакующему лишний
-                    // шанс из-за lost update. Юзер увидит тот же 401, что и при
-                    // неверном коде.
-                    return false;
-                }
-                if (locked) {
                     lockedCounter.increment();
-                } else {
+                } else if (outcome == OtpAttemptRecorder.AttemptOutcome.INCREMENTED) {
                     failedCounter.increment();
                 }
             }

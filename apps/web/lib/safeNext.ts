@@ -15,6 +15,18 @@ export function safeNextPath(raw: string | null | undefined, origin: string): st
   } catch {
     return null;
   }
-  if (url.origin !== origin) return null;
+  if (url.origin !== origin || url.pathname.startsWith('//')) return null;
   return url.pathname + url.search + url.hash;
+}
+
+export function safeAnalyticsNextPath(raw: string | null | undefined, origin: string): string | null {
+  if (!raw || /[\\\u0000-\u0020\u007f]/.test(raw)) return null;
+  const next = safeNextPath(raw, origin);
+  if (!next) return null;
+  const normalized = new URL(next, origin);
+  if (normalized.origin !== origin) return null;
+  const {pathname} = normalized;
+  if (pathname !== '/analytics' && !pathname.startsWith('/analytics/')) return null;
+  if (/%|\/\//.test(pathname) || /^\/analytics\/(login|api|_next|_vercel)(\/|$)/.test(pathname)) return null;
+  return next;
 }

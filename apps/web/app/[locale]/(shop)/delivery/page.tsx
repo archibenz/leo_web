@@ -12,8 +12,8 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
   const ru = locale === 'ru';
   const title = `${ru ? 'Доставка и возврат' : 'Delivery & returns'} · REINASLEO`;
   const description = ru
-    ? 'Доставка и возврат по России — как REINASLEO отправляет заказы и оформляет возврат.'
-    : 'Delivery and returns across Russia — how REINASLEO ships orders and handles returns.';
+    ? 'Информация о статусе доставки через сайт и заказах на маркетплейсах REINASLEO.'
+    : 'Information about the status of website delivery and REINASLEO marketplace orders.';
   return {
     title: {absolute: title},
     description,

@@ -8,6 +8,30 @@ import {PRODUCT_SLUGS} from './lib/productSlugs';
 import {CATALOGUE_SLUGS} from './lib/generated/product-slugs';
 import {NextRequest, NextResponse} from 'next/server';
 
+// The holiday cards are published through the catalogue API after the web release.
+// Before publication their paths reach the page but no product data is rendered.
+const HOLIDAY_CATALOGUE_SLUGS = new Set([
+  'barhatnoe-plate-pidzhak',
+  'barhatnoe-plate-s-kruzhevom',
+  'barhatnoe-plate-s-shirokimi-rukavami',
+  'barhatnyy-longsliv-na-odno-plecho',
+  'naryadnye-bryuki-alladiny',
+  'yubka-s-bahromoy',
+  'bomber-polupalto',
+  'bomber-iz-zhakkarda',
+  'bomber-iz-velveta',
+  'sportivnyy-kostyum-s-vyshivkoy',
+  'sportivnyy-kostyum-s-lampasami',
+  'svitshot-s-bantom-na-spine',
+  'svitshot-s-kruzhevom',
+  'svitshot-s-kantom',
+  'svitshot-s-ryushami-na-spine',
+  'svitshot-s-ryushami-na-rukavah',
+  'svitshot-s-volanami',
+  'svitshot-s-tsvetami',
+  'svitshot-s-gipyurom',
+]);
+
 const intlMiddleware = createIntlMiddleware({
   locales,
   defaultLocale,
@@ -97,7 +121,7 @@ const LEGACY_ALIASES: Record<string, string> = {
 // when this list drifts — a new section that is missing here would answer 404 for
 // real content, which is worse than the soft 404 this fixes.
 const ROUTE_SEGMENTS = new Set([
-  'account', 'admin', 'auth', 'bag', 'care', 'contact', 'delivery', 'faq',
+  'account', 'admin', 'auth', 'bag', 'care', 'contact', 'cookies', 'delivery', 'faq',
   'favourites', 'info', 'lookbook', 'offer', 'privacy', 'product', 'sets',
   'shop', 'terms',
 ]);
@@ -115,6 +139,7 @@ function isDeadEnd(pathname: string): boolean {
   if (!first) return false;
   if (!ROUTE_SEGMENTS.has(first)) return true;
   if (UNPOLICED.has(first)) return false;
+  if (first === 'account' && second === 'analytics-access' && deeper.length === 0) return false;
   if (first === 'product') {
     // /product with no slug is the legacy ?p=<key> address, and it has a page.
     if (!second) return false;
@@ -139,7 +164,7 @@ function isDeadEnd(pathname: string): boolean {
     // also what the dev/test stub relies on; production cannot get one, because
     // prebuild exits 1 without an API.
     if (CATALOGUE_SLUGS.size === 0) return false;
-    return !CATALOGUE_SLUGS.has(second);
+    return !CATALOGUE_SLUGS.has(second) && !HOLIDAY_CATALOGUE_SLUGS.has(second);
   }
   return Boolean(second);
 }
@@ -225,6 +250,11 @@ export default function middleware(request: NextRequest) {
     const redirectUrl = new URL(`/${locale}/account`, request.url);
     redirectUrl.searchParams.set('next', pathname + request.nextUrl.search);
     return NextResponse.redirect(redirectUrl);
+  }
+
+  // Cross-app navigation must redirect before the localized shell streams.
+  if (locales.some((locale) => pathname === `/${locale}/admin` || pathname === `/${locale}/admin/`)) {
+    return NextResponse.redirect(new URL('/analytics', request.url));
   }
 
   // Next.js API route handlers (/api/*) must NOT go through next-intl

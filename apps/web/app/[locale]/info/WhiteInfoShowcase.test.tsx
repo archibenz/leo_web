@@ -1,6 +1,7 @@
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen, cleanup} from '@testing-library/react';
 import WhiteInfoShowcase from './WhiteInfoShowcase';
+import WhiteCarePage from '../(shop)/care/page';
 import {NextIntlClientProvider} from 'next-intl';
 import enMessages from '../../../messages/en.json';
 
@@ -61,17 +62,20 @@ function renderInfo(ns: 'delivery' | 'faq' | 'care') {
 }
 
 describe('WhiteInfoShowcase', () => {
-  it('renders the delivery page title and all its sections', async () => {
+  it('explains that site delivery is pending and directs marketplace buyers to their order', async () => {
     renderInfo('delivery');
     expect(await screen.findByRole('heading', {level: 1, name: /delivery & returns/i})).toBeInTheDocument();
-    expect(screen.getByText('Timing')).toBeInTheDocument();
-    expect(screen.getByText('Returns')).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', {level: 2}).length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText(/delivery through the website is not yet available/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', {level: 2, name: 'Marketplace orders'})).toBeInTheDocument();
+    expect(screen.getByText(/check your order on the marketplace/i)).toBeInTheDocument();
   });
 
-  it('renders the care page from its own namespace', async () => {
-    renderInfo('care');
+  it('links model-specific care and lets buyers contact the team', async () => {
+    render(await WhiteCarePage({params: Promise.resolve({locale: 'en'})}));
     expect(await screen.findByRole('heading', {level: 1, name: /garment care/i})).toBeInTheDocument();
-    expect(screen.getByText('Linen')).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: 'Fitted blazer coat'})).toHaveAttribute('href', '/en/product/palto-pidzhak-pritalennoe');
+    expect(screen.getByText('Dry clean only.')).toBeInTheDocument();
+    expect(screen.getByText(/30 °C/)).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: 'Contact our team'})).toHaveAttribute('href', '/en/contact');
   });
 });

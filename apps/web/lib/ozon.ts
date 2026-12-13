@@ -12,6 +12,8 @@
 // link), identical everywhere, and never rotates — while a build that forgot to
 // source the env would keep working and quietly stop being counted, which is the
 // exact failure this prefix exists to prevent.
+import {OZON_VARIANTS} from './ozonVariants';
+
 const VENDOR_PREFIX = 'vendor_org_806467';
 
 // Product key (see app/[locale]/products.ts) → the card's address on Ozon.
@@ -32,15 +34,20 @@ const OZON_LINKS: Record<number, string> = {
   18: 'https://www.ozon.ru/product/5280181693/',
   // Юбка-карандаш с кружевом — чёрная, 4 размера
   5: 'https://www.ozon.ru/product/5282174758/',
-  // The three below are the AW26 pieces that went on sale on Ozon first —
-  // taken from /v4/product/info/stocks on 2026-08-31, black/white cards.
-  // Юбка мини плиссе замшевая — чёрная
-  22: 'https://www.ozon.ru/product/5720617404/',
-  // Юбка плиссе длинная с кружевом — чёрная
-  23: 'https://www.ozon.ru/product/5722826062/',
-  // Рубашка с баской — белая
-  24: 'https://www.ozon.ru/product/5723070488/',
 };
+
+export function isOzonOnly(key: number): boolean {
+  return key >= 25 && key <= 29;
+}
+
+export function isMultiMarketplaceOnly(key: number): boolean {
+  return key >= 30 && key <= 43;
+}
+
+export function hasOzonVariants(key: number, color?: string): boolean {
+  const variants = OZON_VARIANTS[key];
+  return color === undefined ? Boolean(variants) : Boolean(variants?.[color] && Object.keys(variants[color]).length);
+}
 
 function isOzonUrl(url: URL): boolean {
   return url.protocol === 'https:' && (url.hostname === 'ozon.ru' || url.hostname.endsWith('.ozon.ru'));
@@ -71,20 +78,34 @@ export function buildOzonLink(raw: string, {campaign, content}: {campaign: strin
   return url.toString();
 }
 
+export function ozonDefaultSize(key: number, color: string): string | undefined {
+  const sizes = OZON_VARIANTS[key]?.[color];
+  if (key >= 34 && key <= 43) return sizes?.S ? 'S' : undefined;
+  return ['S', 'OS', 'XS', 'M', 'L', 'XL'].find((size) => sizes?.[size]);
+}
+
 // `utm_content` carries the slug so the report separates the garments instead of
 // lumping every click under one site-wide campaign.
-export function ozonProductUrl(product: {key: number; slug: string}): string | null {
+export function ozonProductUrl(product: {key: number; slug: string}, color?: string, size?: string | null): string | null {
+  const colors = OZON_VARIANTS[product.key];
+  if (colors) {
+    const sizes = color ? colors[color] : undefined;
+    if (!sizes) return null;
+    const targetSize = size ?? (color ? ozonDefaultSize(product.key, color) : undefined);
+    const sku = targetSize ? sizes[targetSize] : undefined;
+    return sku ? buildOzonLink(`https://www.ozon.ru/product/${sku}/`, {campaign: 'product', content: product.slug}) : null;
+  }
   const raw = OZON_LINKS[product.key];
   if (!raw) return null;
   return buildOzonLink(raw, {campaign: 'product', content: product.slug});
 }
 
 export function hasOzonListing(key: number): boolean {
-  return Boolean(OZON_LINKS[key]);
+  return Boolean(OZON_LINKS[key] || OZON_VARIANTS[key]);
 }
 
 // Which garments are on Ozon at all. The list is maintained by hand, so this
 // exists to let it be checked against the catalogue rather than drift out of it.
 export function ozonListedKeys(): number[] {
-  return Object.keys(OZON_LINKS).map(Number);
+  return [...Object.keys(OZON_LINKS), ...Object.keys(OZON_VARIANTS)].map(Number);
 }

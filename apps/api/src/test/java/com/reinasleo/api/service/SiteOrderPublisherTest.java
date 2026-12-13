@@ -103,6 +103,7 @@ class SiteOrderPublisherTest {
         registry.add("app.analytics.ingest-url",
                 () -> "http://127.0.0.1:" + SERVER.getAddress().getPort() + "/api/v1/ingest");
         registry.add("app.analytics.ingest-secret", () -> SECRET);
+        registry.add("yookassa.enabled", () -> "true");
     }
 
     @MockBean private YooKassaClient yooKassa;

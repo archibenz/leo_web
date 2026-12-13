@@ -1,0 +1,22 @@
+.panel.panel { padding-bottom: 0; }
+/* The close control stays outside the one scrolling area at every height. */
+.rail { display: block; flex: none; }
+.scroller { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.panel .nav { flex: 1 0 auto; min-height: auto; overflow: visible; }
+.primary { flex: 1; }
+.primary > a { flex: 1 0 44px; }
+.secondary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.bottom { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+
+@media (max-width: 767px) {
+  .brand { padding-top: 4px; padding-bottom: 4px; }
+  .brandMarks { gap: 8px; }
+  .brandIcon { width: 24px; height: 24px; }
+  .brandName { height: 17px; }
+  .brandRule { margin-top: 6px; }
+  .greeting { margin-top: 8px; gap: 6px; }
+  .accountButton { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+  .primary { padding-top: 0; padding-bottom: 4px; }
+  .secondary { padding-top: 0; padding-bottom: 0; }
+  .bottom { margin-top: 0; padding-top: 0; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}

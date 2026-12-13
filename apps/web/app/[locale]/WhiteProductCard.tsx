@@ -1,17 +1,16 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {useWhiteBag} from '../../hooks/useWhiteBag';
 import {useWhiteFavourites} from '../../hooks/useWhiteFavourites';
 import {WHITE_SIZES, whiteInStock, whiteAvailability, whiteProductHref, whitePrice, whitePriceRange} from '../../lib/catalogue/select';
 import type {WhiteProduct} from '../../lib/catalogue/types';
-import {hasOzonListing} from '../../lib/ozon';
+import {hasOzonListing, isMultiMarketplaceOnly, isOzonOnly} from '../../lib/ozon';
 import {trackSiteEvent} from '../../lib/siteEvents';
 import {MUTED, SIGNAL, HAIR} from './wv-palette';
-import {WHITE_LQIP} from './products-lqip';
 import {WhiteFavHeart} from './wv-icons';
 
 // Variant 2 "White" — shared product card for the landing edit, the shop grid
@@ -30,6 +29,8 @@ export default function WhiteProductCard({
   quickAdd = false,
   rise = false,
   priority = false,
+  eager = false,
+  imageSizes,
   bleed = false,
   hideFav = false,
   // From the marketplace snapshot on the server: this piece is nowhere to buy.
@@ -41,6 +42,8 @@ export default function WhiteProductCard({
   quickAdd?: boolean;
   rise?: boolean;
   priority?: boolean;
+  eager?: boolean;
+  imageSizes?: string;
   bleed?: boolean;
   hideFav?: boolean;
   soldOut?: boolean;
@@ -51,8 +54,28 @@ export default function WhiteProductCard({
   const favourited = has(product.key);
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState(false);
+  const [revealAlt, setRevealAlt] = useState(false);
+  const [altLoaded, setAltLoaded] = useState(false);
+  const altSrc = product.gallery?.[0];
+
+  useEffect(() => {
+    setAltLoaded(false);
+  }, [altSrc]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const focusFrame = useRef<number | null>(null);
+  const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (focusFrame.current !== null) window.cancelAnimationFrame(focusFrame.current);
+    if (addedTimer.current !== null) clearTimeout(addedTimer.current);
+  }, []);
+
+  const closePanel = useCallback(() => {
+    setOpen(false);
+    if (focusFrame.current !== null) window.cancelAnimationFrame(focusFrame.current);
+    focusFrame.current = window.requestAnimationFrame(() => triggerRef.current?.focus({preventScroll: true}));
+  }, []);
 
   const fmt = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
   const range = whitePriceRange(product);
@@ -60,10 +83,12 @@ export default function WhiteProductCard({
   const href = whiteProductHref(locale, product);
   // No price anywhere yet — the piece is preorder-only. The card labels it
   // instead of pricing it, and the quick-add strip says so too.
-  const preorderOnly = product.price == null;
+  const ozonOnly = isOzonOnly(product.key);
+  const marketplaceOnly = ozonOnly || isMultiMarketplaceOnly(product.key);
+  const preorderOnly = product.price == null && !marketplaceOnly;
   const inStock = !preorderOnly && whiteInStock(product);
   const onOzon = hasOzonListing(product.key);
-  const availability = whiteAvailability(product, {onOzon, onWb: !soldOut});
+  const availability = whiteAvailability(product, {onOzon, onWb: !soldOut, allowOzonWithoutPrice: marketplaceOnly});
 
   // ESC closes the panel; a click outside closes it. Focus returns to the
   // trigger so keyboard users are never stranded inside a collapsed panel.
@@ -71,8 +96,7 @@ export default function WhiteProductCard({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
-        triggerRef.current?.focus();
+        closePanel();
       }
     };
     const onDown = (e: MouseEvent) => {
@@ -84,12 +108,13 @@ export default function WhiteProductCard({
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
     };
-  }, [open]);
+  }, [open, closePanel]);
 
   const openPanel = () => {
     setOpen(true);
     // Move focus into the panel once it has painted.
-    window.requestAnimationFrame(() => {
+    if (focusFrame.current !== null) window.cancelAnimationFrame(focusFrame.current);
+    focusFrame.current = window.requestAnimationFrame(() => {
       panelRef.current?.querySelector<HTMLButtonElement>('button[data-size]')?.focus();
     });
   };
@@ -114,17 +139,21 @@ export default function WhiteProductCard({
       slug: product.slug,
       image: primary?.image ?? product.image,
     });
-    setOpen(false);
+    closePanel();
     setAdded(true);
-    // Return focus after the trigger re-renders, then clear the confirmation.
-    window.requestAnimationFrame(() => triggerRef.current?.focus());
-    window.setTimeout(() => setAdded(false), 1600);
+    if (addedTimer.current !== null) clearTimeout(addedTimer.current);
+    addedTimer.current = setTimeout(() => setAdded(false), 1600);
   };
 
   const riseCls = rise ? `wv-rise wv-delay-${(index % 3) + 1}` : '';
 
   return (
-    <div className={`wv-card group relative block ${riseCls}`}>
+    <div
+      className={`wv-card group relative block ${riseCls}`}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch' && !revealAlt && altSrc) setRevealAlt(true);
+      }}
+    >
       {/* The trigger's aria-label is a stable function name ("Quick add {name}"),
           so its visible "Added ✓" swap isn't announced — this polite status is. */}
       <span role="status" aria-live="polite" className="sr-only">
@@ -145,23 +174,22 @@ export default function WhiteProductCard({
           alt={name}
           fill
           priority={priority}
-          loading={priority ? 'eager' : 'lazy'}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px"
-          placeholder={WHITE_LQIP[product.image] ? 'blur' : 'empty'}
-          blurDataURL={WHITE_LQIP[product.image]}
+          loading={priority || eager ? 'eager' : 'lazy'}
+          sizes={imageSizes ?? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px'}
           className="pointer-events-none object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
-        {/* Second view crossfades in on hover where the product carries one —
-            the same alternate-angle reveal the big retail grids use. */}
-        {product.gallery?.[0] && (
+        {/* Second view mounts on hover where the product carries one, avoiding
+            eager downloads for alternate angles before pointer interaction. */}
+        {revealAlt && altSrc && (
           <span className="pointer-events-none absolute inset-0 hidden [@media(hover:hover)]:block">
           <Image
-            src={product.gallery[0]}
+            src={altSrc}
             alt=""
             fill
-            loading="lazy"
-            sizes="(max-width: 1024px) 50vw, 460px"
-            className="pointer-events-none object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:opacity-0"
+            loading="eager"
+            sizes={imageSizes ?? '(max-width: 1024px) 50vw, 460px'}
+            onLoad={() => setAltLoaded(true)}
+            className={`pointer-events-none object-cover opacity-0 transition-opacity duration-500 ease-out ${altLoaded ? 'group-hover:opacity-100' : ''} motion-reduce:transition-none motion-reduce:group-hover:opacity-0`}
           />
           </span>
         )}
@@ -198,7 +226,7 @@ export default function WhiteProductCard({
             {/* Subtle plate so the ink heart stays legible over dark editorial
                 photos — same bg-white/backdrop-blur idiom as the quick-add pill.
                 Near-invisible over light imagery, lifts the glyph over dark. */}
-            <span className="flex h-8 w-8 items-center justify-center [filter:drop-shadow(0_1px_6px_rgba(255,255,255,0.9))]">
+            <span className="flex h-8 w-8 items-center justify-center" style={{filter: 'var(--wv-heart-shadow)'}}>
               <WhiteFavHeart filled={favourited} size={18} />
             </span>
           </button>
@@ -207,7 +235,7 @@ export default function WhiteProductCard({
         {/* Quick Add only appears for a piece the site can actually sell. While
             stock is unknown the bag would be taking an order we cannot fill, so
             the strip says where the garment is bought instead. */}
-        {quickAdd && !open && inStock && (
+        {quickAdd && inStock && (
           <button
             ref={triggerRef}
             type="button"
@@ -215,15 +243,18 @@ export default function WhiteProductCard({
             aria-haspopup="true"
             aria-expanded={open}
             aria-label={t('quickAddNamed', {name})}
-            className="wv-quickadd absolute inset-x-0 bottom-0 z-[5] flex h-11 items-center justify-center bg-white/90 text-[11px] uppercase tracking-[0.2em] backdrop-blur-sm"
+            aria-hidden={open || undefined}
+            tabIndex={open ? -1 : undefined}
+            style={{visibility: open ? 'hidden' : undefined}}
+            className="wv-btn wv-quickadd absolute inset-x-0 bottom-0 z-[5] h-11 px-3"
           >
             {added ? t('added') : t('quickAdd')}
           </button>
         )}
 
         {quickAdd && !inStock && (
-          <span className="wv-quickadd pointer-events-none absolute inset-x-0 bottom-0 z-[5] flex h-11 items-center justify-center bg-white/90 text-[11px] uppercase tracking-[0.2em] backdrop-blur-sm" style={{color: MUTED}}>
-            {preorderOnly ? t('preorder') : availability === 'none' ? t('outOfStock') : onOzon ? t('onlyOnMarketplaces') : t('onlyOnWb')}
+          <span className="wv-quickadd pointer-events-none absolute inset-x-0 bottom-0 z-[5] flex h-11 items-center justify-center text-[11px] uppercase tracking-[0.2em] backdrop-blur-sm" style={{background: 'var(--wv-overlay-bg, rgba(255,255,255,0.9))', color: MUTED}}>
+            {marketplaceOnly ? t(ozonOnly ? 'priceOnOzon' : 'priceOnMarketplaces') : preorderOnly ? t('preorder') : availability === 'none' ? t('outOfStock') : onOzon ? t('onlyOnMarketplaces') : t('onlyOnWb')}
           </span>
         )}
 
@@ -232,14 +263,11 @@ export default function WhiteProductCard({
             ref={panelRef}
             role="group"
             aria-label={t('selectSizeFor', {name})}
-            className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-3 bg-white/95 px-3"
+            className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-3 px-3 backdrop-blur-sm" style={{background: 'var(--wv-overlay-bg, rgba(255,255,255,0.95))'}}
           >
             <button
               type="button"
-              onClick={() => {
-                setOpen(false);
-                triggerRef.current?.focus();
-              }}
+              onClick={closePanel}
               aria-label={t('close')}
               className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center text-[15px] leading-none transition-opacity hover:opacity-60"
               style={{color: MUTED}}
@@ -256,7 +284,7 @@ export default function WhiteProductCard({
                   type="button"
                   data-size={s}
                   onClick={() => pick(s)}
-                  className="h-11 min-w-11 border border-[#e7e2db] px-2 text-[13px] tracking-wide text-[#1c1714] transition-colors hover:border-[#1c1714] hover:bg-[#1c1714] hover:text-white"
+                  className="wv-size-chip h-11 min-w-11 px-2 text-[13px] tracking-wide"
                 >
                   {s}
                 </button>
@@ -274,7 +302,7 @@ export default function WhiteProductCard({
           {product.price == null ? (
             // Preorder-only: there is no number to show, and inventing one
             // would be worse than saying what this actually is.
-            <span className="uppercase tracking-[0.14em]">{t('preorder')}</span>
+            <span className="uppercase tracking-[0.14em]">{t(ozonOnly ? 'priceOnOzon' : marketplaceOnly ? 'priceOnMarketplaces' : 'preorder')}</span>
           ) : range.varies ? (
             // The card cannot know which colour will be picked, and the spread
             // is real money — the red balloon skirt is half the ivory one. Quote

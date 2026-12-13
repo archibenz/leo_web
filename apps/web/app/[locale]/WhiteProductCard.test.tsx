@@ -1,5 +1,5 @@
 import {afterEach, describe, it, expect, vi} from 'vitest';
-import {render, screen, cleanup, waitFor} from '@testing-library/react';
+import {render, screen, cleanup, waitFor, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WhiteProductCard from './WhiteProductCard';
 import {removeWhiteFavourite} from '../../hooks/useWhiteFavourites';
@@ -80,6 +80,20 @@ afterEach(() => {
 });
 
 describe('WhiteProductCard Quick Add', () => {
+  it('uses the catalogue image sizes for both views (mounting alternate on pointer hover) while keeping the default elsewhere', async () => {
+    const user = userEvent.setup();
+    const product = {...PRODUCT, gallery: ['/test-alternate.jpg']};
+    const sizes = '(min-width: 640px) 50vw, calc(50vw - 30px)';
+    const {rerender, container} = renderCard(<WhiteProductCard locale="en" product={product} imageSizes={sizes} />);
+    expect([...container.querySelectorAll('img')].map((image) => image.getAttribute('sizes'))).toEqual([sizes]);
+    await user.hover(container.querySelector('.wv-card')!);
+    expect([...container.querySelectorAll('img')].map((image) => image.getAttribute('sizes'))).toEqual([sizes, sizes]);
+    rerender(<NextIntlClientProvider locale="en" messages={{white: {card: enMessages.white.card}}}><WhiteProductCard locale="en" product={product} /></NextIntlClientProvider>);
+    expect([...container.querySelectorAll('img')].map((image) => image.getAttribute('sizes'))).toEqual([
+      '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px',
+      '(max-width: 1024px) 50vw, 460px',
+    ]);
+  });
   it('does not expose any add control until a size is chosen (no null-size add)', () => {
     renderCard(<WhiteProductCard locale="en" product={PRODUCT} quickAdd />);
     // The card links to the PDP and shows a Quick Add trigger — but nothing is
@@ -120,7 +134,7 @@ describe('WhiteProductCard Quick Add', () => {
       expect(bag[0]!.price).toBe(11900); // sale, not regular 23000
     });
     // Visible confirmation on the trigger…
-    expect(await screen.findByText('Added ✓')).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: /quick add/i})).toHaveTextContent(enMessages.white.card.added);
     // …and a polite status announced to screen readers (the trigger's own
     // accessible name stays the stable "Quick add …" label).
     expect(screen.getByRole('status')).toHaveTextContent(/added to bag/i);
@@ -131,6 +145,20 @@ describe('WhiteProductCard Quick Add', () => {
     expect(screen.queryByRole('button', {name: /quick add/i})).not.toBeInTheDocument();
     // The card is still a link to the product.
     expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
+  });
+
+  it.each(['Escape', 'close button'])('returns focus to Quick Add after dismissing with %s', async (dismissal) => {
+    const user = userEvent.setup();
+    renderCard(<WhiteProductCard locale="en" product={PRODUCT} quickAdd />);
+    await user.click(screen.getByRole('button', {name: /quick add/i}));
+    await waitFor(() => expect(screen.getByRole('button', {name: 'XS'})).toHaveFocus());
+
+    if (dismissal === 'Escape') await user.keyboard('{Escape}');
+    else await user.click(screen.getByRole('button', {name: /close/i}));
+
+    await waitFor(() => expect(screen.getByRole('button', {name: /quick add/i})).toHaveFocus());
+    expect(screen.queryByRole('group', {name: /select size/i})).not.toBeInTheDocument();
+    expect(readBag()).toHaveLength(0);
   });
 });
 
@@ -146,9 +174,26 @@ describe('WhiteProductCard image loading', () => {
     const {container} = renderCard(<WhiteProductCard locale="en" product={PRODUCT} priority />);
     const img = container.querySelector('img');
     expect(img).not.toBeNull();
-    // The card's explicit loading={priority?'eager':'lazy'} resolves to eager
+    // The card's explicit loading={priority||'eager'} resolves to eager
     // (and next/image emits a preload) instead of lazy-deferring above-the-fold.
     expect(img!.getAttribute('loading')).toBe('eager');
+  });
+
+  it('eager-loads the product image when eager is set without priority', () => {
+    const {container} = renderCard(<WhiteProductCard locale="en" product={PRODUCT} eager />);
+    const img = container.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img!.getAttribute('loading')).toBe('eager');
+  });
+
+  it('does not mount the hover alternate image on touch pointerenter', () => {
+    const product = {...PRODUCT, gallery: ['/test-alternate.jpg']};
+    const {container} = renderCard(<WhiteProductCard locale="en" product={product} />);
+    const card = container.querySelector('.wv-card')!;
+    fireEvent.pointerEnter(card, {pointerType: 'touch'});
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    fireEvent.pointerEnter(card, {pointerType: 'mouse'});
+    expect(container.querySelectorAll('img')).toHaveLength(2);
   });
 });
 

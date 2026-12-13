@@ -1,17 +1,17 @@
 'use client';
 
+import Link from '@/components/loading/LoadingLink';
 import {useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {INK, MUTED, HAIR} from './wv-palette';
 import {COOKIE_CONSENT_KEY} from '../../lib/cookieConsent';
 
-// A quiet cookie line: one sentence, the policy link, one button. Shown once —
+// A quiet cookie notice. Shown once —
 // the acknowledgement lives in localStorage, and until the client mounts
 // nothing renders, so the server and first paint agree.
 // Read by anything else pinned to the bottom of the viewport (the PDP's mobile
 // sticky add-to-bag bar) so it can reserve this much space instead of sitting
-// underneath the notice — both are `fixed inset-x-0 bottom-0`, and this one
-// wins the stacking order.
+// underneath the notice, including its floating inset and safe-area padding.
 const HEIGHT_VAR = '--wv-cookie-h';
 
 export default function WhiteCookieNotice({locale}: {locale: string}) {
@@ -38,7 +38,8 @@ export default function WhiteCookieNotice({locale}: {locale: string}) {
     }
     const el = noticeRef.current;
     if (!el) return;
-    const setHeight = () => document.documentElement.style.setProperty(HEIGHT_VAR, `${el.offsetHeight}px`);
+    let active = true;
+    const setHeight = () => { if (active) document.documentElement.style.setProperty(HEIGHT_VAR, `${Math.ceil(el.getBoundingClientRect().height)}px`); };
     setHeight();
     // The Jost UI font loads after first paint; once it applies the notice's
     // two lines can reflow to one (or back), same reason WhiteShopShowcase
@@ -49,6 +50,7 @@ export default function WhiteCookieNotice({locale}: {locale: string}) {
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(setHeight) : undefined;
     ro?.observe(el);
     return () => {
+      active = false;
       ro?.disconnect();
       document.documentElement.style.removeProperty(HEIGHT_VAR);
     };
@@ -72,31 +74,20 @@ export default function WhiteCookieNotice({locale}: {locale: string}) {
   return (
     <div
       ref={noticeRef}
-      role="region"
-      aria-label={t('cookieText')}
-      className="fixed inset-x-0 bottom-0 z-[1100] border-t bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6"
-      style={{borderColor: HAIR, color: INK}}
+      className="pointer-events-none fixed bottom-0 left-0 z-[1100] w-full px-3 pt-0 sm:w-[434px]"
+      style={{paddingBottom: 'max(12px, env(safe-area-inset-bottom))', color: INK}}
     >
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="text-[12px] leading-relaxed" style={{color: MUTED}}>
-          {t('cookieText')}{' '}
-          {/* wv-tap, not a 44px inline-flex: this link sits inside a sentence,
-              and a tall flex box takes its baseline from its centred contents,
-              which lifts the word off the line it belongs to. */}
-          <a href={`/${locale}/privacy`} className="wv-link wv-tap relative" style={{color: INK}}>
-            <span className="wv-link-ink">{t('cookieMore')}</span>
-          </a>
-        </p>
-        <button
-          type="button"
-          onClick={accept}
-          // 44px: every visitor taps this once before they can read anything
-          // behind it, and min-h-9 measured 36px on a phone — under the floor
-          // the rest of the storefront holds itself to.
-          className="wv-btn min-h-11 shrink-0 px-6 py-2 text-[11px] uppercase tracking-[0.18em]"
-        >
-          {t('cookieOk')}
-        </button>
+      <div role="region" aria-label={t('cookieTitle')} className="pointer-events-auto border px-5 py-4 sm:px-6" style={{background: 'var(--wv-cookie-bg, #fcfbf8)', borderColor: HAIR, boxShadow: '0 10px 38px var(--wv-shadow, rgba(28,23,20,0.14))'}}>
+        <p className="text-[14px] font-medium leading-5">{t('cookieTitle')}</p>
+        <p className="mt-1.5 text-[13px] leading-relaxed" style={{color: MUTED}}>{t('cookieText')}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Link href={`/${locale}/cookies`} className="wv-btn min-h-11 px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+            {t('cookieMore')}
+          </Link>
+          <button type="button" onClick={accept} className="wv-btn min-h-11 px-3 text-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+            {t('cookieOk')}
+          </button>
+        </div>
       </div>
     </div>
   );

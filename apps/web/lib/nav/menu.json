@@ -20,9 +20,50 @@
           "roles": [
             "section:dashboard"
           ]
+        },
+        {
+          "id": "summary-figures",
+          "title": {
+            "ru": "Цифры"
+          },
+          "icon": "sheet",
+          "app": "analytics",
+          "kind": "link",
+          "path": "/analytics/figures",
+          "match": "exact",
+          "roles": [
+            "section:finance"
+          ]
         }
       ],
       "emphasis": true
+    },
+    {
+      "id": "data-entry",
+      "title": {"ru": "Ввод данных"},
+      "fold": true,
+      "items": [
+        {
+          "id": "data-entry-costs",
+          "title": {"ru": "Себестоимость"},
+          "icon": "sheet",
+          "app": "analytics",
+          "kind": "link",
+          "path": "/analytics/data-entry/costs",
+          "match": "prefix",
+          "roles": ["section:products"]
+        },
+        {
+          "id": "data-entry-operating-expenses",
+          "title": {"ru": "Операционные расходы"},
+          "icon": "wallet",
+          "app": "analytics",
+          "kind": "link",
+          "path": "/analytics/data-entry/operating-expenses",
+          "match": "prefix",
+          "roles": ["section:finance"]
+        }
+      ]
     },
     {
       "id": "wb",
@@ -85,6 +126,16 @@
               "roles": [
                 "section:finance"
               ]
+            },
+            {
+              "id": "wb-finance-realization",
+              "title": {"ru": "Реализация"},
+              "icon": "wallet",
+              "app": "analytics",
+              "kind": "link",
+              "path": "/analytics/finance/realization",
+              "match": "prefix",
+              "roles": ["section:finance"]
             },
             {
               "id": "wb-finance-ads",
@@ -380,6 +431,16 @@
               "roles": [
                 "section:finance"
               ]
+            },
+            {
+              "id": "ozon-finance-realization",
+              "title": {"ru": "Реализация"},
+              "icon": "wallet",
+              "app": "analytics",
+              "kind": "link",
+              "path": "/analytics/ozon/realization",
+              "match": "prefix",
+              "roles": ["section:finance"]
             }
           ]
         },
@@ -453,6 +514,34 @@
                 "section:finance"
               ]
             }
+          ]
+        },
+        {
+          "id": "ozon-supplies",
+          "title": {
+            "ru": "Поставки"
+          },
+          "icon": "package",
+          "app": "analytics",
+          "kind": "link",
+          "path": "/analytics/ozon/supplies",
+          "match": "prefix",
+          "roles": [
+            "section:supplies"
+          ]
+        },
+        {
+          "id": "ozon-warehouses",
+          "title": {
+            "ru": "Склады"
+          },
+          "icon": "warehouse",
+          "app": "analytics",
+          "kind": "link",
+          "path": "/analytics/ozon/warehouses",
+          "match": "prefix",
+          "roles": [
+            "section:finance"
           ]
         },
         {
@@ -562,20 +651,6 @@
           "match": "exact",
           "roles": [
             "section:finance"
-          ]
-        },
-        {
-          "id": "site-admin",
-          "title": {
-            "ru": "Админка сайта"
-          },
-          "icon": "store",
-          "app": "site",
-          "kind": "link",
-          "path": "/{locale}/admin",
-          "match": "exact",
-          "roles": [
-            "admin"
           ]
         },
         {

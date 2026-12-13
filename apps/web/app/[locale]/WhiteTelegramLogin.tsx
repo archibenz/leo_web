@@ -1,170 +1,225 @@
-'use client';
+"use client";
 
-import {useCallback, useEffect, useRef, useState} from 'react';
-import {useTranslations} from 'next-intl';
-import {apiFetch} from '../../lib/api';
-import {whiteAdoptToken} from '../../hooks/useWhiteAuth';
-import {INK, MUTED, SIGNAL, HAIR} from './wv-palette';
+import {useCallback, useEffect, useRef, useState} from "react";
+import {useTranslations} from "next-intl";
+import {apiFetch} from "../../lib/api";
+import {useWhiteAuth, whiteAdoptToken, whiteRetryAuth} from "../../hooks/useWhiteAuth";
+import {MUTED, SIGNAL, HAIR} from "./wv-palette";
 
-// Sign in through the Telegram bot: /api/auth/telegram/init hands back a
-// one-time token plus a t.me deep link; the bot verifies (or registers) the
-// visitor and the site polls /poll with the init token until the JWT is
-// ready. The init token persists in localStorage so the flow survives the
-// tab losing focus to the Telegram app — on return (mount or visibility)
-// polling resumes. The bot's own site link (/auth/tg) stays as the fallback
-// path for cross-device journeys.
-
-const TG_TOKEN_KEY = 'tg_init_token';
+const TG_TOKEN_KEY = "tg_init_token";
+const TG_LINK_KEY = "tg_init_deep_link";
 const POLL_MS = 2500;
 const MAX_ATTEMPTS = 120; // ~5 minutes
 
-type TgStatus = 'idle' | 'waiting' | 'expired' | 'error';
+type TgStatus = "idle" | "starting" | "waiting" | "confirmed" | "expired" | "error";
+type TgFlow = {token: string; deepLink: string | null};
 
-function readSaved(): string | null {
+function safeDeepLink(value: string | null, token: string): string | null {
   try {
-    return localStorage.getItem(TG_TOKEN_KEY);
+    const url = new URL(value ?? "");
+    return url.protocol === "https:" && url.host === "t.me" && !url.username && !url.password
+      && /^\/[A-Za-z0-9_]+$/.test(url.pathname) && url.searchParams.get("start") === `auth_${token}`
+      ? url.href : null;
+  } catch {return null;}
+}
+
+function readSaved(): TgFlow | null {
+  try {
+    const token = localStorage.getItem(TG_TOKEN_KEY);
+    return token ? {token, deepLink: safeDeepLink(localStorage.getItem(TG_LINK_KEY), token)} : null;
   } catch {
     return null;
   }
 }
 
-function writeSaved(token: string | null): void {
+function writeSaved(flow: TgFlow): void {
   try {
-    if (token) localStorage.setItem(TG_TOKEN_KEY, token);
-    else localStorage.removeItem(TG_TOKEN_KEY);
+    localStorage.setItem(TG_TOKEN_KEY, flow.token);
+    if (flow.deepLink) localStorage.setItem(TG_LINK_KEY, flow.deepLink);
+    else localStorage.removeItem(TG_LINK_KEY);
   } catch {
     /* storage unavailable — the in-memory flow still works */
   }
 }
 
+function clearSaved(token: string): void {
+  try {
+    if (localStorage.getItem(TG_TOKEN_KEY) !== token) return;
+    localStorage.removeItem(TG_TOKEN_KEY);
+    localStorage.removeItem(TG_LINK_KEY);
+  } catch { /* storage unavailable */ }
+}
+
 export default function WhiteTelegramLogin() {
-  const t = useTranslations('white.account');
-  const [status, setStatus] = useState<TgStatus>('idle');
-  const [busy, setBusy] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const attemptsRef = useRef(0);
+  const t = useTranslations("white.account");
+  const auth = useWhiteAuth();
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  const [status, setStatus] = useState<TgStatus>("idle");
+  const [deepLink, setDeepLink] = useState<string | null>(null);
+  const generation = useRef(0);
+  const flowRef = useRef<TgFlow | null>(null);
+  const starting = useRef(false);
+  const confirmed = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const controller = useRef<AbortController | null>(null);
 
-  const stopPolling = useCallback(() => {
-    if (pollRef.current) clearInterval(pollRef.current);
-    pollRef.current = null;
+  const cancel = useCallback(() => {
+    generation.current++;
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    controller.current?.abort();
+    controller.current = null;
+    flowRef.current = null;
+    starting.current = false;
   }, []);
 
-  const tryPoll = useCallback(async (initToken: string): Promise<'success' | 'pending' | 'expired'> => {
-    try {
-      const data = await apiFetch<{status: 'pending' | 'ready'; token?: string}>(
-        '/api/auth/telegram/poll',
-        {headers: {Authorization: `Bearer ${initToken}`}, skipAuthHandler: true},
-      );
-      if (data.status === 'ready' && data.token) {
-        const r = await whiteAdoptToken(data.token);
-        return r.ok ? 'success' : 'pending';
-      }
-      return 'pending';
-    } catch (err: unknown) {
-      const code = (err as {status?: number}).status;
-      if (code === 404 || code === 410) return 'expired';
-      return 'pending';
-    }
-  }, []);
-
-  const startPolling = useCallback((initToken: string) => {
-    stopPolling();
-    attemptsRef.current = 0;
-    setStatus('waiting');
-    pollRef.current = setInterval(async () => {
-      attemptsRef.current += 1;
-      if (attemptsRef.current > MAX_ATTEMPTS) {
-        stopPolling();
-        writeSaved(null);
-        setStatus('expired');
+  const startPolling = useCallback((flow: TgFlow, resume = false) => {
+    cancel();
+    const version = generation.current;
+    flowRef.current = flow;
+    setDeepLink(flow.deepLink);
+    setStatus("waiting");
+    const deadline = Date.now() + POLL_MS * MAX_ATTEMPTS;
+    const current = () => generation.current === version && !authRef.current.user
+      && !authRef.current.isLoggingOut && !authRef.current.logoutError;
+    const expire = () => {
+      if (!current()) return;
+      cancel();
+      clearSaved(flow.token);
+      setDeepLink(null);
+      setStatus("expired");
+    };
+    const poll = async () => {
+      timer.current = null;
+      if (!current()) return;
+      if (Date.now() >= deadline) {
+        expire();
         return;
       }
-      const result = await tryPoll(initToken);
-      if (result === 'success') {
-        stopPolling();
-        writeSaved(null);
-        // The account page re-renders via useWhiteAuth — nothing left to show.
-      } else if (result === 'expired') {
-        stopPolling();
-        writeSaved(null);
-        setStatus('expired');
+      const request = new AbortController();
+      controller.current = request;
+      const timeout = setTimeout(() => request.abort(), Math.min(15_000, deadline - Date.now()));
+      try {
+        const data = await apiFetch<{status: "pending" | "ready"; token?: string}>(
+          "/api/auth/telegram/poll",
+          {headers: {Authorization: `Bearer ${flow.token}`}, skipAuthHandler: true, signal: request.signal},
+        );
+        if (!current()) return;
+        if (data.status === "ready" && data.token) {
+          cancel();
+          clearSaved(flow.token);
+          confirmed.current = true;
+          setDeepLink(null);
+          setStatus("confirmed");
+          void whiteAdoptToken(data.token).catch(() => {});
+          return;
+        }
+      } catch (err: unknown) {
+        if (!current()) return;
+        const code = (err as {status?: number} | null)?.status;
+        if (code === 404 || code === 410) {
+          expire();
+          return;
+        }
+      } finally {
+        clearTimeout(timeout);
+        if (controller.current === request) controller.current = null;
       }
-    }, POLL_MS);
-  }, [stopPolling, tryPoll]);
+      if (current()) timer.current = setTimeout(() => {void poll();}, POLL_MS);
+    };
+    timer.current = setTimeout(() => {void poll();}, resume ? 0 : POLL_MS);
+  }, [cancel]);
 
-  // Resume a flow interrupted by the jump into the Telegram app.
+  useEffect(() => cancel, [cancel]);
+
   useEffect(() => {
-    const saved = readSaved();
-    if (saved) {
-      tryPoll(saved).then((result) => {
-        if (result === 'pending') startPolling(saved);
-        else writeSaved(null);
-      });
+    if (auth.user || auth.isLoggingOut || auth.logoutError) {
+      const saved = flowRef.current ?? readSaved();
+      cancel();
+      if (saved) clearSaved(saved.token);
+      setDeepLink(null);
+      return;
     }
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      const token = readSaved();
-      if (token && !pollRef.current) startPolling(token);
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      stopPolling();
-    };
-  }, [startPolling, stopPolling, tryPoll]);
+    if (!auth.ready || auth.authError || starting.current || flowRef.current || confirmed.current) return;
+    const saved = readSaved();
+    if (saved) startPolling(saved, true);
+  }, [auth.ready, auth.authError, auth.user, auth.isLoggingOut, auth.logoutError, cancel, startPolling]);
 
   const begin = async () => {
-    setBusy(true);
-    setStatus('idle');
+    const session = authRef.current;
+    if (starting.current || !session.ready || session.authError || session.user || session.isLoggingOut || session.logoutError) return;
+    const previous = flowRef.current ?? readSaved();
+    cancel();
+    if (previous) clearSaved(previous.token);
+    const version = generation.current;
+    const request = new AbortController();
+    controller.current = request;
+    starting.current = true;
+    confirmed.current = false;
+    setDeepLink(null);
+    setStatus("starting");
+    const current = () => generation.current === version && !authRef.current.user
+      && !authRef.current.isLoggingOut && !authRef.current.logoutError;
     try {
       const data = await apiFetch<{token: string; deepLink: string}>(
-        '/api/auth/telegram/init',
-        {method: 'POST', skipAuthHandler: true},
+        "/api/auth/telegram/init",
+        {method: "POST", skipAuthHandler: true, signal: request.signal},
       );
-      writeSaved(data.token);
-      window.open(data.deepLink, '_blank', 'noopener');
-      startPolling(data.token);
+      if (!current()) return;
+      const link = safeDeepLink(data.deepLink, data.token);
+      if (!link) throw new Error("Invalid Telegram handoff");
+      const flow = {token: data.token, deepLink: link};
+      writeSaved(flow);
+      startPolling(flow);
+      try {window.open(link, "_blank", "noopener,noreferrer");} catch { /* manual handoff */ }
     } catch {
-      setStatus('error');
+      if (current()) {
+        starting.current = false;
+        controller.current = null;
+        setStatus("error");
+      }
     }
-    setBusy(false);
   };
 
+  const sessionBlocked = !auth.ready || !!auth.user || auth.isLoggingOut || auth.logoutError;
+  const actionClass = "wv-btn-secondary mt-4 min-h-[48px] w-full rounded-[6px] px-5 disabled:opacity-60";
+
   return (
-    <div className="mt-6">
-      <div className="flex items-center gap-4" aria-hidden="true">
+    <div className="mt-5">
+      <div className="flex items-center gap-3.5" aria-hidden="true">
         <span className="h-px flex-1" style={{background: HAIR}} />
-        <span className="text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('orDivider')}</span>
+        <span className="text-[11px] uppercase tracking-[0.16em]" style={{color: MUTED}}>{t("orDivider")}</span>
         <span className="h-px flex-1" style={{background: HAIR}} />
       </div>
-      {/* Вторая кнопка входа — в языке витрины, тем же приёмом, что кнопка
-          «Вход» в мобильном меню (.wv-cta): прямой угол, волосяной контур,
-          чернила наливаются снизу вверх. Фирменного синего здесь не было бы
-          ни у одного другого элемента страницы; Telegram узнают по значку и
-          подписи. Значок берёт currentColor, поэтому вместе с текстом
-          белеет на ховере. */}
+      {status === "waiting" && deepLink ? (
+        <a href={deepLink} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+          className={actionClass}>
+          <span className="relative z-[1]">{t("tgOpenTelegram")}</span>
+        </a>
+      ) : (
       <button
         type="button"
-        onClick={begin}
-        disabled={busy || status === 'waiting'}
-        className="wv-cta relative mt-5 inline-flex min-h-[52px] w-full items-center justify-center overflow-hidden border px-6 text-[12px] uppercase tracking-[0.2em] disabled:opacity-60"
-        style={{borderColor: INK, color: INK}}
+        onClick={status === "confirmed" ? () => {void whiteRetryAuth().catch(() => {});} : begin}
+        disabled={sessionBlocked || status === "starting" || (status !== "confirmed" && auth.authError)}
+        className={actionClass}
       >
-        <span className="wv-cta-label relative z-[1] inline-flex items-center gap-2.5">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <span className="relative z-[1] inline-flex items-center gap-2.5">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M21.9 4.6 18.9 19c-.2 1-.8 1.2-1.6.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-.9.5l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L7.4 13.1 2.9 11.7c-1-.3-1-1 .2-1.4l17.5-6.8c.8-.3 1.5.2 1.3 1.1z" />
           </svg>
-          {status === 'waiting' ? t('tgWaiting') : t('tgSignIn')}
+          {status === "confirmed" ? t("tgCheckSession") : status === "waiting" ? t("tgRestart") : t("tgSignIn")}
         </span>
       </button>
-      {status === 'waiting' && (
+      )}
+      {(status === "waiting" || status === "confirmed") && (
         <p className="mt-2.5 text-[12px] leading-relaxed" style={{color: MUTED}} aria-live="polite">
-          {t('tgHint')}
+          {status === "confirmed" ? t("tgConfirmed") : t("tgHint")}
         </p>
       )}
-      {(status === 'expired' || status === 'error') && (
+      {(status === "expired" || status === "error") && (
         <p className="mt-2.5 text-[12px] leading-relaxed" role="alert" style={{color: SIGNAL}}>
-          {status === 'expired' ? t('tgExpired') : t('tgError')}
+          {status === "expired" ? t("tgExpired") : t("tgError")}
         </p>
       )}
     </div>

@@ -1,64 +1,67 @@
-'use client';
+"use client";
 
-import {useState, useRef, useEffect} from 'react';
-import Image from 'next/image';
-import {useTranslations} from 'next-intl';
-import {useWhiteBag} from '../../../../hooks/useWhiteBag';
-import {useWhiteFavourites} from '../../../../hooks/useWhiteFavourites';
-import {useWhiteAuth, whiteLogin, whiteSendCode, whiteRegister, whiteLogout, WHITE_PASSWORD_RE} from '../../../../hooks/useWhiteAuth';
-import {trackSiteEvent} from '../../../../lib/siteEvents';
-import {safeNextPath} from '../../../../lib/safeNext';
-import {Button} from '../../../../components/ui/button';
-import OwnerTools from '../../../../components/editor/OwnerTools';
-import WhiteTelegramLogin from '../../WhiteTelegramLogin';
-import WhiteFloatingPaths from '../../WhiteFloatingPaths';
-import {WhiteAtGlyph} from '../../wv-icons';
-import {INK, MUTED, HAIR, SIGNAL, FOOT} from '../../wv-palette';
+import Link from "@/components/loading/LoadingLink";
+import {useState, useId} from "react";
+import Image from "next/image";
+import {ArrowRight, Eye, EyeOff, Heart, LogOut, MailCheck, ShoppingBag} from "lucide-react";
+import {PageSkeleton} from "@/components/loading/PageSkeleton";
+import {usePageLoading} from "@/components/loading/PageLoadingProvider";
+import {useTranslations} from "next-intl";
+import {useWhiteBag} from "../../../../hooks/useWhiteBag";
+import {useWhiteFavourites} from "../../../../hooks/useWhiteFavourites";
+import {
+  useWhiteAuth,
+  whiteLogin,
+  whiteSendCode,
+  whiteRegister,
+  whiteLogout,
+  whiteRetryAuth,
+  WHITE_PASSWORD_RE,
+} from "../../../../hooks/useWhiteAuth";
+import {trackSiteEvent} from "../../../../lib/siteEvents";
+import {safeNextPath} from "../../../../lib/safeNext";
+import {Button} from "../../../../components/ui/button";
+import OwnerTools from "../../../../components/editor/OwnerTools";
+import WhiteTelegramLink from "../../../../components/account/WhiteTelegramLink";
+import AccountAnalyticsAccess from "../../../../components/account/AccountAnalyticsAccess";
+import WhiteTelegramLogin from "../../WhiteTelegramLogin";
+import WhiteFloatingPaths from "../../WhiteFloatingPaths";
+import WhiteThemeSwitch from "../../WhiteThemeSwitch";
+import {WhiteAtGlyph} from "../../wv-icons";
+import {INK, MUTED, HAIR, SIGNAL, FOOT} from "../../wv-palette";
+import authFields from "./WhiteAccountAuthFields.module.css";
 
-// Account over the existing auth backend: sign-in (email + password) and
-// sign-up (email → emailed code → name + password), in the White DNA. The JWT
-// is shared with the rest of the site, so a session works everywhere.
-//
-// Composition comes from the Efferd block auth-5: a decorative panel with
-// floating paths on one side, the form centred in a narrow column on the
-// other, e-mail field with a leading mark, full-width call to action. What the
-// block ships and we do not carry — Apple/GitHub/Google sign-in (we have
-// e-mail and Telegram, and nothing else is planned), its own logo and icons,
-// its InputGroup primitive and its passive legal line (sign-up here records
-// consent with a required checkbox, which is stronger).
+const FIELD = authFields.field;
+const CTA = "w-full min-h-[48px] rounded-[6px] text-[12px] uppercase tracking-[0.16em]";
 
-const FIELD = 'wv-field block min-h-11 w-full border-b bg-transparent pb-2 pt-3 text-[15px] outline-none placeholder:text-[#776e64]';
-// The e-mail row draws the rule on the wrapper instead of the input, so the
-// mark sits inside the field and the rule still darkens on focus (.wv-fieldline).
-const FIELD_ROW = 'wv-fieldline flex min-h-11 w-full items-center gap-2.5 border-b pb-2 pt-3';
-const FIELD_INPUT = 'w-full bg-transparent text-[15px] outline-none placeholder:text-[#776e64]';
-const CTA = 'w-full text-[12px] uppercase tracking-[0.2em]';
+function userMonogram(name: string | undefined, email: string | undefined): string {
+  const source = (name || email || "R").trim();
+  return Array.from(source)[0]?.toUpperCase() ?? "R";
+}
 
 export default function WhiteAccountShowcase({locale}: {locale: string}) {
   const {count} = useWhiteBag();
   const {count: favCount} = useWhiteFavourites();
-  const {user, ready} = useWhiteAuth();
-  const t = useTranslations('white.account');
-  const tf = useTranslations('white.footer');
+  const {user, ready, authError, logoutError, isLoggingOut} = useWhiteAuth();
+  usePageLoading(!ready || isLoggingOut);
+  const t = useTranslations("white.account");
+  const ta = useTranslations("auth");
+  const tf = useTranslations("white.footer");
 
-  const [tab, setTab] = useState<'in' | 'up'>('in');
-  const tabsRef = useRef<HTMLDivElement>(null);
-  // The rule under the tabs is positioned from the chosen button's own box, so
-  // it slides the real distance between two labels of different widths.
-  const [rule, setRule] = useState({left: 0, width: 0});
+  const [tab, setTab] = useState<"in" | "up">("in");
+  const tabsId = useId();
+  const passwordHintId = useId();
 
-  useEffect(() => {
-    const el = tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (el) setRule({left: el.offsetLeft, width: el.offsetWidth});
-  }, [tab, ready, user]);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const [firstName, setFirstName] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [code, setCode] = useState("");
+  const [firstName, setFirstName] = useState("");
   const [codeSent, setCodeSent] = useState(false);
   const [consented, setConsented] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
 
   const submitSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,15 +69,16 @@ export default function WhiteAccountShowcase({locale}: {locale: string}) {
     setError(null);
     const r = await whiteLogin(email, password);
     if (!r.ok) {
-      setError(t('errCredentials'));
+      setError(t("errCredentials"));
       setBusy(false);
       return;
     }
-    // Возврат только после свежего входа, не при заходе уже залогиненного:
-    // иначе покупатель без прав, отбитый дашбордом сюда же, ходил бы по кругу.
-    // assign, а не router.push: /analytics — чужое приложение, не роут Next.
-    const next = safeNextPath(new URLSearchParams(window.location.search).get('next'), window.location.origin);
-    if (next) {
+    const next = safeNextPath(
+      new URLSearchParams(window.location.search).get("next"),
+      window.location.origin,
+    );
+    const pathname = next ? new URL(next, window.location.origin).pathname : null;
+    if (next && pathname !== "/analytics" && !pathname?.startsWith("/analytics/")) {
       window.location.assign(next);
       return;
     }
@@ -86,7 +90,7 @@ export default function WhiteAccountShowcase({locale}: {locale: string}) {
     setError(null);
     const r = await whiteSendCode(email);
     if (r.ok) setCodeSent(true);
-    else setError(t('errCode'));
+    else setError(t("errCode"));
     setBusy(false);
   };
 
@@ -95,266 +99,427 @@ export default function WhiteAccountShowcase({locale}: {locale: string}) {
     setError(null);
     const name = firstName.trim();
     if (name.length < 2 || name.length > 40) {
-      setError(t('errName'));
+      setError(t("errName"));
       return;
     }
     if (!WHITE_PASSWORD_RE.test(password)) {
-      setError(t('errPassword'));
+      setError(t("errPassword"));
       return;
     }
     setBusy(true);
     const r = await whiteRegister({email, code, firstName: name, password});
-    if (r.ok) trackSiteEvent('signup');
-    else setError(t('errRegister'));
+    if (r.ok) trackSiteEvent("signup");
+    else setError(t("errRegister"));
     setBusy(false);
   };
 
   const emailField = (
     <label className="block">
-      <span className="text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('email')}</span>
-      <span className={FIELD_ROW} style={{borderColor: HAIR}}>
+      <span className="block text-[13px] font-medium" style={{color: INK}}>
+        {t("email")}
+      </span>
+      <span className={authFields.inputRow}>
         <span style={{color: MUTED}}><WhiteAtGlyph /></span>
-        <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD_INPUT} />
+        <input
+          type="email"
+          name="email"
+          autoComplete="email"
+          spellCheck={false}
+          enterKeyHint={tab === "up" && !codeSent ? "send" : "next"}
+          required
+          placeholder={t("emailPlaceholder")}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className={authFields.innerInput}
+        />
       </span>
     </label>
   );
 
+  const passwordField = (autoComplete: "current-password" | "new-password", withHint: boolean) => {
+    const inputId = `${tabsId}-${autoComplete}`;
+    return (
+      <div>
+        <label htmlFor={inputId} className="block text-[13px] font-medium" style={{color: INK}}>
+          {t("password")}
+        </label>
+        <div className={authFields.inputRow}>
+          <input
+            id={inputId}
+            type={showPassword ? "text" : "password"}
+            name={autoComplete === "new-password" ? "new-password" : "password"}
+            autoComplete={autoComplete}
+            enterKeyHint="done"
+            required
+            aria-describedby={withHint ? passwordHintId : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={authFields.innerInput}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-pressed={showPassword}
+            aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+            className={authFields.eyeBtn}
+          >
+            {showPassword ? (
+              <EyeOff size={16} strokeWidth={1.6} aria-hidden="true" />
+            ) : (
+              <Eye size={16} strokeWidth={1.6} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+        {withHint && (
+          <p id={passwordHintId} className="mt-1.5 text-[12px] leading-snug" style={{color: MUTED}}>
+            {t("passwordHint")}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <main id="wv-main" tabIndex={-1} style={{outline: 'none'}} className="relative flex-1 lg:grid lg:min-h-[680px] lg:grid-cols-2">
-      {/* The block's left half: brand, a line about it, and the paths drifting
-          behind both. Decoration only — it carries no link and no control, so
-          it stays out of the a11y tree and out of the tab order entirely. */}
+    <main id="wv-main" tabIndex={-1} style={{outline: "none"}} className="relative flex-1 lg:grid lg:min-h-[680px] lg:grid-cols-2">
+      {/* Decorative left column — intentionally stays out of tab order and a11y tree */}
       <aside
         data-wv-decor
         aria-hidden="true"
         className="relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between"
-        style={{background: FOOT, borderRight: `1px solid ${HAIR}`}}
+        style={{background: FOOT, borderRight: `1px solid ${HAIR}`, contain: "layout paint", isolation: "isolate"}}
       >
         <div className="absolute inset-0">
           <WhiteFloatingPaths position={1} />
-          <WhiteFloatingPaths position={-1} />
         </div>
-        {/* The paths dissolve into the ground before they reach the brand line,
-            the way the block fades its panel into the page. */}
         <div
           className="absolute inset-0"
           style={{background: `linear-gradient(to bottom, transparent 0%, transparent 72%, ${FOOT} 100%)`}}
         />
         <div className="relative p-12">
-          <Image src="/logos/name-black.svg" alt="" width={1026} height={162} className="h-[15px] w-auto" />
+          <Image src="/logos/name-black.svg" alt="" width={1026} height={162} className="wv-logo-light h-[15px] w-auto" />
+          <Image src="/logos/name-white.svg" alt="" width={1026} height={162} className="wv-logo-dark h-[15px] w-auto" />
         </div>
         <div className="relative p-12">
-          <p className="font-display text-[clamp(26px,2vw_+_16px,38px)] font-light leading-[1.15] tracking-[-0.01em]">
-            {tf('tagline')}
+          <p className="font-display text-[clamp(26px,2vw_+_16px,38px)] font-light leading-[1.15] tracking-[-0.01em]" style={{color: INK}}>
+            {tf("tagline")}
           </p>
         </div>
       </aside>
 
-      <div className="relative flex flex-col justify-center px-6 py-14 sm:px-10 sm:py-20 lg:px-16">
-        {/* The block's "top shades" — a barely-there wash from the top corner.
-            Ink at 5%, which is the ground the White pages already use. */}
+      <div className={`relative flex flex-col justify-center px-4 py-10 sm:px-10 sm:py-16 lg:px-14 ${authFields.shell}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
             className="absolute -right-24 -top-56 h-[560px] w-[460px] rounded-full"
-            style={{background: 'radial-gradient(50% 50% at 50% 50%, rgba(28,23,20,0.05) 0%, rgba(28,23,20,0.012) 60%, transparent 100%)'}}
+            style={{background: "radial-gradient(50% 50% at 50% 50%, var(--wv-glow-1) 0%, var(--wv-glow-2) 60%, transparent 100%)"}}
           />
           <div
             className="absolute -right-10 -top-72 h-[620px] w-[240px] rounded-full"
-            style={{background: 'radial-gradient(50% 50% at 50% 50%, rgba(28,23,20,0.04) 0%, rgba(28,23,20,0.01) 70%, transparent 100%)'}}
+            style={{background: "radial-gradient(50% 50% at 50% 50%, var(--wv-glow-1) 0%, var(--wv-glow-2) 70%, transparent 100%)"}}
           />
         </div>
 
-        <div className="relative mx-auto w-full max-w-[420px]">
-          <p className="mb-7 text-[11px] uppercase tracking-[0.32em]" style={{color: MUTED}}>{t('eyebrow')}</p>
-
-          {/* Пока вход не выяснен — место под форму, а не пустота. Прежде тут
-              стоял null: форма появлялась через долю секунды и дважды
-              сдвигала подвал — CLS 1,16 на телефоне (вычистка 26.09). 600 px —
-              замеренная высота формы входа на 390/768/1440 (596–607). */}
-          {!ready ? <div aria-hidden="true" className="min-h-[600px]" /> : user ? (
-            <div className="wv-rise">
-              <h1 className="font-display text-[clamp(38px,calc(3vw_+_26px),56px)] font-light leading-[1] tracking-[-0.01em]">
-                {t('hello')} {user.name}
-              </h1>
-              <p className="mt-5 text-[13px]" style={{color: MUTED}}>
-                {t('loggedInAs')} <span style={{color: INK}}>{user.email}</span>
+        <div className="relative mx-auto w-full max-w-[448px]">
+          {!ready ? (
+            <div className={`${authFields.card} min-h-[560px]`}>
+              <p className="mb-3 text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t("eyebrow")}</p>
+              <h1 className="font-display text-[clamp(28px,2vw_+_16px,34px)] font-normal leading-[1.1] tracking-[-0.02em]">{t("title")}</h1>
+              <p role="status" className="mt-4 text-[14px] leading-relaxed" style={{color: MUTED}}>{ta("checkingSession")}</p>
+              <div aria-hidden="true" className="mt-6"><PageSkeleton kind="account" embedded /></div>
+            </div>
+          ) : isLoggingOut ? (
+            <div className={`${authFields.card} min-h-[260px]`}>
+              <p role="status" className="text-[14px]" style={{color: MUTED}}>{ta("loggingOut")}</p>
+            </div>
+          ) : logoutError || authError ? (
+            <div className={`${authFields.card} wv-account-enter`}>
+              <p className="mb-3 text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t("eyebrow")}</p>
+              <h1 className="font-display text-[clamp(28px,2vw_+_16px,34px)] font-normal leading-[1.1] tracking-[-0.02em]">{t("title")}</h1>
+              <p role="alert" className="mt-4 text-[14px] leading-relaxed" style={{color: MUTED}}>
+                {ta(logoutError ? "errors.logoutFailed" : "errors.verificationUnavailable")}
               </p>
+              <Button type="button" variant="white" className={`${CTA} mt-6`} disabled={busy} onClick={async () => {
+                setBusy(true);
+                if (logoutError) await whiteLogout();
+                else await whiteRetryAuth();
+                setBusy(false);
+              }}>
+                {ta(logoutError ? "retryLogout" : "retryVerification")}
+              </Button>
+            </div>
+          ) : user ? (
+            <div className="wv-account-enter">
+              <div className={authFields.card}>
+                <div className="flex items-center gap-3.5">
+                  <div
+                    aria-hidden="true"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-[15px] font-medium"
+                    style={{
+                      borderColor: HAIR,
+                      background: "var(--wv-surface, #faf8f4)",
+                      color: INK,
+                    }}
+                  >
+                    {userMonogram(user.name, user.email)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] uppercase tracking-[0.18em]" style={{color: MUTED}}>
+                      {t("eyebrow")}
+                    </p>
+                    <h1 className="mt-0.5 truncate font-display text-[clamp(24px,1.5vw_+_16px,30px)] font-normal leading-[1.15] tracking-[-0.02em]">
+                      {t("hello")} {user.name}
+                    </h1>
+                  </div>
+                </div>
 
-              <p className="mt-12 text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('links')}</p>
-              <div className="mt-3 divide-y border-y" style={{borderColor: HAIR}}>
-                {/* wv-menu-label обязателен, а не украшение: на нём висит
-                    сдвиг подписи на 34px, который уводит её от черты. Без
-                    спана подписи некуда отойти, и черта идёт прямо по буквам —
-                    на телефоне это видно постоянно, потому что после касания
-                    фокус залипает. */}
-                <a href={`/${locale}/favourites`} className="wv-menu-link flex min-h-12 items-center text-[14px]">
-                  <span className="wv-menu-label">{t('favourites')}{favCount > 0 ? ` · ${favCount}` : ''}</span>
-                </a>
-                <a href={`/${locale}/bag`} className="wv-menu-link flex min-h-12 items-center text-[14px]">
-                  <span className="wv-menu-label">{t('bag')}{count > 0 ? ` · ${count}` : ''}</span>
-                </a>
+                <p className="mt-4 border-t pt-3.5 text-[13px]" style={{borderColor: HAIR, color: MUTED}}>
+                  {t("loggedInAs")} <span className="font-medium" style={{color: INK}}>{user.email}</span>
+                </p>
+
+                <div className="mt-6">
+                  <p className="mb-2.5 text-[11px] uppercase tracking-[0.18em]" style={{color: MUTED}}>
+                    {t("links")}
+                  </p>
+                  <div className="divide-y overflow-hidden rounded-[6px] border" style={{borderColor: HAIR}}>
+                    <Link
+                      href={`/${locale}/favourites`}
+                      className="flex min-h-[52px] items-center justify-between gap-3 px-4 transition-colors hover:bg-[var(--wv-surface-hover)]"
+                      style={{color: INK}}
+                    >
+                      <span className="flex items-center gap-3 text-[14px]">
+                        <Heart size={16} strokeWidth={1.6} aria-hidden="true" style={{color: MUTED}} />
+                        <span>{t("favourites")}</span>
+                      </span>
+                      <span className="flex items-center gap-2 text-[12px] tabular-nums" style={{color: MUTED}}>
+                        {favCount > 0 && (
+                          <span
+                            className="rounded-full border px-2 py-0.5 text-[11px]"
+                            style={{borderColor: HAIR, color: INK, background: "var(--wv-surface, #faf8f4)"}}
+                          >
+                            {favCount}
+                          </span>
+                        )}
+                        <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                      </span>
+                    </Link>
+                    <Link
+                      href={`/${locale}/bag`}
+                      className="flex min-h-[52px] items-center justify-between gap-3 px-4 transition-colors hover:bg-[var(--wv-surface-hover)]"
+                      style={{color: INK}}
+                    >
+                      <span className="flex items-center gap-3 text-[14px]">
+                        <ShoppingBag size={16} strokeWidth={1.6} aria-hidden="true" style={{color: MUTED}} />
+                        <span>{t("bag")}</span>
+                      </span>
+                      <span className="flex items-center gap-2 text-[12px] tabular-nums" style={{color: MUTED}}>
+                        {count > 0 && (
+                          <span
+                            className="rounded-full border px-2 py-0.5 text-[11px]"
+                            style={{borderColor: HAIR, color: INK, background: "var(--wv-surface, #faf8f4)"}}
+                          >
+                            {count}
+                          </span>
+                        )}
+                        <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                      </span>
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="mt-5">
+                  <WhiteThemeSwitch variant="account" />
+                </div>
+
+                <OwnerTools locale={locale} />
+                <AccountAnalyticsAccess userId={user.id} locale={locale} refreshKey={analyticsRefreshKey} />
+                <WhiteTelegramLink
+                  userId={user.id}
+                  role={user.role}
+                  onSignInAgain={() => {void whiteLogout();}}
+                  onVerified={() => {setAnalyticsRefreshKey((value) => value + 1); void whiteRetryAuth();}}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => {void whiteLogout();}}
+                  className="wv-btn-secondary mt-7 min-h-11 w-full rounded-[6px] px-5"
+                >
+                  <LogOut size={15} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t("signOut")}</span>
+                </button>
               </div>
 
-              {/* Владельцу и только ему. Стоит между своими ссылками и
-                  выходом нарочно: инструменты сайта — часть того, что он
-                  здесь делает, а выход завершает страницу. Прежде оба органа
-                  висели ПОСЛЕ выхода, и «Выйти» оказывалось в середине. */}
-              <OwnerTools locale={locale} />
-
-              <button
-                type="button"
-                onClick={() => whiteLogout()}
-                className="wv-link mt-10 inline-flex min-h-11 items-center text-[12px] uppercase tracking-[0.18em]"
-                style={{color: MUTED}}
-              >
-                <span className="wv-link-ink">{t('signOut')}</span>
-              </button>
-
-              {/* Права по 152-ФЗ и GDPR (удаление, ст. 17; выгрузка, ст. 20)
-                  на сервере реализованы — DELETE /api/auth/me и
-                  GET /api/auth/me/export. Кнопок для них на витрине нет по
-                  решению владельца, и раз так, человек должен прочитать, КАК
-                  ими воспользоваться. Молчание здесь означало бы, что право
-                  есть только у того, кто догадается написать в поддержку.
-
-                  Ссылка нарочно внутри абзаца, а не отдельной строкой: у
-                  родителя есть собственный текст, и по WCAG 2.5.5 зона
-                  нажатия для такой ссылки не нормируется — иначе пришлось бы
-                  разгонять её до 44px и рвать строку.
-
-                  13px, а не 12: это правовая информация, её надо прочитать, а
-                  не опознать. Тот же кегль, что у «Вы вошли как» выше; 12px
-                  оставлен кнопке выхода, которую узнают по месту.
-
-                  ОТСТУП В 64px — ПРОСЬБА ВЛАДЕЛЬЦА («запихай подальше»), и
-                  она выполнена ровно до той черты, где кончается «незаметно»
-                  и начинается «не найти». Строка отделена пустотой от «Выйти»
-                  и читается как правовая сноска, но остаётся обычным текстом:
-                  не за раскрывашкой, не на другой странице, тем же кеглем и
-                  тем же цветом, что соседний приглушённый текст. Смысл строки
-                  в том, что она превращает объявленное право в доступное —
-                  спрятав её так, чтобы не нашли, мы это право отменяем.
-
-                  Замерено 21.09 на живой странице: строка ВИДНА на первом
-                  экране (390×844 — верх на 550; 1440×900 — на 668). Убрать её
-                  за сгиб отступом нельзя: экран аккаунта короткий, и для
-                  этого понадобилась бы пустота в пол-экрана, которая читается
-                  как поломка вёрстки. Не пытаться — предел достигнут.
-                  Сторож на место и на различимость — в WhiteAccountShowcase.test.tsx. */}
-              <p className="mt-16 max-w-[38ch] text-[13px] leading-relaxed" style={{color: MUTED}}>
-                {t('dataRights')}{' '}
-                <a href={`/${locale}/contact`} className="wv-link">
-                  <span className="wv-link-ink" style={{color: INK}}>{t('dataRightsCta')}</span>
-                </a>
+              {/* 152-ФЗ / GDPR Art. 17 & 20 notice — kept explicit, 13px and matching muted tone */}
+              <p className="mt-10 max-w-[42ch] px-1 text-[13px] leading-relaxed" style={{color: MUTED}}>
+                {t("dataRights")}{" "}
+                <Link href={`/${locale}/contact`} className="wv-link">
+                  <span className="wv-link-ink" style={{color: INK}}>{t("dataRightsCta")}</span>
+                </Link>
               </p>
             </div>
           ) : (
-            <div className="wv-rise">
-              <h1 className="font-display text-[clamp(38px,calc(3vw_+_26px),56px)] font-light leading-[1] tracking-[-0.01em]">{t('title')}</h1>
-              <p className="mt-4 text-[13.5px] leading-relaxed" style={{color: MUTED}}>{t('intro')}</p>
-
-              {/* The line under the chosen tab slides between the two rather than
-                  blinking off one and on the other, so the eye follows the move.
-                  It rides on the row itself, positioned to the active half. */}
-              <div ref={tabsRef} className="relative mt-9 flex gap-6 border-b" style={{borderColor: HAIR}} role="tablist">
-                {(['in', 'up'] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === k}
-                    onClick={() => {
-                      setTab(k);
-                      setError(null);
-                    }}
-                    className="wv-tab min-h-11 pb-2 text-[12px] uppercase tracking-[0.18em] transition-colors duration-300"
-                    style={{color: tab === k ? INK : MUTED}}
-                  >
-                    {k === 'in' ? t('signIn') : t('signUp')}
-                  </button>
-                ))}
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-[-1px] h-px transition-[left,width] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                  style={{background: INK, left: rule.left, width: rule.width}}
-                />
-              </div>
-
-              {/* The panel is keyed on the tab so React remounts it and the
-                  entry animation replays — the two forms trade places instead of
-                  one set of fields snapping into another. */}
-              <div key={tab} className="wv-tabpanel">
-              {tab === 'in' ? (
-                <form onSubmit={submitSignIn} className="mt-8 flex flex-col gap-5">
-                  {emailField}
-                  <label className="block">
-                    <span className="text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('password')}</span>
-                    <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={FIELD} />
-                  </label>
-                  <Button type="submit" disabled={busy} variant="white" size="white" className={`${CTA} mt-4`}>
-                    {t('signInCta')}
-                  </Button>
-                </form>
-              ) : (
-                <form onSubmit={submitSignUp} className="mt-8 flex flex-col gap-5">
-                  {emailField}
-                  {!codeSent ? (
-                    <Button type="button" onClick={sendCode} disabled={busy || !email} variant="white" size="white" className={`${CTA} mt-2`}>
-                      {t('sendCode')}
-                    </Button>
-                  ) : (
-                    <>
-                      <p aria-live="polite" className="text-[12px]" style={{color: MUTED}}>{t('codeSent')}</p>
-                      <label className="block">
-                        <span className="text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('code')}</span>
-                        <input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} className={FIELD} />
-                      </label>
-                      <label className="block">
-                        <span className="text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('firstName')}</span>
-                        <input autoComplete="given-name" required value={firstName} onChange={(e) => setFirstName(e.target.value)} className={FIELD} />
-                      </label>
-                      <label className="block">
-                        <span className="text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('password')}</span>
-                        <input type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={FIELD} />
-                      </label>
-                      {/* 152-ФЗ ст.9: согласие фиксируется действием — required-чекбокс,
-                          и whiteRegister шлёт privacyAccepted на бэкенд. */}
-                      <label className="flex items-start gap-3 text-[11.5px] leading-relaxed" style={{color: MUTED}}>
-                        <input
-                          type="checkbox"
-                          required
-                          checked={consented}
-                          onChange={(e) => setConsented(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 shrink-0 accent-[#1c1714]"
-                        />
-                        <span>
-                          {t.rich('consent', {
-                            policy: (chunks) => (
-                              <a href={`/${locale}/privacy`} className="wv-link-inline" style={{color: INK}}>{chunks}</a>
-                            ),
-                            offer: (chunks) => (
-                              <a href={`/${locale}/offer`} className="wv-link-inline" style={{color: INK}}>{chunks}</a>
-                            ),
-                          })}
-                        </span>
-                      </label>
-                      <Button type="submit" disabled={busy} variant="white" size="white" className={`${CTA} mt-4`}>
-                        {t('signUpCta')}
-                      </Button>
-                    </>
-                  )}
-                </form>
-              )}
-              </div>
-
-              <p aria-live="polite" className="mt-5 min-h-5 text-[13px]" style={{color: SIGNAL}}>
-                {error ?? ''}
+            <div className={`${authFields.card} wv-account-enter ${authFields.entry}`}>
+              <p className="mb-2 text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t("eyebrow")}</p>
+              <h1 className="font-display text-[clamp(26px,1.8vw_+_16px,32px)] font-normal leading-[1.1] tracking-[-0.02em]">
+                {t("title")}
+              </h1>
+              <p className="mt-2.5 text-[14px] leading-relaxed" style={{color: MUTED}}>
+                {t("intro")}
               </p>
 
-              <WhiteTelegramLogin />
+              <div role="tablist" aria-label={t("title")} className={`${authFields.tablist} mt-6`}>
+                {(["in", "up"] as const).map((k) => {
+                  const selected = tab === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      role="tab"
+                      id={`${tabsId}-${k}`}
+                      aria-controls={`${tabsId}-panel`}
+                      aria-selected={selected}
+                      tabIndex={selected ? 0 : -1}
+                      onKeyDown={(e) => {
+                        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                        e.preventDefault();
+                        const next = e.key === "Home" ? "in" : e.key === "End" ? "up" : k === "in" ? "up" : "in";
+                        setTab(next);
+                        setError(null);
+                        setShowPassword(false);
+                        document.getElementById(`${tabsId}-${next}`)?.focus();
+                      }}
+                      onClick={() => {
+                        setTab(k);
+                        setError(null);
+                        setShowPassword(false);
+                      }}
+                      className={`${authFields.tab} ${selected ? authFields.tabActive : ""}`}
+                    >
+                      {k === "in" ? t("signIn") : t("signUp")}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div key={tab} id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="wv-tabpanel">
+                {tab === "in" ? (
+                  <form onSubmit={submitSignIn} className="mt-6 flex flex-col gap-4">
+                    {emailField}
+                    {passwordField("current-password", false)}
+                    <Button type="submit" disabled={busy} variant="white" size="white" className={`${CTA} mt-2`}>
+                      {t("signInCta")}
+                    </Button>
+                  </form>
+                ) : (
+                  <form onSubmit={submitSignUp} className="mt-6 flex flex-col gap-4">
+                    <p className="text-[11px] uppercase tracking-[0.16em]" style={{color: MUTED}}>
+                      {codeSent ? t("stepComplete") : t("stepEmail")}
+                    </p>
+                    {!codeSent ? (
+                      <>
+                        {emailField}
+                        <Button type="button" onClick={sendCode} disabled={busy || !email} variant="white" size="white" className={`${CTA} mt-1`}>
+                          {t("sendCode")}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border px-3.5 py-2.5 text-[12.5px]"
+                          style={{borderColor: HAIR, background: "var(--wv-surface, #faf8f4)", color: INK}}
+                        >
+                          <p aria-live="polite" className="flex items-center gap-2" style={{color: MUTED}}>
+                            <MailCheck size={15} strokeWidth={1.6} aria-hidden="true" style={{color: INK}} />
+                            <span>{t("codeSent")}</span>
+                          </p>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {setCodeSent(false); setError(null);}}
+                              className="inline-flex min-h-11 -my-1.5 items-center px-1.5 text-[12px] underline underline-offset-4 transition-opacity hover:opacity-70"
+                              style={{color: INK}}
+                            >
+                              {t("changeEmail")}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {void sendCode();}}
+                              className="inline-flex min-h-11 -my-1.5 items-center px-1.5 text-[12px] underline underline-offset-4 transition-opacity hover:opacity-70 disabled:opacity-45"
+                              style={{color: MUTED}}
+                            >
+                              {t("resendCode")}
+                            </button>
+                          </div>
+                        </div>
+
+                        {emailField}
+
+                        <label className="block">
+                          <span className="block text-[13px] font-medium" style={{color: INK}}>{t("code")}</span>
+                          <input
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            enterKeyHint="next"
+                            required
+                            placeholder={t("codePlaceholder")}
+                            value={code}
+                            onChange={(e) => setCode(e.target.value)}
+                            className={FIELD}
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="block text-[13px] font-medium" style={{color: INK}}>{t("firstName")}</span>
+                          <input
+                            autoComplete="given-name"
+                            enterKeyHint="next"
+                            required
+                            placeholder={t("firstNamePlaceholder")}
+                            value={firstName}
+                            onChange={(e) => setFirstName(e.target.value)}
+                            className={FIELD}
+                          />
+                        </label>
+                        {passwordField("new-password", true)}
+                        {/* 152-ФЗ ст.9: согласие фиксируется действием — required-чекбокс */}
+                        <label
+                          className="flex items-start gap-3 rounded-[6px] border p-3 text-[12px] leading-relaxed"
+                          style={{borderColor: HAIR, background: "var(--wv-surface, #faf8f4)", color: MUTED}}
+                        >
+                          <input
+                            type="checkbox"
+                            required
+                            checked={consented}
+                            onChange={(e) => setConsented(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 shrink-0"
+                            style={{accentColor: INK}}
+                          />
+                          <span>
+                            {t.rich("consent", {
+                              policy: (chunks) => (
+                                <Link href={`/${locale}/privacy`} className="wv-link-inline" style={{color: INK}}>{chunks}</Link>
+                              ),
+                              offer: (chunks) => (
+                                <Link href={`/${locale}/offer`} className="wv-link-inline" style={{color: INK}}>{chunks}</Link>
+                              ),
+                            })}
+                          </span>
+                        </label>
+                        <Button type="submit" disabled={busy} variant="white" size="white" className={`${CTA} mt-1`}>
+                          {t("signUpCta")}
+                        </Button>
+                      </>
+                    )}
+                  </form>
+                )}
+              </div>
+
+              <p aria-live="polite" className="mt-4 min-h-5 text-[13px]" style={{color: SIGNAL}}>
+                {error ?? ""}
+              </p>
+
+              <div className={authFields.telegram}><WhiteTelegramLogin /></div>
             </div>
           )}
-
         </div>
       </div>
     </main>

@@ -1,37 +1,26 @@
 package com.reinasleo.api.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.reinasleo.api.dto.ClientErrorBatchRequest;
 import com.reinasleo.api.errors.AppErrorCollector;
 import com.reinasleo.api.errors.ClientErrorLimiter;
 import com.reinasleo.api.errors.RobotUserAgents;
 import com.reinasleo.api.errors.SecretMask;
+import com.reinasleo.api.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
+import jakarta.validation.Validator;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Ошибки веба → AppErrorCollector → аналитика (app_error). Шлют сюда браузер
- * (window.onerror, unhandledrejection, error.tsx — пачкой через sendBeacon) и
- * серверный рендер Next (instrumentation.ts → onRequestError).
- *
- * КТО ПРИСЛАЛ — решает сервер, не тело. Next ходит сюда напрямую по loopback
- * (API_BASE_INTERNAL), без nginx, и значит без X-Real-IP — такой запрос
- * помечается site-web-server. Всё, что пришло через nginx, — браузер
- * (site-web-client), что бы ни было написано в теле.
- *
- * Без входа (sendBeacon не несёт заголовков), поэтому лимит — ClientErrorLimiter,
- * пачка ≤20 событий и ≤16 КБ. Ответ пустой.
- */
 @RestController
 @RequestMapping("/api/client-errors")
 public class ClientErrorController {
@@ -43,30 +32,59 @@ public class ClientErrorController {
     private final AppErrorCollector errors;
     private final ClientErrorLimiter limiter;
     private final RobotUserAgents robots;
+    private final ObjectMapper objectMapper;
+    private final Validator validator;
 
-    public ClientErrorController(AppErrorCollector errors, ClientErrorLimiter limiter, RobotUserAgents robots) {
+    public ClientErrorController(AppErrorCollector errors,
+                                 ClientErrorLimiter limiter,
+                                 RobotUserAgents robots,
+                                 ObjectMapper objectMapper,
+                                 Validator validator) {
         this.errors = errors;
         this.limiter = limiter;
         this.robots = robots;
+        this.objectMapper = objectMapper;
+        this.validator = validator;
     }
 
     @PostMapping
-    public ResponseEntity<Void> submit(@Valid @RequestBody ClientErrorBatchRequest batch, HttpServletRequest request) {
-        if (request.getContentLengthLong() > MAX_BODY_BYTES) {
-            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
-        }
+    public ResponseEntity<Void> submit(HttpServletRequest request) {
         boolean fromNextServer = isLoopback(request.getRemoteAddr())
                 && request.getHeader("X-Real-IP") == null
                 && request.getHeader("X-Forwarded-For") == null;
-        // Робот получает тот же 202, что и браузер: отказ он всё равно не
-        // прочтёт, а отличимый ответ подсказал бы, как фильтр обойти.
+
         if (!fromNextServer && RobotUserAgents.isRobot(request.getHeader("User-Agent"))) {
             robots.drop();
             return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
         }
-        String ip = fromNextServer ? "next-server" : clientIp(request);
+
+        String ip = fromNextServer ? "next-server" : ClientIpResolver.resolve(request);
         if (!limiter.tryAcquire(ip)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+
+        if (request.getContentLengthLong() > MAX_BODY_BYTES) {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+        }
+
+        byte[] raw;
+        try {
+            raw = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().build();
+        }
+        if (raw.length > MAX_BODY_BYTES) {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+        }
+
+        ClientErrorBatchRequest batch;
+        try {
+            batch = objectMapper.readValue(raw, ClientErrorBatchRequest.class);
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().build();
+        }
+        if (batch == null || !validator.validate(batch).isEmpty()) {
+            return ResponseEntity.badRequest().build();
         }
 
         String app = fromNextServer ? "site-web-server" : "site-web-client";
@@ -94,14 +112,5 @@ public class ClientErrorController {
 
     private static boolean isLoopback(String addr) {
         return "127.0.0.1".equals(addr) || "::1".equals(addr) || "0:0:0:0:0:0:0:1".equals(addr);
-    }
-
-    // Как в RateLimitFilter: X-Real-IP доверяем, только если запрос пришёл от
-    // нашего nginx (с loopback); прямой запрос извне идёт по своему адресу.
-    private static String clientIp(HttpServletRequest request) {
-        String remote = request.getRemoteAddr();
-        if (!isLoopback(remote)) return remote;
-        String realIp = request.getHeader("X-Real-IP");
-        return realIp != null && !realIp.isBlank() ? realIp.trim() : remote;
     }
 }

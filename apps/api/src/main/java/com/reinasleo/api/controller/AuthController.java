@@ -21,12 +21,17 @@ public class AuthController {
     private final AuthService authService;
     private final VerificationService verificationService;
     private final AuthCookies authCookies;
+    private final com.reinasleo.api.service.CrossHostSsoService sso;
+    private final com.reinasleo.api.security.SiteSessionClaims siteSessionClaims;
 
     public AuthController(AuthService authService, VerificationService verificationService,
-                          AuthCookies authCookies) {
+                          AuthCookies authCookies, com.reinasleo.api.service.CrossHostSsoService sso,
+                          com.reinasleo.api.security.SiteSessionClaims siteSessionClaims) {
         this.authService = authService;
         this.verificationService = verificationService;
         this.authCookies = authCookies;
+        this.sso = sso;
+        this.siteSessionClaims = siteSessionClaims;
     }
 
     @PostMapping("/send-code")
@@ -52,7 +57,15 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletResponse httpResponse) {
+    public ResponseEntity<Void> logout(jakarta.servlet.http.HttpServletRequest request,HttpServletResponse httpResponse, @AuthenticationPrincipal User user) {
+        CrossHostSsoController.origin(request);
+        if (user != null && request.getAttribute("sso_native_selected") == Boolean.TRUE && CrossHostSsoController.readCookie(request, AuthCookies.SESSION_COOKIE) != null) {
+            var claims = siteSessionClaims.requireCookie(request,user.getId());
+            sso.revokeIssued(claims, CrossHostSsoController.readCookie(request, AuthCookies.SESSION_COOKIE));
+        }
+        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.FLOW, "", 0);
+        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.BRIDGE, "", 0);
+        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.SUPPRESS, sso.newLogoutGeneration(), com.reinasleo.api.security.CrossHostSsoCrypto.MAX_SESSION);
         authCookies.clear(httpResponse);
         return ResponseEntity.noContent().build();
     }

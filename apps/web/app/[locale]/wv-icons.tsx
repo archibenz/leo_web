@@ -2,10 +2,9 @@ import {INK, SIGNAL} from './wv-palette';
 
 // Shared White icon helpers. The brand heart/cart assets in /public/icons are
 // filled with the gradient's cream (#F2E6D8) and would be invisible on white, so
-// every White surface renders them as a CSS mask filled with a chosen colour
-// (default: currentColor). One source of truth keeps the heart/cart shapes
-// identical across header, card, PDP and empty states — and matching the
-// gradient site, which uses the same /icons/*.svg assets.
+// White surfaces can render them as CSS masks filled with a chosen colour
+// (default: currentColor). The heart uses its brand artwork across the header,
+// cards and product pages.
 
 function maskStyle(src: string) {
   return {
@@ -78,10 +77,15 @@ export function WhiteArrow({back = false, size = 13}: {back?: boolean; size?: nu
   );
 }
 
-// The two channels the brand actually keeps. Drawn here rather than taken from
-// the block we borrowed the footer layout from: those ship solid-filled marks in
-// six networks we do not use, and a solid blob is the one thing this footer has
-// no room for. Same hairline as WhiteArrow — 1px, currentColor, no fill.
+export function WhiteExternalArrow({className}: {className?: string}) {
+  return (
+    <svg className={className} aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 16 16" fill="none">
+      <path d="M3.5 12.5L12.5 3.5M4.5 3.5H12.5V11.5" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Footer glyphs use the same fine line as links on the storefront.
 export function WhiteInstagramGlyph({size = 17}: {size?: number}) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
@@ -146,12 +150,23 @@ export function WhiteAtGlyph({size = 15}: {size?: number}) {
   );
 }
 
-// Bag glyph for the header: the house cart icon as ever; with items in the
-// bag a small ink count sits inside the body.
+// The header bag uses a fine stroke to pair with the faceted favourite heart.
 export function WhiteBagGlyph({count, size = 18}: {count: number; size?: number}) {
   return (
     <span aria-hidden="true" className="relative inline-flex items-center justify-center" style={{width: size, height: size}}>
-      <span style={{width: size, height: size, backgroundColor: INK, ...maskStyle('/icons/cart.svg')}} />
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={INK}
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M4.2 8.5h15.6l2 14H2.2l2-14Z" />
+        <path d="M7.5 10V6.5a4.5 4.5 0 0 1 9 0V10" />
+      </svg>
       {count > 0 && (
         <span className="absolute left-1/2 top-[65%] -translate-x-1/2 -translate-y-1/2 font-display text-[8px] font-medium leading-none tabular-nums" style={{color: INK}}>
           {count > 9 ? '9+' : count}

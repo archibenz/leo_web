@@ -13,6 +13,8 @@ import {
   normalizeWhiteCat,
   moscowDateString,
   selectTickerItems,
+  toCardProduct,
+  selectPdpPeerProducts,
 } from './select';
 
 describe('lookups', () => {
@@ -112,5 +114,59 @@ describe('home ticker selection', () => {
     const expired = item({ru: 'Просрочено', until: '2020-01-01'});
     const now = new Date('2026-09-12T12:00:00Z');
     expect(selectTickerItems([keep, expired], 'ru', now)).toEqual([keep]);
+  });
+});
+
+describe('toCardProduct & selectPdpPeerProducts', () => {
+  it('strips PDP-only text, measurements and colourway galleries while keeping card essentials', () => {
+    const full = {
+      ...SF.products[0]!,
+      measurements: [{kind: 'length' as const, values: {S: 112}}],
+    };
+    const slim = toCardProduct(full);
+    expect(slim.key).toBe(full.key);
+    expect(slim.slug).toBe(full.slug);
+    expect(slim.price).toBe(full.price);
+    expect(slim.gallery).toEqual([full.gallery![0]]);
+    expect(slim.descEn).toBe('');
+    expect(slim.descRu).toBe('');
+    expect(slim.compositionEn).toBe('');
+    expect(slim.compositionRu).toBe('');
+    expect(slim.careEn).toBe('');
+    expect(slim.careRu).toBe('');
+    expect(slim.storyEn).toBeUndefined();
+    expect(slim.storyRu).toBeUndefined();
+    expect(slim.measurements).toBeUndefined();
+    expect(slim.colors.map((c) => ({id: c.id, key: c.key, nm: c.nm, image: c.image}))).toEqual(
+      full.colors.map((c) => ({id: c.id, key: c.key, nm: c.nm, image: c.image})),
+    );
+    expect(slim.colors.every((c) => c.gallery === undefined)).toBe(true);
+    // Original object remains unmutated.
+    expect(full.colors[1]!.gallery?.length).toBeGreaterThan(0);
+  });
+
+  it('selects related + set mates in WhitePdpShowcase order without the current product or duplicates', () => {
+    const coat = SF.products[0]!;
+    const skirt = SF.products[1]!;
+    const tracksuit = SF.products[2]!;
+    const synthetic = [
+      coat,
+      {...coat, id: 'p-10', key: 10, slug: 'coat-2'},
+      {...coat, id: 'p-11', key: 11, slug: 'coat-3'},
+      {...coat, id: 'p-12', key: 12, slug: 'coat-4'},
+      {...coat, id: 'p-13', key: 13, slug: 'coat-5'},
+      {...skirt, id: 'p-14', key: 14, slug: 'skirt-other'},
+      skirt,
+      tracksuit,
+    ];
+    // Coat is in SF.sets[0] alongside skirt (key 8); 4 same-cat items exist + skirt as look mate.
+    const peers = selectPdpPeerProducts(coat, synthetic, SF.sets);
+    expect(peers.map((p) => p.key)).toEqual([10, 11, 12, 13, 8]);
+    expect(peers.some((p) => p.key === coat.key)).toBe(false);
+    expect(peers.every((p) => p.descRu === '')).toBe(true);
+
+    // Works on standard fixture too (related fills from other categories, no duplicate of look mate skirt).
+    const fixturePeers = selectPdpPeerProducts(coat, SF.products, SF.sets);
+    expect(fixturePeers.map((p) => p.key)).toEqual([8, 21]);
   });
 });

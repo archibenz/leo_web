@@ -40,7 +40,7 @@ describe('middleware route segments', () => {
     // Mirrors ROUTE_SEGMENTS in middleware.ts, which keeps it module-private —
     // the list is an edge implementation detail, not an export.
     const inMiddleware = [
-      'account', 'admin', 'auth', 'bag', 'care', 'contact', 'delivery', 'faq',
+      'account', 'admin', 'auth', 'bag', 'care', 'contact', 'cookies', 'delivery', 'faq',
       'favourites', 'info', 'lookbook', 'offer', 'privacy', 'product', 'sets',
       'shop', 'terms',
     ].sort();
@@ -73,6 +73,13 @@ const KNOWN_SLUG = [...CATALOGUE_SLUGS][0] ?? 'catalogue-was-not-available';
 // world it is decides what correct behaviour even means — with no catalogue the
 // edge must not police slugs at all.
 describe('middleware dead ends', () => {
+  it('recognizes only the exact account permission route', () => {
+    expect(edgeStatus('/ru/account/analytics-access')).toBe(200);
+    expect(edgeStatus('/en/account/analytics-access')).toBe(200);
+    expect(edgeStatus('/ru/account/unknown')).toBe(404);
+    expect(edgeStatus('/ru/account/analytics-access/unknown')).toBe(404);
+  });
+
   it.runIf(CATALOGUE_SLUGS_IS_STUB)('lets product slugs through when the build had no catalogue', () => {
     // The stub is the fail-open path: an empty list would otherwise 404 every
     // garment on the site. Production can never get one — prebuild exits 1
@@ -98,6 +105,8 @@ describe('middleware dead ends', () => {
   it('still 404s a segment that has no page at all', () => {
     expect(edgeStatus('/ru/nonsense')).toBe(404);
     expect(edgeStatus('/ru/shop')).toBe(200);
+    expect(edgeStatus('/ru/cookies')).toBe(200);
+    expect(edgeStatus('/en/cookies')).toBe(200);
   });
 });
 
@@ -129,4 +138,21 @@ describe('admin guard keeps the way back', () => {
     const res = guard('/ru/admin/products', 'session');
     expect(res.headers.get('location') ?? '').not.toContain('/account');
   });
+
+  it.each(['/ru/admin', '/en/admin', '/ru/admin/', '/en/admin?next=https://example.invalid'])(
+    'redirects only the legacy entry %s before locale rendering',
+    (path) => {
+      const res = guard(path, 'session');
+      expect(res.status).toBe(307);
+      expect(res.headers.get('location')).toBe('https://reinasleo.com/analytics');
+      expect(res.headers.has('x-middleware-rewrite')).toBe(false);
+    },
+  );
+
+  it.each(['/ru/admin/products', '/en/admin/inventory', '/ru/admin/homepage', '/ru/administrator'])(
+    'does not redirect the management or unrelated path %s to Analytics',
+    (path) => {
+      expect(guard(path, 'session').headers.get('location')).toBeNull();
+    },
+  );
 });

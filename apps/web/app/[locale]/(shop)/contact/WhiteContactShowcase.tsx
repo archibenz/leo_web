@@ -1,20 +1,8 @@
 'use client';
 
 import {useTranslations} from 'next-intl';
-import {useWhiteBag} from '../../../../hooks/useWhiteBag';
-import {useWhiteFavourites} from '../../../../hooks/useWhiteFavourites';
-import WhiteHeader from '../../WhiteHeader';
-import WhiteHeaderActions from '../../WhiteHeaderActions';
-import WhiteFooter from '../../WhiteFooter';
-import {INK, MUTED, HAIR, SIGNAL} from '../../wv-palette';
+import {INK, MUTED, HAIR} from '../../wv-palette';
 import {SOCIAL_LABELS, socialHandle, type SocialLink} from '../../../../lib/site/socials';
-
-// Variant 2 "White" — Contact. Direct channels (the real ones the gradient
-// /contact uses) in the White DNA: a large statement, a response-time note, and
-// clean hairline rows that go straight to email / Telegram / VK. No form — the
-// prototype points at real inboxes rather than posting to a stub. CSS-only
-// reveal (wv-rise, reduced-motion-safe).
-
 
 // Соцсети — общий список сайта (lib/site/socials.ts), тот же, что в подвале.
 // До 24.09 здесь были вписаны Telegram и VK, а в подвале Instagram и Telegram.
@@ -27,7 +15,6 @@ function channels(email: string, socials: readonly SocialLink[]) {
 }
 
 export default function WhiteContactShowcase({
-  locale,
   email,
   socials,
 }: {
@@ -35,8 +22,6 @@ export default function WhiteContactShowcase({
   email: string;
   socials: readonly SocialLink[];
 }) {
-  const {count} = useWhiteBag();
-  const {count: favCount} = useWhiteFavourites();
   const t = useTranslations('white.contact');
   const tf = useTranslations('footer');
 
@@ -49,7 +34,9 @@ export default function WhiteContactShowcase({
             <p className="mb-7 text-[11px] uppercase tracking-[0.32em]" style={{color: MUTED}}>{t('eyebrow')}</p>
             <h1 className="font-display text-[clamp(44px,calc(3.6vw_+_30px),72px)] font-light leading-[0.95] tracking-[-0.01em]">{t('title')}</h1>
             <p className="mt-8 max-w-md text-[15px] leading-relaxed" style={{color: MUTED}}>{t('intro')}</p>
-            <p className="mt-4 max-w-md text-[13px] leading-relaxed" style={{color: MUTED}}>{t('responseTime')}</p>
+            <a href={`mailto:${email}`} className="wv-btn mt-8 inline-flex min-h-[52px] items-center justify-center px-8 text-[12px] uppercase tracking-[0.2em]">
+              {t('writeEmail')}
+            </a>
           </div>
 
           <div className="wv-rise wv-delay-1 border-t" style={{borderColor: HAIR}}>
@@ -57,28 +44,25 @@ export default function WhiteContactShowcase({
               <a
                 key={c.key}
                 href={c.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-baseline justify-between border-b py-5 transition-colors"
+                target={c.key === 'email' ? undefined : '_blank'}
+                rel={c.key === 'email' ? undefined : 'noopener noreferrer'}
+                className="group flex min-h-[72px] flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-5 transition-colors"
                 style={{borderColor: HAIR}}
               >
                 <span className="text-[12px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{c.label}</span>
                 <span
-                  className="font-display text-[20px] font-light tracking-tight transition-colors group-hover:opacity-70 sm:text-[24px]"
+                  className="min-w-0 break-all font-display text-[20px] font-light tracking-tight transition-colors group-hover:opacity-70 sm:text-[24px]"
                   style={{color: INK}}
                 >
                   {c.value}
                 </span>
               </a>
             ))}
-            <p className="mt-7 text-[11px] uppercase tracking-[0.16em]" style={{color: SIGNAL}}>
-              REINASLEO · {t('eyebrow')}
-            </p>
           </div>
         </div>
 
         {/* Seller requisites — the legal identity behind the boutique. */}
-        <section className="mx-auto w-full max-w-[760px] border-t px-6 pb-20 pt-10 sm:px-10" style={{borderColor: HAIR}}>
+        <section className="mt-20 w-full border-t pt-8 sm:mt-28" style={{borderColor: HAIR}}>
           <p className="text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('requisites')}</p>
           <p className="mt-3 text-[13px] leading-relaxed" style={{color: MUTED}}>{tf('legalEntity')}</p>
         </section>

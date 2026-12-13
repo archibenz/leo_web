@@ -90,7 +90,9 @@ public class AppErrorCollector {
         this.release = release == null || release.isBlank() ? "unknown" : release;
         // Всё, что не «prod», — dev: аналитика прячет dev-группы сразу, и тревог
         // от стенда разработчика владелец не получит.
-        this.env = "prod".equalsIgnoreCase(env) ? "prod" : "dev";
+        String normalizedEnv = env == null ? "" : env.trim();
+        this.env = ("prod".equalsIgnoreCase(normalizedEnv) || "production".equalsIgnoreCase(normalizedEnv))
+                ? "prod" : "dev";
     }
 
     String release() {

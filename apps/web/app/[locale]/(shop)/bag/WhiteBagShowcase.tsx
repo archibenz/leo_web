@@ -1,25 +1,23 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
 import {useTranslations} from 'next-intl';
+import {PageSkeleton} from '@/components/loading/PageSkeleton';
+import {usePageLoading} from '@/components/loading/PageLoadingProvider';
 import {useWhiteBag} from '../../../../hooks/useWhiteBag';
-import {useWhiteFavourites} from '../../../../hooks/useWhiteFavourites';
-import WhiteHeader from '../../WhiteHeader';
-import WhiteHeaderActions from '../../WhiteHeaderActions';
-import WhiteFooter from '../../WhiteFooter';
 import {findProductByKey, whiteProductHref, whiteEffectivePrice} from '../../../../lib/catalogue/select';
 import type {WhiteProduct} from '../../../../lib/catalogue/types';
 import {INK, MUTED, HAIR} from '../../wv-palette';
-import {MaskIcon} from '../../wv-icons';
+import {MaskIcon, WhiteExternalArrow} from '../../wv-icons';
 
 // Variant 2 "White" — bag / cart. Lists the localStorage-backed picks (via
 // useWhiteBag) with remove + total, or an honest empty state. No checkout — the
 // prototype holds the user's selection locally; it does not claim a purchase.
 
 export default function WhiteBagShowcase({locale, products}: {locale: string; products: readonly WhiteProduct[]}) {
-  const {items, count, remove, setQty} = useWhiteBag();
-  const {count: favCount} = useWhiteFavourites();
+  const {items, remove, setQty, ready} = useWhiteBag();
+  usePageLoading(!ready);
   const ru = locale === 'ru';
   const t = useTranslations('white.bag');
   const fmt = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
@@ -39,7 +37,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
     <>
 
       <main id="wv-main" tabIndex={-1} style={{outline: 'none'}} className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col px-6 py-12 sm:px-10">
-        {items.length === 0 ? (
+        {!ready ? <PageSkeleton kind="bag" embedded /> : items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
             {/* Square-geometry bag glyph — hairline outline, ink, decorative. */}
             <span aria-hidden="true" className="mb-10 flex h-16 w-16 items-center justify-center" style={{border: `1px solid ${HAIR}`}}>
@@ -49,9 +47,9 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
             <p className="mt-5 max-w-sm text-[14px] leading-relaxed" style={{color: MUTED}}>
               {t('emptyHint')}
             </p>
-            <a href={`/${locale}/shop`} className="wv-btn mt-10 inline-flex items-center justify-center px-9 py-4 text-[12px] uppercase tracking-[0.2em]">
+            <Link href={`/${locale}/shop`} className="wv-btn mt-10 inline-flex items-center justify-center px-9 py-4 text-[12px] uppercase tracking-[0.2em]">
               {t('continueShopping')}
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="mx-auto w-full max-w-2xl">
@@ -95,21 +93,21 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                     type="button"
                     onClick={() => remove(i.id)}
                     aria-label={t('removeFromBag', {name: ru ? i.ru : i.en})}
-                    className="-mr-2 -mt-2 flex h-10 w-10 items-start justify-end self-start pr-2 pt-2 text-[18px] leading-none transition-opacity hover:opacity-60"
+                    className="-mr-2 -mt-2 flex h-11 w-11 items-start justify-end self-start pr-2 pt-2 text-[18px] leading-none transition-opacity hover:opacity-60"
                     style={{color: MUTED}}
                   >
                     ×
                   </button>
 
-                  <div className="col-start-2 flex items-end justify-between gap-4 self-end">
+                  <div className="col-span-2 col-start-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 self-end">
                     {/* Quantity — bare glyph stepper, no boxes. */}
-                    <div className="-ml-3 flex items-center" role="group" aria-label={t('quantity')}>
+                    <div className="-ml-3 flex shrink-0 items-center" role="group" aria-label={t('quantity')}>
                       <button
                         type="button"
                         onClick={() => setQty(i.id, i.qty - 1)}
                         disabled={i.qty <= 1}
                         aria-label={t('decreaseQty')}
-                        className="flex h-10 w-10 items-center justify-center text-[16px] leading-none transition-opacity hover:opacity-60 disabled:opacity-30"
+                        className="flex h-11 w-11 items-center justify-center text-[16px] leading-none transition-opacity hover:opacity-60 disabled:opacity-30"
                         style={{color: INK}}
                       >
                         −
@@ -119,7 +117,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                         type="button"
                         onClick={() => setQty(i.id, i.qty + 1)}
                         aria-label={t('increaseQty')}
-                        className="flex h-10 w-10 items-center justify-center text-[16px] leading-none transition-opacity hover:opacity-60"
+                        className="flex h-11 w-11 items-center justify-center text-[16px] leading-none transition-opacity hover:opacity-60"
                         style={{color: INK}}
                       >
                         +
@@ -136,7 +134,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                       className="wv-link col-start-2 mt-2 justify-self-start text-[10px] uppercase tracking-[0.16em]"
                       style={{color: MUTED}}
                     >
-                      <span className="wv-link-ink">Wildberries</span> ↗
+                      <span className="wv-link-ink">Wildberries</span> <WhiteExternalArrow className="inline-block align-middle" />
                     </a>
                   )}
                 </li>
@@ -151,9 +149,9 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
 
             {/* min-h-11 → 44px tap floor (this is the bag's only nav affordance
                 besides qty/remove); mt-4 trims the gap the taller box adds. */}
-            <a href={`/${locale}/shop`} className="wv-btn mt-8 inline-flex items-center justify-center self-start px-9 py-4 text-[12px] uppercase tracking-[0.2em]">
+            <Link href={`/${locale}/shop`} className="wv-btn mt-8 inline-flex items-center justify-center self-start px-9 py-4 text-[12px] uppercase tracking-[0.2em]">
               {t('viewCollection')}
-            </a>
+            </Link>
           </div>
         )}
       </main>
