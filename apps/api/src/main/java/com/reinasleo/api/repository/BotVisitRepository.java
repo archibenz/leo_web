@@ -2,6 +2,7 @@ package com.reinasleo.api.repository;
 
 import com.reinasleo.api.model.BotVisit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,4 +26,8 @@ public interface BotVisitRepository extends JpaRepository<BotVisit, UUID> {
             ORDER BY day ASC
             """, nativeQuery = true)
     List<Object[]> findVisitsByDayAfter(@Param("since") Instant since);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM BotVisit v WHERE v.telegramId = :telegramId")
+    int deleteByTelegramId(@Param("telegramId") Long telegramId);
 }

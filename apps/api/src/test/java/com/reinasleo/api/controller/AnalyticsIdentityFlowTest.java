@@ -61,6 +61,7 @@ class AnalyticsIdentityFlowTest {
 
     private void confirmIdentity() throws Exception {
         var issued = mvc.perform(fresh(post("/api/auth/me/telegram-link/challenge"))
+                        .header("Origin", "http://localhost:3000")
                         .cookie(new Cookie("rl_session", token)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String challenge = json.readTree(issued).get("challenge_token").asText();
@@ -183,6 +184,7 @@ class AnalyticsIdentityFlowTest {
                 .andExpect(header().exists("Retry-After"))
                 .andExpect(header().string("Cache-Control", containsString("no-store")));
         mvc.perform(post("/api/auth/me/telegram-link/challenge")
+                        .header("Origin", "http://localhost:3000")
                         .with(r -> { r.setRemoteAddr(ip); return r; }).cookie(new Cookie("rl_session", token)))
                 .andExpect(status().isCreated());
     }

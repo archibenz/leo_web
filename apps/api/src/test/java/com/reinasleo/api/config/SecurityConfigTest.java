@@ -1,5 +1,6 @@
 package com.reinasleo.api.config;
 
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -16,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -206,5 +208,34 @@ class SecurityConfigTest {
                 .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
                 .andExpect(header().string("Permissions-Policy",
                         "camera=(), microphone=(), geolocation=()"));
+    }
+
+    @Test
+    void cookieMutationWithoutOriginOrSafeFetchSite_isRejectedWithForbiddenOriginJson() throws Exception {
+        mockMvc.perform(post("/api/events")
+                        .header("X-Real-IP", "198.51.100.250")
+                        .cookie(new Cookie("rl_session", "any-token"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"events\":[{\"eventType\":\"page_view\"}]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("forbidden_origin"))
+                .andExpect(jsonPath("$.message").value("Cross-site mutation rejected"));
+
+        mockMvc.perform(post("/api/events")
+                        .header("X-Real-IP", "198.51.100.251")
+                        .header("Sec-Fetch-Site", "cross-site")
+                        .cookie(new Cookie("rl_session", "any-token"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"events\":[{\"eventType\":\"page_view\"}]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("forbidden_origin"));
+
+        mockMvc.perform(post("/api/events")
+                        .header("X-Real-IP", "198.51.100.252")
+                        .header("Sec-Fetch-Site", "same-origin")
+                        .cookie(new Cookie("rl_session", "any-token"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }

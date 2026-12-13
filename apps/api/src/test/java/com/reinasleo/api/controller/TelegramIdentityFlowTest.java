@@ -68,6 +68,7 @@ class TelegramIdentityFlowTest {
 
     private String issue() throws Exception {
         String response = mvc.perform(fresh(post("/api/auth/me/telegram-link/challenge"))
+                        .header("Origin", "http://localhost:3000")
                         .cookie(new Cookie("rl_session", token)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
@@ -239,11 +240,13 @@ class TelegramIdentityFlowTest {
         String ip = "198.51.100." + SEQUENCE.incrementAndGet();
         for (int attempt = 0; attempt < 10; attempt++) {
             mvc.perform(post("/api/auth/me/telegram-link/challenge")
+                            .header("Origin", "http://localhost:3000")
                             .with(r -> { r.setRemoteAddr(ip); return r; })
                             .cookie(new Cookie("rl_session", token)))
                     .andExpect(status().isCreated());
         }
         mvc.perform(post("/api/auth/me/telegram-link/challenge")
+                        .header("Origin", "http://localhost:3000")
                         .with(r -> { r.setRemoteAddr(ip); return r; })
                         .cookie(new Cookie("rl_session", token)))
                 .andExpect(status().isTooManyRequests())

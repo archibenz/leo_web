@@ -237,6 +237,7 @@ class SiteEventControllerTest {
 
         mockMvc.perform(post("/api/events")
                         .header("X-Real-IP", "10.2.0.8")
+                        .header("Origin", "http://localhost:3000")
                         .cookie(new jakarta.servlet.http.Cookie(AuthCookies.SESSION_COOKIE, token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

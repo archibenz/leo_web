@@ -86,6 +86,14 @@ public interface TelegramAuthTokenRepository extends JpaRepository<TelegramAuthT
             """, nativeQuery = true)
     Optional<UUID> deleteAndReturnUserId(@Param("token") String token);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM TelegramAuthToken t WHERE t.user.id = :userId")
+    int deleteByUserId(@Param("userId") UUID userId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM TelegramAuthToken t WHERE t.telegramId = :telegramId")
+    int deleteByTelegramId(@Param("telegramId") Long telegramId);
+
     @Modifying
     @Query("""
             DELETE FROM TelegramAuthToken t
