@@ -168,7 +168,9 @@ class TelegramLinkStatusFlowTest {
 
     @Test
     void nonGetMethodCannotMutateStatus() throws Exception {
-        mvc.perform(fresh(post(PATH)).cookie(new Cookie("rl_session", token)))
+        mvc.perform(fresh(post(PATH))
+                        .header("Origin", "http://localhost:3000")
+                        .cookie(new Cookie("rl_session", token)))
                 .andExpect(status().isMethodNotAllowed());
     }
 

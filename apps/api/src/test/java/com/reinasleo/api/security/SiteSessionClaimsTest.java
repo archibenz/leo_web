@@ -31,6 +31,17 @@ class SiteSessionClaimsTest {
         request.addHeader("Authorization", "Bearer " + value);
         assertThat(claims.requireCookie(request, userId).expiresAt()).isEqualTo(expiry);
         assertThat(claims.requireCookie(request, userId).userId()).isEqualTo(userId);
+
+        MockHttpServletRequest lowercaseBearerRequest = new MockHttpServletRequest();
+        lowercaseBearerRequest.setCookies(new Cookie("rl_session", value));
+        lowercaseBearerRequest.addHeader("Authorization", "bearer " + value);
+        assertThat(claims.requireCookie(lowercaseBearerRequest, userId).userId()).isEqualTo(userId);
+
+        MockHttpServletRequest blankBearerRequest = new MockHttpServletRequest();
+        blankBearerRequest.setCookies(new Cookie("rl_session", value));
+        blankBearerRequest.addHeader("Authorization", "Bearer   ");
+        assertThatThrownBy(() -> claims.requireCookie(blankBearerRequest, userId))
+                .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test

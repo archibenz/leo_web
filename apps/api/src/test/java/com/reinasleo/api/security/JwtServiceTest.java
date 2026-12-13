@@ -3,6 +3,7 @@ package com.reinasleo.api.security;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,5 +62,21 @@ class JwtServiceTest {
         JwtService other = new JwtService("another-secret-key-that-is-at-least-32-chars-long!!", EXPIRATION_MS);
         String token = other.generateToken(UUID.randomUUID(), "user@example.com");
         assertThat(jwtService.isValid(token)).isFalse();
+    }
+
+    @Test
+    void generateToken_addsUniqueJtiPerCall() {
+        UUID userId = UUID.randomUUID();
+        String first = jwtService.generateToken(userId, "user@example.com");
+        String second = jwtService.generateToken(userId, "user@example.com");
+        assertThat(first).isNotEqualTo(second);
+    }
+
+    @Test
+    void extractExpiration_returnsFutureTimestamp() {
+        Instant before = Instant.now();
+        String token = jwtService.generateToken(UUID.randomUUID(), "user@example.com");
+        Instant exp = jwtService.extractExpiration(token);
+        assertThat(exp).isAfter(before).isBeforeOrEqualTo(Instant.now().plusMillis(EXPIRATION_MS + 5_000L));
     }
 }

@@ -1,5 +1,6 @@
 package com.reinasleo.api.config;
 
+import com.reinasleo.api.security.CookieMutationOriginFilter;
 import com.reinasleo.api.security.JwtAuthFilter;
 import com.reinasleo.api.security.MetricsAuthFilter;
 import com.reinasleo.api.security.AnalyticsIdentityRateLimitFilter;
@@ -32,10 +33,13 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final MetricsAuthFilter metricsAuthFilter;
+    private final CookieMutationOriginFilter cookieMutationOriginFilter;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter, MetricsAuthFilter metricsAuthFilter) {
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter, MetricsAuthFilter metricsAuthFilter,
+                          CookieMutationOriginFilter cookieMutationOriginFilter) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.metricsAuthFilter = metricsAuthFilter;
+        this.cookieMutationOriginFilter = cookieMutationOriginFilter;
     }
 
     @PostConstruct
@@ -133,6 +137,7 @@ public class SecurityConfig {
                 )
                 .addFilterBefore(metricsAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(cookieMutationOriginFilter, JwtAuthFilter.class)
                 .addFilterAfter(new AnalyticsIdentityRateLimitFilter(meters), JwtAuthFilter.class);
         return http.build();
     }

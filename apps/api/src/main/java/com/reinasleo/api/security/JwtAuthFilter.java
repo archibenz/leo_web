@@ -1,11 +1,13 @@
 package com.reinasleo.api.security;
 
 import com.reinasleo.api.repository.UserRepository;
+import com.reinasleo.api.service.RevokedJwtTokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -21,17 +23,24 @@ import java.util.UUID;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    private static final String BEARER_PREFIX = "Bearer ";
-
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final com.reinasleo.api.service.CrossHostSsoService bridge;
+    private final RevokedJwtTokenService revokedJwtTokenService;
 
+    @Autowired
     public JwtAuthFilter(JwtService jwtService, UserRepository userRepository,
-                         com.reinasleo.api.service.CrossHostSsoService bridge) {
+                         com.reinasleo.api.service.CrossHostSsoService bridge,
+                         RevokedJwtTokenService revokedJwtTokenService) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.bridge = bridge;
+        this.revokedJwtTokenService = revokedJwtTokenService;
+    }
+
+    public JwtAuthFilter(JwtService jwtService, UserRepository userRepository,
+                         com.reinasleo.api.service.CrossHostSsoService bridge) {
+        this(jwtService, userRepository, bridge, null);
     }
 
     @Override
@@ -41,17 +50,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String token = extractToken(request);
         if (token != null && jwtService.isValid(token)) {
-            request.setAttribute("sso_native_selected", Boolean.TRUE);
-            UUID userId = jwtService.extractUserId(token);
-            userRepository.findActiveById(userId)
-                    .ifPresent(user -> {
-                        Collection<GrantedAuthority> authorities = "admin".equals(user.getRole())
-                                ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
-                                : List.of();
-                        var auth = new UsernamePasswordAuthenticationToken(
-                                user, null, authorities);
-                        SecurityContextHolder.getContext().setAuthentication(auth);
-                    });
+            if (revokedJwtTokenService == null || !revokedJwtTokenService.isRevoked(token)) {
+                request.setAttribute("sso_native_selected", Boolean.TRUE);
+                UUID userId = jwtService.extractUserId(token);
+                userRepository.findActiveById(userId)
+                        .ifPresent(user -> {
+                            Collection<GrantedAuthority> authorities = "admin".equals(user.getRole())
+                                    ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
+                                    : List.of();
+                            var auth = new UsernamePasswordAuthenticationToken(
+                                    user, null, authorities);
+                            SecurityContextHolder.getContext().setAuthentication(auth);
+                        });
+            }
         } else if (request.getHeader("Authorization") == null) {
                 try {
                     String raw = com.reinasleo.api.controller.CrossHostSsoController.readCookie(request, com.reinasleo.api.controller.CrossHostSsoController.BRIDGE);
@@ -78,9 +89,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private static String extractToken(HttpServletRequest request) {
         String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith(BEARER_PREFIX)) {
-            String value = header.substring(BEARER_PREFIX.length()).trim();
-            if (!value.isEmpty()) return value;
+        if (AuthCookies.hasBearerScheme(header)) {
+            return AuthCookies.extractBearerToken(header);
         }
         Cookie[] cookies = request.getCookies();
         if (cookies != null) {

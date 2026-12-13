@@ -22,18 +22,23 @@ import com.reinasleo.api.exception.InvalidCredentialsException;
 import com.reinasleo.api.model.Cart;
 import com.reinasleo.api.model.Favorite;
 import com.reinasleo.api.model.User;
+import com.reinasleo.api.repository.BotVisitRepository;
 import com.reinasleo.api.repository.CartItemRepository;
 import com.reinasleo.api.repository.CartRepository;
 import com.reinasleo.api.repository.FavoriteRepository;
 import com.reinasleo.api.repository.OrderRepository;
 import com.reinasleo.api.repository.ProductInterestEventRepository;
+import com.reinasleo.api.repository.ProductStockAlertRepository;
 import com.reinasleo.api.repository.SiteEventRepository;
+import com.reinasleo.api.repository.TelegramAuthTokenRepository;
+import com.reinasleo.api.repository.TelegramDeleteChallengeRepository;
 import com.reinasleo.api.service.storefront.ShopperPrices;
 import com.reinasleo.api.repository.UserRepository;
 import com.reinasleo.api.repository.VerificationCodeRepository;
 import com.reinasleo.api.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,10 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Collections;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -73,7 +76,12 @@ public class AuthService {
     private final ProductInterestEventRepository productInterestEventRepository;
     private final SiteEventRepository siteEventRepository;
     private final ShopperPrices shopperPrices;
+    private final ProductStockAlertRepository productStockAlertRepository;
+    private final TelegramAuthTokenRepository telegramAuthTokenRepository;
+    private final TelegramDeleteChallengeRepository telegramDeleteChallengeRepository;
+    private final BotVisitRepository botVisitRepository;
 
+    @Autowired
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, VerificationService verificationService,
                        DeleteChallengeService deleteChallengeService,
@@ -84,7 +92,11 @@ public class AuthService {
                        VerificationCodeRepository verificationCodeRepository,
                        ProductInterestEventRepository productInterestEventRepository,
                        SiteEventRepository siteEventRepository,
-                       ShopperPrices shopperPrices) {
+                       ShopperPrices shopperPrices,
+                       ProductStockAlertRepository productStockAlertRepository,
+                       TelegramAuthTokenRepository telegramAuthTokenRepository,
+                       TelegramDeleteChallengeRepository telegramDeleteChallengeRepository,
+                       BotVisitRepository botVisitRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -98,6 +110,27 @@ public class AuthService {
         this.productInterestEventRepository = productInterestEventRepository;
         this.siteEventRepository = siteEventRepository;
         this.shopperPrices = shopperPrices;
+        this.productStockAlertRepository = productStockAlertRepository;
+        this.telegramAuthTokenRepository = telegramAuthTokenRepository;
+        this.telegramDeleteChallengeRepository = telegramDeleteChallengeRepository;
+        this.botVisitRepository = botVisitRepository;
+    }
+
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       JwtService jwtService, VerificationService verificationService,
+                       DeleteChallengeService deleteChallengeService,
+                       CartItemRepository cartItemRepository,
+                       CartRepository cartRepository,
+                       FavoriteRepository favoriteRepository,
+                       OrderRepository orderRepository,
+                       VerificationCodeRepository verificationCodeRepository,
+                       ProductInterestEventRepository productInterestEventRepository,
+                       SiteEventRepository siteEventRepository,
+                       ShopperPrices shopperPrices) {
+        this(userRepository, passwordEncoder, jwtService, verificationService, deleteChallengeService,
+                cartItemRepository, cartRepository, favoriteRepository, orderRepository,
+                verificationCodeRepository, productInterestEventRepository, siteEventRepository,
+                shopperPrices, null, null, null, null);
     }
 
     public void issueDeleteChallenge(User user) {
@@ -251,7 +284,8 @@ public class AuthService {
             method = "none";
         }
 
-        String legacyEmailHash = user.getEmail() == null ? "n/a" : sha256Hex(user.getEmail());
+        String oldEmail = user.getEmail();
+        Long oldTelegramId = user.getTelegramId();
 
         user.setEmail("deleted-" + user.getId() + "@deleted.local");
         user.setName("deleted");
@@ -272,21 +306,40 @@ public class AuthService {
         int removedItems = cartItemRepository.deleteAllByUserId(user.getId());
         int removedFavorites = favoriteRepository.deleteAllByUserId(user.getId());
         int removedCarts = cartRepository.deleteByUserId(user.getId());
-        // site_events переживает удаление (это исторический факт аналитики,
-        // не текущее состояние), но связь с личностью рвётся — тем же приёмом,
-        // что и выше: явный UPDATE, а не ожидание ON DELETE SET NULL, которое
-        // здесь не сработает (мягкое удаление не удаляет саму строку users).
+        // site_events и product_interest_events переживают удаление (это исторический
+        // факт аналитики, не текущее состояние), но связь с личностью рвётся
+        // явным UPDATE, а не ожиданием ON DELETE SET NULL, которое здесь не
+        // сработает (мягкое удаление не удаляет саму строку users).
         int detachedSiteEvents = siteEventRepository.clearUserId(user.getId());
+        int detachedProductInterest = productInterestEventRepository.clearUserId(user.getId());
+        int removedStockAlerts = productStockAlertRepository != null
+                ? productStockAlertRepository.deleteByUserId(user.getId()) : 0;
+        int removedTelegramTokens = telegramAuthTokenRepository != null
+                ? telegramAuthTokenRepository.deleteByUserId(user.getId()) : 0;
+        if (oldTelegramId != null && telegramAuthTokenRepository != null) {
+            removedTelegramTokens += telegramAuthTokenRepository.deleteByTelegramId(oldTelegramId);
+        }
+        int removedDeleteChallenges = (oldTelegramId != null && telegramDeleteChallengeRepository != null)
+                ? telegramDeleteChallengeRepository.deleteByTelegramId(oldTelegramId) : 0;
+        int removedBotVisits = (oldTelegramId != null && botVisitRepository != null)
+                ? botVisitRepository.deleteByTelegramId(oldTelegramId) : 0;
+        int removedVerificationCodes = (oldEmail != null && !oldEmail.isBlank())
+                ? verificationCodeRepository.deleteByEmailIgnoreCase(oldEmail.trim().toLowerCase()) : 0;
 
         log.atInfo()
                 .addKeyValue("event", "account_deleted")
                 .addKeyValue("user_id", user.getId())
                 .addKeyValue("method", method)
-                .addKeyValue("legacy_email_hash", legacyEmailHash)
                 .addKeyValue("cart_items_removed", removedItems)
                 .addKeyValue("favorites_removed", removedFavorites)
                 .addKeyValue("carts_removed", removedCarts)
                 .addKeyValue("site_events_detached", detachedSiteEvents)
+                .addKeyValue("product_interest_detached", detachedProductInterest)
+                .addKeyValue("stock_alerts_removed", removedStockAlerts)
+                .addKeyValue("telegram_tokens_removed", removedTelegramTokens)
+                .addKeyValue("delete_challenges_removed", removedDeleteChallenges)
+                .addKeyValue("bot_visits_removed", removedBotVisits)
+                .addKeyValue("verification_codes_removed", removedVerificationCodes)
                 .log("account deletion completed");
     }
 
@@ -422,15 +475,5 @@ public class AuthService {
         byte[] aBytes = a.getBytes(StandardCharsets.UTF_8);
         byte[] bBytes = b.getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(aBytes, bBytes);
-    }
-
-    private static String sha256Hex(String input) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            return "sha256_unavailable";
-        }
     }
 }

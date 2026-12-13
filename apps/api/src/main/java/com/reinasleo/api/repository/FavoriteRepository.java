@@ -17,7 +17,7 @@ public interface FavoriteRepository extends JpaRepository<Favorite, UUID> {
     Optional<Favorite> findByUserIdAndProductId(UUID userId, String productId);
     boolean existsByUserIdAndProductId(UUID userId, String productId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Favorite f WHERE f.user.id = :userId")
     int deleteAllByUserId(@Param("userId") UUID userId);
 }

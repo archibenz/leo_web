@@ -38,6 +38,29 @@ public class AuthCookies {
         response.addHeader("Set-Cookie", build("", 0).toString());
     }
 
+    public static boolean hasBearerScheme(String header) {
+        if (header == null) {
+            return false;
+        }
+        String trimmed = header.stripLeading();
+        if (trimmed.length() < 6 || !trimmed.regionMatches(true, 0, "Bearer", 0, 6)) {
+            return false;
+        }
+        return trimmed.length() == 6 || Character.isWhitespace(trimmed.charAt(6));
+    }
+
+    public static String extractBearerToken(String header) {
+        if (!hasBearerScheme(header)) {
+            return null;
+        }
+        String trimmed = header.stripLeading();
+        if (trimmed.length() <= 6) {
+            return null;
+        }
+        String token = trimmed.substring(6).trim();
+        return token.isEmpty() ? null : token;
+    }
+
     private static ResponseCookie build(String value, long maxAge) {
         return ResponseCookie.from(SESSION_COOKIE, value)
                 .httpOnly(true)

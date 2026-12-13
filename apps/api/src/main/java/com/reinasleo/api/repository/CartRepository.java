@@ -14,7 +14,7 @@ public interface CartRepository extends JpaRepository<Cart, UUID> {
     @EntityGraph(attributePaths = {"items", "items.product"})
     Optional<Cart> findByUserId(UUID userId);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Cart c WHERE c.user.id = :userId")
     int deleteByUserId(@Param("userId") UUID userId);
 }

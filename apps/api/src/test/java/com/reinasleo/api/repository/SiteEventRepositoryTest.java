@@ -2,13 +2,18 @@ package com.reinasleo.api.repository;
 
 import com.reinasleo.api.model.SiteEvent;
 import com.reinasleo.api.model.User;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +26,7 @@ class SiteEventRepositoryTest {
 
     @Autowired private SiteEventRepository siteEvents;
     @Autowired private UserRepository users;
+    @Autowired private EntityManager em;
 
     private static User user(String email) {
         return new User(email, "Alice", "Smith", "hash", LocalDate.of(1990, 1, 1), false, true);
@@ -80,5 +86,28 @@ class SiteEventRepositoryTest {
 
         SiteEvent reloaded = siteEvents.findById(bobsEvent.getId()).orElseThrow();
         assertThat(reloaded.getUserId()).isEqualTo(bob.getId());
+    }
+
+    @Test
+    void deleteByOccurredAtBefore_deletesOnlyOlderEvents() {
+        UUID oldId = UUID.randomUUID();
+        UUID recentId = UUID.randomUUID();
+        OffsetDateTime oldAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(400);
+        OffsetDateTime recentAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(10);
+
+        em.createNativeQuery("INSERT INTO site_events (id, event_type, occurred_at) VALUES (?1, 'page_view', ?2)")
+                .setParameter(1, oldId)
+                .setParameter(2, oldAt)
+                .executeUpdate();
+        em.createNativeQuery("INSERT INTO site_events (id, event_type, occurred_at) VALUES (?1, 'page_view', ?2)")
+                .setParameter(1, recentId)
+                .setParameter(2, recentAt)
+                .executeUpdate();
+
+        int deleted = siteEvents.deleteByOccurredAtBefore(Instant.now().minus(365, ChronoUnit.DAYS));
+
+        assertThat(deleted).isEqualTo(1);
+        assertThat(siteEvents.existsById(oldId)).isFalse();
+        assertThat(siteEvents.existsById(recentId)).isTrue();
     }
 }

@@ -33,6 +33,10 @@ public interface SiteEventRepository extends JpaRepository<SiteEvent, UUID> {
     @Query("UPDATE SiteEvent e SET e.userId = null WHERE e.userId = :userId")
     int clearUserId(@Param("userId") UUID userId);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM SiteEvent e WHERE e.occurredAt < :cutoff")
+    int deleteByOccurredAtBefore(@Param("cutoff") Instant cutoff);
+
     // Посещения — это покупатели. Из всех трёх запросов ниже убраны свои:
     //  - страницы админки: по пути, потому что это единственный признак у
     //    старых строк (с 13.09 по 24.09 админка писала page_view наравне с
