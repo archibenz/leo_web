@@ -1,7 +1,8 @@
-import {afterEach, describe, expect, it, vi} from 'vitest';
-import {checkAnalyticsAccess} from '../analyticsAccessServer';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {checkAnalyticsAccess, resetAnalyticsAccessRateLimiter} from '../analyticsAccessServer';
 
-afterEach(() => {vi.unstubAllGlobals(); vi.useRealTimers();});
+beforeEach(() => {resetAnalyticsAccessRateLimiter();});
+afterEach(() => {vi.unstubAllGlobals(); vi.useRealTimers(); resetAnalyticsAccessRateLimiter();});
 
 describe('account analytics permission proxy', () => {
   it('forwards only the unique Site cookie to the fixed local gate', async () => {
@@ -46,5 +47,33 @@ describe('account analytics permission proxy', () => {
     expect(signal?.aborted).toBe(true);
     expect(response.headers.get('cache-control')).toContain('no-store');
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rate-limits on 31st request from one IP without calling gate and keeps another IP independent', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, {status: 204}));
+    vi.stubGlobal('fetch', fetcher);
+
+    for (let i = 0; i < 30; i++) {
+      const response = await checkAnalyticsAccess(new Request('https://reinasleo.com/ru/account/analytics-access', {
+        headers: {cookie: 'rl_session=site-proof', 'x-real-ip': '198.51.100.10'},
+      }));
+      expect(response.status).toBe(204);
+    }
+    expect(fetcher).toHaveBeenCalledTimes(30);
+
+    const limited = await checkAnalyticsAccess(new Request('https://reinasleo.com/ru/account/analytics-access', {
+      headers: {cookie: 'rl_session=site-proof', 'x-real-ip': '198.51.100.10'},
+    }));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBe('60');
+    expect(limited.headers.get('cache-control')).toContain('no-store');
+    expect(limited.headers.get('vary')).toBe('Cookie');
+    expect(fetcher).toHaveBeenCalledTimes(30);
+
+    const otherIp = await checkAnalyticsAccess(new Request('https://reinasleo.com/ru/account/analytics-access', {
+      headers: {cookie: 'rl_session=site-proof', 'x-real-ip': '198.51.100.11'},
+    }));
+    expect(otherIp.status).toBe(204);
+    expect(fetcher).toHaveBeenCalledTimes(31);
   });
 });

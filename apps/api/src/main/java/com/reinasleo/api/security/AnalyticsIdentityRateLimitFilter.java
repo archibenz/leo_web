@@ -51,7 +51,7 @@ public class AnalyticsIdentityRateLimitFilter extends OncePerRequestFilter {
                 && authentication.getPrincipal() instanceof User user ? user.getId() : null;
         // Invalid sessions behind an Analytics proxy must not consume any valid user's quota.
         Bucket bucket = userId == null
-                ? unauthenticatedIps.get(request.getRemoteAddr(), ignored -> newBucket())
+                ? unauthenticatedIps.get(ClientIpResolver.resolve(request), ignored -> newBucket())
                 : users.get(userId, ignored -> newBucket());
         ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
         if (probe.isConsumed()) {

@@ -6,6 +6,7 @@ export interface RateLimiterOptions {
   limit: number;
   windowMs: number;
   maxBuckets: number;
+  pruneIntervalMs?: number;
 }
 
 export interface BoundedRateLimiter {
@@ -20,6 +21,9 @@ export interface BoundedRateLimiter {
  */
 export function createBoundedRateLimiter(options: RateLimiterOptions): BoundedRateLimiter {
   const buckets = new Map<string, {count: number; resetAt: number}>();
+  const pruneIntervalMs =
+    options.pruneIntervalMs ?? Math.min(Math.max(1_000, Math.floor(options.windowMs / 4)), 10_000);
+  let lastPruneAt = -Infinity;
 
   const pruneExpired = (now: number): void => {
     for (const [key, bucket] of buckets) {
@@ -35,9 +39,13 @@ export function createBoundedRateLimiter(options: RateLimiterOptions): BoundedRa
         buckets.set(ip, {count: existing.count + 1, resetAt: existing.resetAt});
         return true;
       }
+      if (existing) {
+        buckets.delete(ip);
+      }
 
-      if (buckets.size >= options.maxBuckets) {
+      if (buckets.size >= options.maxBuckets && now - lastPruneAt >= pruneIntervalMs) {
         pruneExpired(now);
+        lastPruneAt = now;
       }
       if (buckets.size >= options.maxBuckets) {
         const oldestKey = buckets.keys().next().value;
@@ -56,14 +64,17 @@ export function createBoundedRateLimiter(options: RateLimiterOptions): BoundedRa
 /**
  * Extract the client IP appended by our nginx proxy (never trust earlier XFF hops).
  */
-export function clientIp(req: NextRequest): string {
+export function clientIp(req: Pick<Request, 'headers'>): string {
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded.split(',');
-    const last = parts[parts.length - 1];
-    if (last && last.trim()) return last.trim();
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const part = parts[i]?.trim();
+      if (part) return part;
+    }
   }
-  return req.headers.get('x-real-ip') ?? 'unknown';
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  return realIp || 'unknown';
 }
 
 export type BoundedJsonResult<T> =

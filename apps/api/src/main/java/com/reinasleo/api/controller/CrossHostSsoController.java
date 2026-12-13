@@ -4,6 +4,9 @@ import com.reinasleo.api.model.User;
 import com.reinasleo.api.security.*;
 import com.reinasleo.api.service.CrossHostSsoService;
 import jakarta.servlet.http.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +20,12 @@ import java.util.*;
 public class CrossHostSsoController {
     public static final String FLOW="__Host-rl_sso_flow",BRIDGE="__Host-rl_sso",SUPPRESS="__Host-rl_sso_suppressed";
     private final CrossHostSsoCrypto crypto;private final CrossHostSsoService service;private final SiteSessionClaims claims;
-    public CrossHostSsoController(CrossHostSsoCrypto crypto,CrossHostSsoService service,SiteSessionClaims claims){this.crypto=crypto;this.service=service;this.claims=claims;}
+    private final boolean peerEndpointsEnabled;
+
+    @Autowired
+    public CrossHostSsoController(CrossHostSsoCrypto crypto,CrossHostSsoService service,SiteSessionClaims claims,@Value("${app.sso.peer-endpoints-enabled:false}") boolean peerEndpointsEnabled){this.crypto=crypto;this.service=service;this.claims=claims;this.peerEndpointsEnabled=peerEndpointsEnabled;}
+    public CrossHostSsoController(CrossHostSsoCrypto crypto,CrossHostSsoService service,SiteSessionClaims claims){this(crypto,service,claims,false);}
+    private static Map<String,Object> peerDisabled(HttpServletResponse response){response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());return Map.of("error","sso_peer_disabled","message","SSO peer endpoints are disabled");}
     static void headers(HttpServletResponse response){response.setHeader("Cache-Control","no-store");response.setHeader("Referrer-Policy","no-referrer");}
     static void origin(HttpServletRequest request){if(!CrossHostSsoCrypto.SITE.equals(request.getHeader("Origin")))throw CrossHostSsoService.denied();}
     public static String readCookie(HttpServletRequest request,String name){String out=null;var cookies=request.getCookies();if(cookies!=null)for(var c:cookies)if(name.equals(c.getName())){if(out!=null)throw CrossHostSsoService.denied();out=c.getValue();}return out;}
@@ -44,12 +52,12 @@ public class CrossHostSsoController {
     }
     @PostMapping("/exchange")
     public Map<String,Object> exchange(HttpServletRequest request,HttpServletResponse response)throws java.io.IOException{
-        headers(response);var b=body(request,Set.of("code","state","verifier","nonce"));
+        headers(response);if(!peerEndpointsEnabled)return peerDisabled(response);var b=body(request,Set.of("code","state","verifier","nonce"));
         return service.exchange(CrossHostSsoCrypto.exactTicket(b.get("code")),CrossHostSsoCrypto.exact(b.get("state")),CrossHostSsoCrypto.exact(b.get("verifier")),CrossHostSsoCrypto.exact(b.get("nonce")));
     }
     @PostMapping("/inspect")
     public Map<String,Object> inspect(HttpServletRequest request,HttpServletResponse response)throws java.io.IOException{
-        headers(response);var b=body(request,Set.of("handle","state","nonce"));return service.inspect(CrossHostSsoCrypto.exactTicket(b.get("handle")),CrossHostSsoCrypto.exact(b.get("state")),CrossHostSsoCrypto.exact(b.get("nonce")));
+        headers(response);if(!peerEndpointsEnabled)return peerDisabled(response);var b=body(request,Set.of("handle","state","nonce"));return service.inspect(CrossHostSsoCrypto.exactTicket(b.get("handle")),CrossHostSsoCrypto.exact(b.get("state")),CrossHostSsoCrypto.exact(b.get("nonce")));
     }
     @PostMapping("/complete")
     public Map<String,Object> complete(HttpServletRequest request,HttpServletResponse response,@AuthenticationPrincipal User user)throws java.io.IOException{

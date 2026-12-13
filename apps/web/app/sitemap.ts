@@ -2,6 +2,8 @@ import type {MetadataRoute} from 'next';
 import {SITE_URL} from '../lib/siteUrl';
 import {getStorefront} from '../lib/catalogue/fetch';
 
+export const dynamic = 'force-dynamic';
+
 // The White storefront lives at the locale root: the sitemap lists its routes
 // (the retired /white and gradient paths 308-redirect there and stay out),
 // plus the legal pages that still live at their original addresses.

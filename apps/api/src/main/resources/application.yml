@@ -1,6 +1,7 @@
 server:
   port: 8080
   shutdown: graceful
+  forward-headers-strategy: native
   compression:
     enabled: true
     mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json
@@ -86,6 +87,8 @@ app:
     dir: ${UPLOAD_DIR:uploads}
   metrics:
     secret: ${METRICS_SECRET}
+  sso:
+    peer-endpoints-enabled: ${SSO_PEER_ENDPOINTS_ENABLED:false}
   # Сброс кэша данных Next после публикации витрины. Пустые фолбэки — то же
   # осознанное исключение, что и у yookassa ниже: без них API не стартует ни в
   # CI, ни на машине разработчика, а публикация без сброса не ломается — правка

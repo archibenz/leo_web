@@ -1,12 +1,27 @@
+import {clientIp, createBoundedRateLimiter, type BoundedRateLimiter} from './publicRouteGuard';
+
 const GATE_URL = 'http://127.0.0.1:8081/api/v1/auth/web-gate';
 const TIMEOUT_MS = 5000;
 const NO_STORE = {'Cache-Control': 'no-store, max-age=0', Vary: 'Cookie'};
 
-function statusResponse(status: number) {
-  return new Response(null, {status, headers: NO_STORE});
+function createAccessLimiter(): BoundedRateLimiter {
+  return createBoundedRateLimiter({limit: 30, windowMs: 60_000, maxBuckets: 10_000});
+}
+
+let accessLimiter = createAccessLimiter();
+
+export function resetAnalyticsAccessRateLimiter(): void {
+  accessLimiter = createAccessLimiter();
+}
+
+function statusResponse(status: number, extraHeaders?: Record<string, string>) {
+  return new Response(null, {status, headers: extraHeaders ? {...NO_STORE, ...extraHeaders} : NO_STORE});
 }
 
 export async function checkAnalyticsAccess(request: Request): Promise<Response> {
+  if (!accessLimiter.allow(clientIp(request))) {
+    return statusResponse(429, {'Retry-After': '60'});
+  }
   const sessions = (request.headers.get('cookie') ?? '').split(';')
     .map(part => part.trim()).filter(part => part.split('=', 1)[0] === 'rl_session');
   const value = sessions.length === 1 ? sessions[0].slice('rl_session='.length) : '';

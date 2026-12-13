@@ -2,6 +2,7 @@ package com.reinasleo.api.config;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.reinasleo.api.security.ClientIpResolver;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
@@ -20,12 +21,14 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.concurrent.Semaphore;
 
 @Component
 @Order(1)
 public class RateLimitFilter implements Filter {
 
     private static final int MAX_BUCKETS = 10_000;
+    private static final int OTP_MAX_CONCURRENT_PER_IP = 2;
     private static final Duration EVICTION_AFTER_ACCESS = Duration.ofMinutes(5);
 
     private final Cache<String, Bucket> authBuckets = buildCache();
@@ -38,8 +41,10 @@ public class RateLimitFilter implements Filter {
     private final Cache<String, Bucket> checkoutBuckets = buildCache();
     private final Cache<String, Bucket> eventsBuckets = buildCache();
     private final Cache<String, Bucket> integrationsBuckets = buildCache();
+    private final Cache<String, Semaphore> otpConcurrencySemaphores = buildCache();
 
     private final Counter authHitCounter;
+    private final Counter otpConcurrencyHitCounter;
     private final Counter telegramHitCounter;
     private final Counter telegramLinkStatusHitCounter;
     private final Counter deleteChallengeHitCounter;
@@ -62,6 +67,7 @@ public class RateLimitFilter implements Filter {
                            @Value("${app.rate-limit.integrations-per-minute:10}") int integrationsPerMinute) {
         this.integrationsPerMinute = integrationsPerMinute;
         this.authHitCounter = hitCounter(meters, "auth");
+        this.otpConcurrencyHitCounter = hitCounter(meters, "otp_concurrency");
         this.telegramHitCounter = hitCounter(meters, "telegram");
         this.telegramLinkStatusHitCounter = hitCounter(meters, "telegram_link_status");
         this.deleteChallengeHitCounter = hitCounter(meters, "delete_challenge");
@@ -78,7 +84,7 @@ public class RateLimitFilter implements Filter {
                 .register(meters);
     }
 
-    private static Cache<String, Bucket> buildCache() {
+    private static <V> Cache<String, V> buildCache() {
         return Caffeine.newBuilder()
                 .expireAfterAccess(EVICTION_AFTER_ACCESS)
                 .maximumSize(MAX_BUCKETS)
@@ -96,7 +102,7 @@ public class RateLimitFilter implements Filter {
             chain.doFilter(request, response);
             return;
         }
-        String ip = getClientIp(req);
+        String ip = ClientIpResolver.resolve(req);
 
         // Telegram polling (/api/auth/telegram/poll) needs frequent calls — frontend
         // polls every ~1s during the OAuth deep-link window. Separate it from the
@@ -130,7 +136,29 @@ public class RateLimitFilter implements Filter {
             if (isRateLimited(integrationsBuckets, ip, res, this::createIntegrationsBucket, integrationsHitCounter)) return;
         }
 
+        if (isOtpVerifyingEndpoint(req.getMethod(), path)) {
+            Semaphore semaphore = otpConcurrencySemaphores.get(ip, k -> new Semaphore(OTP_MAX_CONCURRENT_PER_IP));
+            if (!semaphore.tryAcquire()) {
+                otpConcurrencyHitCounter.increment();
+                writeTooManyRequests(res, 1L);
+                return;
+            }
+            try {
+                chain.doFilter(request, response);
+            } finally {
+                semaphore.release();
+            }
+            return;
+        }
+
         chain.doFilter(request, response);
+    }
+
+    private static boolean isOtpVerifyingEndpoint(String method, String path) {
+        if ("POST".equalsIgnoreCase(method)) {
+            return "/api/auth/register".equals(path) || "/api/auth/link-email".equals(path);
+        }
+        return "DELETE".equalsIgnoreCase(method) && "/api/auth/me".equals(path);
     }
 
     private boolean isRateLimited(Cache<String, Bucket> buckets, String ip, HttpServletResponse res,
@@ -145,11 +173,15 @@ public class RateLimitFilter implements Filter {
         // RFC 6585 §4: Retry-After tells the client when to back off until.
         // bucket4j returns nanos until enough tokens refill for one consume.
         long retryAfterSeconds = Math.max(1, probe.getNanosToWaitForRefill() / 1_000_000_000L);
+        writeTooManyRequests(res, retryAfterSeconds);
+        return true;
+    }
+
+    private static void writeTooManyRequests(HttpServletResponse res, long retryAfterSeconds) throws IOException {
         res.setStatus(429);
         res.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
         res.setContentType("application/json");
         res.getWriter().write("{\"message\":\"Too many requests. Try again later.\"}");
-        return true;
     }
 
     private Bucket createAuthBucket() {
@@ -228,39 +260,5 @@ public class RateLimitFilter implements Filter {
         return Bucket.builder()
                 .addLimit(Bandwidth.simple(60, Duration.ofMinutes(1)))
                 .build();
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        // Prefer X-Real-IP — nginx in front sets this to the immediate peer IP
-        // and the client cannot inject it. Fall back to the LAST entry of XFF
-        // (the hop appended by our trusted proxy); earlier entries are
-        // attacker-controllable and were causing rate-limit bypass when the
-        // first XFF entry was trusted. Must stay in sync with
-        // apps/web/app/api/newsletter/subscribe/route.ts::clientIp.
-        // Proxy headers are only meaningful when the request actually came
-        // through the local nginx — a direct hit must not spoof its way past
-        // the limiter.
-        String remote = request.getRemoteAddr();
-        boolean fromTrustedProxy = "127.0.0.1".equals(remote) || "::1".equals(remote)
-                || "0:0:0:0:0:0:0:1".equals(remote);
-        if (!fromTrustedProxy) {
-            return remote;
-        }
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isEmpty()) {
-            return realIp.trim();
-        }
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isEmpty()) {
-            int lastComma = forwardedFor.lastIndexOf(',');
-            String last = lastComma >= 0
-                    ? forwardedFor.substring(lastComma + 1)
-                    : forwardedFor;
-            String trimmed = last.trim();
-            if (!trimmed.isEmpty()) {
-                return trimmed;
-            }
-        }
-        return request.getRemoteAddr();
     }
 }
