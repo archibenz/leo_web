@@ -2,9 +2,8 @@ import createIntlMiddleware from 'next-intl/middleware';
 import {defaultLocale, locales} from './i18n-routing';
 // Frozen map of the retired numeric addresses, used by the ?p= redirect below.
 import {PRODUCT_SLUGS} from './lib/productSlugs';
+import {isKnownProductSlug, PRODUCT_SLUG_RE} from './lib/middlewareSlugs';
 import {NextRequest, NextResponse} from 'next/server';
-
-const PRODUCT_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,127}$/;
 
 const intlMiddleware = createIntlMiddleware({
   locales,
@@ -107,7 +106,7 @@ const UNPOLICED = new Set(['admin', 'auth']);
 
 // True only when the address certainly has no page behind it. Anything this
 // function is unsure about is treated as real and left to render.
-function isDeadEnd(pathname: string): boolean {
+async function isDeadEnd(pathname: string, allowDraftPreview: boolean): Promise<boolean> {
   const [locale, first, second, ...deeper] = pathname.split('/').filter(Boolean);
   if (!locale || !locales.includes(locale as (typeof locales)[number])) return false;
   if (!first) return false;
@@ -120,15 +119,16 @@ function isDeadEnd(pathname: string): boolean {
     if (!second) return false;
     // Nothing is routed below /product/<slug>.
     if (deeper.length > 0) return true;
-    // Allow dynamic slugs matching the catalogue slug format so garments published
-    // after build resolve through product/[slug]/page.tsx without a rebuild;
-    // unknown slugs inside that shape return a 404 via notFound().
-    return !PRODUCT_SLUG_RE.test(second);
+    if (!PRODUCT_SLUG_RE.test(second)) return true;
+    if (allowDraftPreview) return false;
+    // Fast-path known build slugs; query TTL-cached storefront slugs for newly
+    // published garments while still failing closed (HTTP 404) on unknown slugs.
+    return !(await isKnownProductSlug(second));
   }
   return Boolean(second);
 }
 
-export default function middleware(request: NextRequest) {
+export default async function middleware(request: NextRequest) {
   const nonce = generateNonce();
   // Mutate request headers so Server Components can read the nonce via
   // `headers()` and apply it to <Script nonce={nonce}>. Next.js automatically
@@ -244,8 +244,10 @@ export default function middleware(request: NextRequest) {
   // load-bearing (see above), so the status is put on the rewrite itself, and
   // only for addresses isDeadEnd is certain about. The page still renders: the
   // body is the same White 404, the status is now honest.
+  const allowDraftPreview =
+    request.nextUrl.searchParams.get('edit') === '1' && request.cookies.has(SESSION_COOKIE);
   const rewrite = response.headers.get('x-middleware-rewrite');
-  if (rewrite && !isApiRoute && isDeadEnd(pathname)) {
+  if (rewrite && !isApiRoute && (await isDeadEnd(pathname, allowDraftPreview))) {
     const notFound = NextResponse.rewrite(new URL(rewrite, request.url), {
       request: {headers: request.headers},
       status: 404,
@@ -279,5 +281,5 @@ export const config = {
   // Exclude only static asset routes and Next.js File Convention dynamic routes
   // (icon, apple-icon, opengraph-image) — they have no extension so the .*\..*
   // exclusion doesn't catch them, and they don't need security headers.
-  matcher: ['/((?!_next|_vercel|icon|apple-icon|(?:(?:en|ru)/)?opengraph-image|.*\\..*).*)']
+  matcher: ['/((?!_next|_vercel|icon/?$|apple-icon/?$|(?:(?:en|ru)/)?opengraph-image/?$|.*\\..*).*)']
 };

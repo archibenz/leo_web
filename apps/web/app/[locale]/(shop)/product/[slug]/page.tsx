@@ -69,7 +69,6 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
   const {locale, slug} = await params;
   const {products} = await getStorefront();
   const product = findProductBySlug(products, slug);
-  if (!product && ['yubka-s-bahromoy', 'bomber-polupalto', 'bomber-iz-zhakkarda', 'bomber-iz-velveta', 'sportivnyy-kostyum-s-vyshivkoy', 'sportivnyy-kostyum-s-lampasami', 'svitshot-s-bantom-na-spine', 'svitshot-s-kruzhevom', 'svitshot-s-kantom', 'svitshot-s-ryushami-na-spine', 'svitshot-s-ryushami-na-rukavah', 'svitshot-s-volanami', 'svitshot-s-tsvetami', 'svitshot-s-gipyurom'].includes(slug)) return {robots: {index: false, follow: false}};
   if (!product) notFound();
   const ru = locale === 'ru';
   const name = ru ? product.ru : product.en;
