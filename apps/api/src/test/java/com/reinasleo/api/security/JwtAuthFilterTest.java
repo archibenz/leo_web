@@ -124,4 +124,66 @@ class JwtAuthFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
         verify(chain).doFilter(req, res);
     }
+
+    @Test
+    void lowercaseBearerToken_authenticatesUser() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = jwtService.generateToken(userId, "user@example.com");
+        User user = activeUser(userId);
+        when(revokedJwtTokenService.isRevoked(token)).thenReturn(false);
+        when(userRepository.findActiveById(userId)).thenReturn(Optional.of(user));
+
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/auth/me");
+        req.addHeader("Authorization", "bearer " + token);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(req, res, chain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal()).isEqualTo(user);
+        verify(chain).doFilter(req, res);
+    }
+
+    @Test
+    void lowercaseInvalidBearerWithValidCookieAndBridge_leavesAnonymousWithoutCookieFallback() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String validCookieToken = jwtService.generateToken(userId, "user@example.com");
+
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/me/favorites");
+        req.addHeader("Authorization", "bearer anything");
+        req.setCookies(
+                new Cookie(AuthCookies.SESSION_COOKIE, validCookieToken),
+                new Cookie("__Host-rl_sso", "bridge-cookie"));
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(req, res, chain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(userRepository, never()).findActiveById(any());
+        verifyNoInteractions(bridge);
+        verify(chain).doFilter(req, res);
+    }
+
+    @Test
+    void blankBearerWithValidCookieAndBridge_leavesAnonymousWithoutCookieFallback() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String validCookieToken = jwtService.generateToken(userId, "user@example.com");
+
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/me/favorites");
+        req.addHeader("Authorization", "Bearer   ");
+        req.setCookies(
+                new Cookie(AuthCookies.SESSION_COOKIE, validCookieToken),
+                new Cookie("__Host-rl_sso", "bridge-cookie"));
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(req, res, chain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(userRepository, never()).findActiveById(any());
+        verifyNoInteractions(bridge);
+        verify(chain).doFilter(req, res);
+    }
 }

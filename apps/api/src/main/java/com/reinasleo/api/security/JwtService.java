@@ -61,6 +61,14 @@ public class JwtService {
         return expiration != null ? expiration.toInstant() : null;
     }
 
+    public java.util.Optional<Instant> tryExtractExpiration(String token) {
+        try {
+            return java.util.Optional.ofNullable(extractExpiration(token));
+        } catch (Exception e) {
+            return java.util.Optional.empty();
+        }
+    }
+
     public boolean isValid(String token) {
         try {
             parseClaims(token);

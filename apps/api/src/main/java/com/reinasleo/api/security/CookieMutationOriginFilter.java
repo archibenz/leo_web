@@ -30,7 +30,6 @@ import java.util.Set;
 public class CookieMutationOriginFilter extends OncePerRequestFilter {
 
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
-    private static final String BEARER_PREFIX = "Bearer ";
     private static final String FORBIDDEN_BODY =
             "{\"error\":\"forbidden_origin\",\"message\":\"Cross-site mutation rejected\"}";
 
@@ -62,8 +61,12 @@ public class CookieMutationOriginFilter extends OncePerRequestFilter {
             return;
         }
 
-        String origin = request.getHeader("Origin");
-        if (origin != null && !origin.isBlank()) {
+        String origin = readSingleHeader(request, "Origin");
+        if (origin != null) {
+            if (MULTIPLE_OR_BLANK_SENTINEL.equals(origin)) {
+                rejectForbiddenOrigin(response);
+                return;
+            }
             String normalizedOrigin = normalizeOrigin(origin);
             if (allowedOrigins.contains(normalizedOrigin)) {
                 filterChain.doFilter(request, response);
@@ -73,7 +76,7 @@ public class CookieMutationOriginFilter extends OncePerRequestFilter {
             return;
         }
 
-        String secFetchSite = request.getHeader("Sec-Fetch-Site");
+        String secFetchSite = readSingleHeader(request, "Sec-Fetch-Site");
         if (secFetchSite != null) {
             String normalizedFetchSite = secFetchSite.trim().toLowerCase(Locale.ROOT);
             if ("same-origin".equals(normalizedFetchSite) || "none".equals(normalizedFetchSite)) {
@@ -86,8 +89,7 @@ public class CookieMutationOriginFilter extends OncePerRequestFilter {
     }
 
     private static boolean isExcludedPath(String path) {
-        return "/api/auth/logout".equals(path)
-                || "/api/auth/sso".equals(path)
+        return "/api/auth/sso".equals(path)
                 || path.startsWith("/api/auth/sso/")
                 || "/api/payments/yookassa/webhook".equals(path)
                 || "/api/bot".equals(path)
@@ -112,12 +114,29 @@ public class CookieMutationOriginFilter extends OncePerRequestFilter {
         return false;
     }
 
+    private static final String MULTIPLE_OR_BLANK_SENTINEL = "\0";
+
+    private static String readSingleHeader(HttpServletRequest request, String name) {
+        java.util.Enumeration<String> values = request.getHeaders(name);
+        if (values == null) {
+            String single = request.getHeader(name);
+            if (single == null) {
+                return null;
+            }
+            return single.isBlank() ? MULTIPLE_OR_BLANK_SENTINEL : single;
+        }
+        if (!values.hasMoreElements()) {
+            return null;
+        }
+        String first = values.nextElement();
+        if (values.hasMoreElements() || first == null || first.isBlank()) {
+            return MULTIPLE_OR_BLANK_SENTINEL;
+        }
+        return first;
+    }
+
     private static boolean hasBearerToken(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
-        return header != null
-                && header.length() > BEARER_PREFIX.length()
-                && header.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())
-                && !header.substring(BEARER_PREFIX.length()).isBlank();
+        return AuthCookies.extractBearerToken(request.getHeader("Authorization")) != null;
     }
 
     private static Set<String> normalizeAllowedOrigins(String[] rawOrigins) {

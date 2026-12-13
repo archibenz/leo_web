@@ -181,8 +181,6 @@ class CookieMutationOriginFilterTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "/api/auth/logout",
-            "/api/auth/%6cogout;x=1",
             "/api/auth/sso",
             "/api/auth/sso/start",
             "/api/auth/sso/complete",
@@ -199,6 +197,89 @@ class CookieMutationOriginFilterTest {
         filter.doFilter(req, res, chain);
 
         verify(chain).doFilter(req, res);
+    }
+
+    @Test
+    void logoutWithSessionCookie_enforcesOriginAndAllowsValidOrigin() throws Exception {
+        MockHttpServletRequest badReq = new MockHttpServletRequest("POST", "/api/auth/logout");
+        badReq.setCookies(new Cookie("rl_session", "jwt-token"));
+        badReq.addHeader("Origin", "https://evil.example");
+        MockHttpServletResponse badRes = new MockHttpServletResponse();
+
+        filter.doFilter(badReq, badRes, chain);
+
+        verify(chain, never()).doFilter(badReq, badRes);
+        assertThat(badRes.getStatus()).isEqualTo(403);
+        assertThat(badRes.getContentAsString()).isEqualTo(EXPECTED_FORBIDDEN_BODY);
+
+        MockHttpServletRequest goodReq = new MockHttpServletRequest("POST", "/api/auth/logout");
+        goodReq.setCookies(new Cookie("rl_session", "jwt-token"));
+        goodReq.addHeader("Origin", "https://reinasleo.com");
+        MockHttpServletResponse goodRes = new MockHttpServletResponse();
+
+        filter.doFilter(goodReq, goodRes, chain);
+
+        verify(chain).doFilter(goodReq, goodRes);
+    }
+
+    @Test
+    void duplicateOriginHeaders_returns403Json() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/me/favorites");
+        req.setCookies(new Cookie("rl_session", "jwt-token"));
+        req.addHeader("Origin", "https://reinasleo.com");
+        req.addHeader("Origin", "https://evil.example");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        filter.doFilter(req, res, chain);
+
+        verify(chain, never()).doFilter(req, res);
+        assertThat(res.getStatus()).isEqualTo(403);
+        assertThat(res.getContentAsString()).isEqualTo(EXPECTED_FORBIDDEN_BODY);
+    }
+
+    @Test
+    void duplicateSecFetchSiteHeaders_returns403Json() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/me/favorites");
+        req.setCookies(new Cookie("rl_session", "jwt-token"));
+        req.addHeader("Sec-Fetch-Site", "same-origin");
+        req.addHeader("Sec-Fetch-Site", "cross-site");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        filter.doFilter(req, res, chain);
+
+        verify(chain, never()).doFilter(req, res);
+        assertThat(res.getStatus()).isEqualTo(403);
+        assertThat(res.getContentAsString()).isEqualTo(EXPECTED_FORBIDDEN_BODY);
+    }
+
+    @Test
+    void blankOriginHeader_doesNotFallbackToSecFetchSite_returns403Json() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/me/favorites");
+        req.setCookies(new Cookie("rl_session", "jwt-token"));
+        req.addHeader("Origin", "");
+        req.addHeader("Sec-Fetch-Site", "same-origin");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        filter.doFilter(req, res, chain);
+
+        verify(chain, never()).doFilter(req, res);
+        assertThat(res.getStatus()).isEqualTo(403);
+        assertThat(res.getContentAsString()).isEqualTo(EXPECTED_FORBIDDEN_BODY);
+    }
+
+    @Test
+    void blankBearerHeaderWithCookieAndEvilOrigin_returns403Json() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/me/favorites");
+        req.setCookies(new Cookie("rl_session", "jwt-token"));
+        req.addHeader("Authorization", "Bearer   ");
+        req.addHeader("Origin", "https://evil.example");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        filter.doFilter(req, res, chain);
+
+        verify(chain, never()).doFilter(req, res);
+        assertThat(res.getStatus()).isEqualTo(403);
+        assertThat(res.getContentAsString()).isEqualTo(EXPECTED_FORBIDDEN_BODY);
     }
 
     @ParameterizedTest

@@ -39,10 +39,13 @@ public class SiteSessionClaims {
         }
         if (token == null || token.isBlank()) throw denied();
         String bearer = request.getHeader("Authorization");
-        if (bearer != null && (!bearer.startsWith("Bearer ")
-                || !MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8),
-                    bearer.substring(7).trim().getBytes(StandardCharsets.UTF_8)))) {
-            throw denied();
+        if (bearer != null) {
+            String bearerToken = AuthCookies.extractBearerToken(bearer);
+            if (bearerToken == null || !MessageDigest.isEqual(
+                    token.getBytes(StandardCharsets.UTF_8),
+                    bearerToken.getBytes(StandardCharsets.UTF_8))) {
+                throw denied();
+            }
         }
         try {
             var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();

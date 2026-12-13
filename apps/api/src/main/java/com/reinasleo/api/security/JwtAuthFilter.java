@@ -23,8 +23,6 @@ import java.util.UUID;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    private static final String BEARER_PREFIX = "Bearer ";
-
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final com.reinasleo.api.service.CrossHostSsoService bridge;
@@ -91,9 +89,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private static String extractToken(HttpServletRequest request) {
         String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith(BEARER_PREFIX)) {
-            String value = header.substring(BEARER_PREFIX.length()).trim();
-            if (!value.isEmpty()) return value;
+        if (AuthCookies.hasBearerScheme(header)) {
+            return AuthCookies.extractBearerToken(header);
         }
         Cookie[] cookies = request.getCookies();
         if (cookies != null) {

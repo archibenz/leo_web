@@ -15,8 +15,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/auth/telegram")
 public class TelegramAuthController {
 
-    private static final String BEARER_PREFIX = "Bearer ";
-
     private final BotAuthService botAuthService;
     private final AuthCookies authCookies;
 
@@ -51,11 +49,9 @@ public class TelegramAuthController {
     }
 
     private String extractBearer(String authorization) {
-        if (authorization != null && authorization.startsWith(BEARER_PREFIX)) {
-            String token = authorization.substring(BEARER_PREFIX.length()).trim();
-            if (!token.isEmpty()) {
-                return token;
-            }
+        String token = com.reinasleo.api.security.AuthCookies.extractBearerToken(authorization);
+        if (token != null) {
+            return token;
         }
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "missing_token");
     }

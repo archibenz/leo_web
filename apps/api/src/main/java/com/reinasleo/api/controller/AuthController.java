@@ -77,16 +77,22 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(jakarta.servlet.http.HttpServletRequest request,HttpServletResponse httpResponse, @AuthenticationPrincipal User user) {
-        CrossHostSsoController.origin(request);
-        if (user != null && request.getAttribute("sso_native_selected") == Boolean.TRUE && CrossHostSsoController.readCookie(request, AuthCookies.SESSION_COOKIE) != null) {
-            var claims = siteSessionClaims.requireCookie(request,user.getId());
-            sso.revokeIssued(claims, CrossHostSsoController.readCookie(request, AuthCookies.SESSION_COOKIE));
+    public ResponseEntity<Void> logout(jakarta.servlet.http.HttpServletRequest request, HttpServletResponse httpResponse, @AuthenticationPrincipal User user) {
+        if (user != null && request.getAttribute("sso_native_selected") == Boolean.TRUE) {
+            try {
+                CrossHostSsoController.origin(request);
+                String sessionCookie = CrossHostSsoController.readCookie(request, AuthCookies.SESSION_COOKIE);
+                if (sessionCookie != null) {
+                    var claims = siteSessionClaims.requireCookie(request, user.getId());
+                    sso.revokeIssued(claims, sessionCookie);
+                }
+            } catch (RuntimeException ignored) {
+                // Local token revocation and cookie clearing must still run on duplicate
+                // session cookies, non-prod origins (e.g. localhost), or mismatched Bearer headers.
+            }
         }
         revokeRequestTokens(request);
-        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.FLOW, "", 0);
-        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.BRIDGE, "", 0);
-        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.SUPPRESS, sso.newLogoutGeneration(), com.reinasleo.api.security.CrossHostSsoCrypto.MAX_SESSION);
+        clearSsoCookies(httpResponse);
         authCookies.clear(httpResponse);
         return ResponseEntity.noContent().build();
     }
@@ -125,6 +131,7 @@ public class AuthController {
             HttpServletResponse httpResponse) {
         authService.deleteAccount(user, request);
         revokeRequestTokens(httpRequest);
+        clearSsoCookies(httpResponse);
         authCookies.clear(httpResponse);
         return ResponseEntity.noContent().build();
     }
@@ -156,17 +163,29 @@ public class AuthController {
                 }
             }
         }
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader != null && authHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            String bearer = authHeader.substring(7).trim();
-            if (!bearer.isBlank()) {
-                candidates.add(bearer);
-            }
+        String bearer = AuthCookies.extractBearerToken(request.getHeader("Authorization"));
+        if (bearer != null) {
+            candidates.add(bearer);
         }
         for (String token : candidates) {
-            if (jwtService.isValid(token)) {
-                revokedJwtTokenService.revoke(token, jwtService.extractExpiration(token));
-            }
+            jwtService.tryExtractExpiration(token)
+                    .ifPresent(expiresAt -> revokedJwtTokenService.revoke(token, expiresAt));
+        }
+    }
+
+    private void clearSsoCookies(HttpServletResponse httpResponse) {
+        if (sso == null) {
+            return;
+        }
+        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.FLOW, "", 0);
+        CrossHostSsoController.cookie(httpResponse, CrossHostSsoController.BRIDGE, "", 0);
+        String logoutGeneration = sso.newLogoutGeneration();
+        if (logoutGeneration != null) {
+            CrossHostSsoController.cookie(
+                    httpResponse,
+                    CrossHostSsoController.SUPPRESS,
+                    logoutGeneration,
+                    com.reinasleo.api.security.CrossHostSsoCrypto.MAX_SESSION);
         }
     }
 

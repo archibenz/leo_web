@@ -46,10 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Collections;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -288,7 +286,6 @@ public class AuthService {
 
         String oldEmail = user.getEmail();
         Long oldTelegramId = user.getTelegramId();
-        String legacyEmailHash = oldEmail == null ? "n/a" : sha256Hex(oldEmail);
 
         user.setEmail("deleted-" + user.getId() + "@deleted.local");
         user.setName("deleted");
@@ -333,7 +330,6 @@ public class AuthService {
                 .addKeyValue("event", "account_deleted")
                 .addKeyValue("user_id", user.getId())
                 .addKeyValue("method", method)
-                .addKeyValue("legacy_email_hash", legacyEmailHash)
                 .addKeyValue("cart_items_removed", removedItems)
                 .addKeyValue("favorites_removed", removedFavorites)
                 .addKeyValue("carts_removed", removedCarts)
@@ -479,15 +475,5 @@ public class AuthService {
         byte[] aBytes = a.getBytes(StandardCharsets.UTF_8);
         byte[] bBytes = b.getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(aBytes, bBytes);
-    }
-
-    private static String sha256Hex(String input) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            return "sha256_unavailable";
-        }
     }
 }
