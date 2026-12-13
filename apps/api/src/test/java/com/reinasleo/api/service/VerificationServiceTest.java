@@ -279,6 +279,52 @@ class VerificationServiceTest {
         assertThat(meterRegistry.counter("reinasleo.verification.code.issued").count()).isZero();
     }
 
+    @Test
+    void sendCode_whenEmailServiceThrowsUnexpectedRuntimeException_revokesIssuedCodeAndRethrows() {
+        VerificationCode saved = newCode("user@example.com", "123456", Instant.now().plus(10, ChronoUnit.MINUTES));
+        when(codeRepository.save(any(VerificationCode.class))).thenAnswer(inv -> {
+            VerificationCode arg = inv.getArgument(0);
+            if (arg.getId() == null) {
+                var idField = VerificationCode.class.getDeclaredField("id");
+                idField.setAccessible(true);
+                idField.set(arg, saved.getId());
+            }
+            return arg;
+        });
+        when(codeRepository.findById(saved.getId())).thenReturn(Optional.of(saved));
+        when(emailService.sendVerificationCode(any(), any()))
+                .thenThrow(new IllegalStateException("unexpected transport bug"));
+
+        assertThatThrownBy(() -> verificationService.sendCode("user@example.com"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("unexpected transport bug");
+
+        assertThat(saved.isUsed()).isTrue();
+        verify(codeRepository, times(2)).save(any(VerificationCode.class));
+        assertThat(meterRegistry.counter("reinasleo.verification.code.issued").count()).isZero();
+    }
+
+    @Test
+    void sendCode_whenRevokeThrows_stillRethrowsOriginalDeliveryException() {
+        VerificationCode saved = newCode("user@example.com", "123456", Instant.now().plus(10, ChronoUnit.MINUTES));
+        when(codeRepository.save(any(VerificationCode.class))).thenAnswer(inv -> {
+            VerificationCode arg = inv.getArgument(0);
+            if (arg.getId() == null) {
+                var idField = VerificationCode.class.getDeclaredField("id");
+                idField.setAccessible(true);
+                idField.set(arg, saved.getId());
+            }
+            return arg;
+        });
+        when(codeRepository.findById(saved.getId())).thenThrow(new IllegalStateException("db hiccup"));
+        when(emailService.sendVerificationCode(any(), any()))
+                .thenThrow(new EmailDeliveryException("Resend down"));
+
+        assertThatThrownBy(() -> verificationService.sendCode("user@example.com"))
+                .isInstanceOf(EmailDeliveryException.class)
+                .hasMessage("Resend down");
+    }
+
     private static VerificationCode newCode(String email, String plain, Instant expiresAt) {
         VerificationCode vc = new VerificationCode(email, sha256Hex(plain), expiresAt);
         try {

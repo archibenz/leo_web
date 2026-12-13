@@ -92,12 +92,26 @@ public class VerificationService {
                 throw new EmailDeliveryException("Verification email was not delivered");
             }
         } catch (EmailDeliveryException e) {
-            revokeIssuedCode(saved);
+            revokeIssuedCodeSafely(saved, normalizedEmail);
             log.error("Verification code delivery failed for {}: {}",
                     maskEmail(normalizedEmail), e.getMessage());
             throw e;
+        } catch (RuntimeException e) {
+            revokeIssuedCodeSafely(saved, normalizedEmail);
+            log.error("Unexpected verification code delivery error for {}: {}",
+                    maskEmail(normalizedEmail), e.getMessage(), e);
+            throw e;
         }
         issuedCounter.increment();
+    }
+
+    private void revokeIssuedCodeSafely(VerificationCode saved, String normalizedEmail) {
+        try {
+            revokeIssuedCode(saved);
+        } catch (RuntimeException revokeEx) {
+            log.warn("Failed to revoke undelivered verification code for {}: {}",
+                    maskEmail(normalizedEmail), revokeEx.getMessage(), revokeEx);
+        }
     }
 
     private void revokeIssuedCode(VerificationCode saved) {

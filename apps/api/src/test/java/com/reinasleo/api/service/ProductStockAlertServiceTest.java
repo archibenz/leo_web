@@ -243,4 +243,41 @@ class ProductStockAlertServiceTest {
         verify(alertRepository, never()).deleteAllByIdInBatch(anyList());
         verify(alertRepository, never()).deleteByProductId(any());
     }
+
+    @Test
+    void onBackInStock_invalidBaseUrlAndUnsafeSlug_fallBackSafely() throws Exception {
+        Field f = ProductStockAlertService.class.getDeclaredField("publicBaseUrl");
+        f.setAccessible(true);
+        f.set(service, "javascript:alert(1)");
+
+        UUID alertId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(alertRepository.findByProductId("p1")).thenReturn(List.of(alertWithId(alertId, userId, "p1")));
+        when(userRepository.findActiveById(userId)).thenReturn(Optional.of(userWithTelegram(111L)));
+        when(telegramNotifier.sendBackInStock(111L, "Silk Dress", "https://reinasleo.com/ru/shop"))
+                .thenReturn(true);
+
+        service.onBackInStock(new BackInStockEvent("p1", "Silk Dress", "../evil/slug"));
+
+        verify(telegramNotifier).sendBackInStock(111L, "Silk Dress", "https://reinasleo.com/ru/shop");
+        verify(alertRepository).deleteAllByIdInBatch(List.of(alertId));
+    }
+
+    @Test
+    void onBackInStock_trimsBaseUrlWhitespaceAndTrailingSlashes() throws Exception {
+        Field f = ProductStockAlertService.class.getDeclaredField("publicBaseUrl");
+        f.setAccessible(true);
+        f.set(service, "  https://reinasleo.com///  ");
+
+        UUID alertId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(alertRepository.findByProductId("p1")).thenReturn(List.of(alertWithId(alertId, userId, "p1")));
+        when(userRepository.findActiveById(userId)).thenReturn(Optional.of(userWithTelegram(111L)));
+        when(telegramNotifier.sendBackInStock(111L, "Silk Dress", "https://reinasleo.com/ru/product/silk-dress"))
+                .thenReturn(true);
+
+        service.onBackInStock(new BackInStockEvent("p1", "Silk Dress", " silk-dress "));
+
+        verify(telegramNotifier).sendBackInStock(111L, "Silk Dress", "https://reinasleo.com/ru/product/silk-dress");
+    }
 }

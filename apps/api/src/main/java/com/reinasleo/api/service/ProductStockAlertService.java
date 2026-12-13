@@ -24,15 +24,19 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 @Service
 public class ProductStockAlertService {
 
     private static final Logger log = LoggerFactory.getLogger(ProductStockAlertService.class);
+    private static final String DEFAULT_PUBLIC_BASE_URL = "https://reinasleo.com";
+    private static final Pattern SAFE_SLUG = Pattern.compile("^[a-z0-9][a-z0-9-]{0,127}$");
 
     private record PendingAlert(UUID alertId, Long telegramId) {}
 
@@ -168,19 +172,41 @@ public class ProductStockAlertService {
                     .map(ProductModel::getSlug)
                     .orElse(null);
         }
-        if (slug != null && !slug.isBlank()) {
-            return base + "/ru/product/" + slug.trim();
+        String trimmedSlug = slug == null ? null : slug.trim();
+        if (trimmedSlug != null && SAFE_SLUG.matcher(trimmedSlug).matches()) {
+            return base + "/ru/product/" + trimmedSlug;
+        }
+        if (trimmedSlug != null && !trimmedSlug.isEmpty()) {
+            log.warn("Ignoring invalid product slug '{}' for back-in-stock link of product {}",
+                    trimmedSlug, event.productId());
         }
         return base + "/ru/shop";
     }
 
     private String normalizedBaseUrl() {
         if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
-            return "https://reinasleo.com";
+            return DEFAULT_PUBLIC_BASE_URL;
         }
-        return publicBaseUrl.endsWith("/")
-                ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1)
-                : publicBaseUrl;
+        String trimmed = publicBaseUrl.trim();
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        if (trimmed.isEmpty()) {
+            return DEFAULT_PUBLIC_BASE_URL;
+        }
+        try {
+            URI uri = URI.create(trimmed);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme != null && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                    && host != null && !host.isBlank()) {
+                return trimmed;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Fall through to safe default below.
+        }
+        log.warn("Invalid app.public-base-url '{}', falling back to {}", trimmed, DEFAULT_PUBLIC_BASE_URL);
+        return DEFAULT_PUBLIC_BASE_URL;
     }
 
     private static <T> T execute(TransactionTemplate template, Supplier<T> action) {

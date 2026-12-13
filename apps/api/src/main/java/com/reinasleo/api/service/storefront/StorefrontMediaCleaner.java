@@ -126,10 +126,15 @@ public class StorefrontMediaCleaner {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    String haystack = readRequiresNewTx != null
-                            ? readRequiresNewTx.execute(status -> everythingStillReferenced())
-                            : everythingStillReferenced();
-                    deleteUnreferenced(ours, haystack);
+                    try {
+                        String haystack = readRequiresNewTx != null
+                                ? readRequiresNewTx.execute(status -> everythingStillReferenced())
+                                : everythingStillReferenced();
+                        deleteUnreferenced(ours, haystack);
+                    } catch (Exception ex) {
+                        log.warn("Post-commit media cleanup failed for {} file(s): {}",
+                                ours.size(), ex.getMessage(), ex);
+                    }
                 }
             });
             return;
