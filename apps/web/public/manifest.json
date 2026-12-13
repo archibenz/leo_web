@@ -4,20 +4,26 @@
   "description": "Premium womenswear with sculpted silhouettes and precision craftsmanship.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#110a07",
-  "theme_color": "#110a07",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/icon",
+      "sizes": "32x32",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/apple-icon.svg",
+      "src": "/apple-icon",
       "sizes": "180x180",
-      "type": "image/svg+xml",
-      "purpose": "maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logos/logo-square.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

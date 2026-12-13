@@ -31,7 +31,7 @@ export default async function ShopLayout({
     '@type': 'Organization',
     name: 'REINASLEO',
     url: siteUrl,
-    logo: `${siteUrl}/logos/logo-white.svg`,
+    logo: `${siteUrl}/logos/logo-square.png`,
     description:
       locale === 'ru'
         ? 'REINASLEO — премиальная женская одежда: пальто, костюмы, платья, юбки и трикотаж.'

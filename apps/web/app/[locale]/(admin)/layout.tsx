@@ -1,8 +1,13 @@
+import type {Metadata} from 'next';
 import type {ReactNode} from 'react';
 import {AuthProvider} from '../../../contexts';
 import Toaster from '../../../components/Toaster';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import DesktopOnlyStub from '../../../components/admin/DesktopOnlyStub';
+
+export const metadata: Metadata = {
+  robots: {index: false, follow: false},
+};
 
 // Админке нужны ровно два общих механизма: кто вошёл (AuthProvider) и куда
 // показывать сообщения (Toaster, им пользуется тот же AuthProvider, когда

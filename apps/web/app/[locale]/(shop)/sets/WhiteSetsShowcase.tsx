@@ -2,43 +2,115 @@
 
 import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {Button} from '../../../../components/ui/button';
 import {addToWhiteBag} from '../../../../hooks/useWhiteBag';
 import {INK, MUTED, HAIR} from '../../wv-palette';
 import {WhiteArrow} from '../../wv-icons';
-import {findProductByKey, setColour, whiteProductHref, whiteEffectivePrice} from '../../../../lib/catalogue/select';
-import type {WhiteProduct, WhiteSet} from '../../../../lib/catalogue/types';
+import {
+  WHITE_SIZES,
+  findProductByKey,
+  setColour,
+  whiteAvailability,
+  whiteEffectivePrice,
+  whiteInStock,
+  whiteProductHref,
+} from '../../../../lib/catalogue/select';
+import {isRenderableImageSrc} from '../../../../lib/imageHost';
+import {hasOzonListing, isMultiMarketplaceOnly, isOzonOnly} from '../../../../lib/ozon';
+import type {WhiteColor, WhiteProduct, WhiteSet} from '../../../../lib/catalogue/types';
 
 // Curated sets: each look is an editorial image plus the real products it is
-// made of. One button takes the whole look (size M — the bag line names the
-// size); the mini cards below are display-only (photo + name + price, linking
-// to the PDP) — no heart or Quick Add, the tiles are too small for controls.
-// The looks and the catalogue arrive as props from the server page.
+// made of. When a look has site-purchasable pieces, one button takes the
+// available items (choosing a real size from p.sizes); the mini cards below are
+// display-only (photo + name + price, linking to the PDP). The looks and the
+// slimmed catalogue arrive as props from the server page.
 
-export default function WhiteSetsShowcase({locale, sets, products}: {locale: string; sets: WhiteSet[]; products: WhiteProduct[]}) {
+function pickSetItemSize(product: Pick<WhiteProduct, 'sizes'>): string | null {
+  const available = product.sizes ?? WHITE_SIZES;
+  return available.length > 0 ? available[0]! : null;
+}
+
+type ResolvedSetItem = {
+  product: WhiteProduct;
+  colour: WhiteColor;
+  price: number | undefined;
+  size: string | null;
+  siteAvailable: boolean;
+};
+
+function resolveSetItem(
+  set: WhiteSet,
+  product: WhiteProduct,
+  soldOutKeys: ReadonlySet<number>,
+  soldOutVariantIds: ReadonlySet<string>,
+): ResolvedSetItem {
+  const colour = setColour(set, product);
+  const price = whiteEffectivePrice(product, colour);
+  const ozonOnly = isOzonOnly(product.key);
+  const marketplaceOnly = ozonOnly || isMultiMarketplaceOnly(product.key);
+  const preorderOnly = price == null && !marketplaceOnly;
+  const size = pickSetItemSize(product);
+  const onOzon = hasOzonListing(product.key);
+  const hasWbArticle = Boolean(colour.nm ?? product.nm);
+  const onWb = hasWbArticle && !soldOutKeys.has(product.key) && !soldOutVariantIds.has(colour.id);
+  const inStock = !preorderOnly && !marketplaceOnly && whiteInStock(product);
+  const availability = inStock
+    ? 'site'
+    : whiteAvailability(product, {
+        onOzon,
+        onWb,
+        allowOzonWithoutPrice: marketplaceOnly,
+      });
+  const siteAvailable =
+    inStock &&
+    availability === 'site' &&
+    price != null &&
+    size !== null;
+  return {product, colour, price, size, siteAvailable};
+}
+
+export default function WhiteSetsShowcase({
+  locale,
+  sets,
+  products,
+  soldOutKeys = [],
+  soldOutVariantIds = [],
+}: {
+  locale: string;
+  sets: WhiteSet[];
+  products: WhiteProduct[];
+  soldOutKeys?: readonly number[];
+  soldOutVariantIds?: readonly string[];
+}) {
   const t = useTranslations('white.sets');
   const tPdp = useTranslations('white.pdp');
   const ru = locale === 'ru';
   const [addedSet, setAddedSet] = useState<string | null>(null);
+  const soldOutKeySet = useMemo(() => new Set(soldOutKeys), [soldOutKeys]);
+  const soldOutVariantSet = useMemo(() => new Set(soldOutVariantIds), [soldOutVariantIds]);
 
-  const addWholeLook = (set: WhiteSet) => {
-    for (const it of set.items) {
-      const p = findProductByKey(products, it.productKey);
-      if (!p) continue;
-      const colour = setColour(set, p);
+  const addWholeLook = (set: WhiteSet, resolved: readonly ResolvedSetItem[]) => {
+    const available = resolved.filter((entry) => entry.siteAvailable);
+    if (available.length === 0) return;
+    for (const {product: p, colour, price, size} of available) {
+      if (price == null || size === null) continue;
       addToWhiteBag({
         key: p.key,
         en: p.en,
         ru: p.ru,
-        price: whiteEffectivePrice(p, colour) ?? 0,
-        size: 'M',
+        price,
+        size,
         colorEn: colour.en,
         colorRu: colour.ru,
         productId: colour.id,
         slug: p.slug,
-        image: colour.image ?? p.image,
+        image: isRenderableImageSrc(colour.image)
+          ? colour.image
+          : isRenderableImageSrc(p.image)
+            ? p.image
+            : undefined,
       });
     }
     setAddedSet(set.key);
@@ -56,8 +128,21 @@ export default function WhiteSetsShowcase({locale, sets, products}: {locale: str
         </div>
 
         {sets.map((set, idx) => {
-          const items = set.items.map((it) => findProductByKey(products, it.productKey)).filter((p): p is NonNullable<typeof p> => p != null);
-          const total = items.reduce((sum, p) => sum + (whiteEffectivePrice(p, setColour(set, p)) ?? 0), 0);
+          const items = set.items
+            .map((it) => findProductByKey(products, it.productKey))
+            .filter((p): p is NonNullable<typeof p> => p != null);
+          const resolved = items.map((p) => resolveSetItem(set, p, soldOutKeySet, soldOutVariantSet));
+          const priced = resolved.map((entry) => entry.price).filter((v): v is number => v != null);
+          const total = priced.reduce((sum, v) => sum + v, 0);
+          const totalLabel =
+            priced.length === 0
+              ? t('onRequest')
+              : priced.length < resolved.length
+                ? t('fromPrice', {price: `${total.toLocaleString('ru-RU')} ₽`})
+                : `${total.toLocaleString('ru-RU')} ₽`;
+          const lookPurchasable = resolved.some((entry) => entry.siteAvailable);
+          const setImage = isRenderableImageSrc(set.image) ? set.image : null;
+
           return (
             <section key={set.key} className="border-t" style={{borderColor: HAIR}}>
               {/* A numbered pause between the looks keeps them from blurring together. */}
@@ -66,30 +151,24 @@ export default function WhiteSetsShowcase({locale, sets, products}: {locale: str
               </p>
               <div className={`mx-auto grid max-w-[1400px] items-start gap-0 lg:grid-cols-[1fr_1.2fr] ${idx % 2 ? 'lg:[&>*:first-child]:order-2' : ''}`}>
                 {/* 4:5 at every width — the ratio these are photographed at, so
-                    the whole figure stays in the frame. On desktop the cell used
-                    to take its height from the copy column beside it, which made
-                    it near-square while the photograph is portrait: object-cover
-                    then ate the top and bottom, and the first look lost her head
-                    entirely. It also cropped each set differently, since the
-                    columns are different lengths. */}
-                <div className="wv-zoom relative aspect-[4/5] w-full overflow-hidden">
-                  <Image src={set.image} alt={ru ? set.ru : set.en} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+                    the whole figure stays in the frame. */}
+                <div className="wv-zoom wv-ph relative aspect-[4/5] w-full overflow-hidden">
+                  {setImage && (
+                    <Image src={setImage} alt={ru ? set.ru : set.en} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+                  )}
                 </div>
                 <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-16 lg:py-16">
                   <h2 className="font-display text-[30px] font-light leading-[1.05] tracking-tight sm:text-[38px]">{ru ? set.ru : set.en}</h2>
                   <p className="mt-5 max-w-md text-[14px] leading-relaxed" style={{color: MUTED}}>{ru ? set.descRu : set.descEn}</p>
 
                   <p className="mt-10 text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('items')}</p>
-                  {/* One garment to a line on a phone, where the column is narrow
-                      and a row gives the name its full width. On a desktop the
-                      same column is 600px wide and a 48px thumbnail in it showed
-                      nothing of the garment, so the row opens out into a card
-                      with a real photograph. Same markup either way — the
-                      thumbnail grows to the full width of its cell and the name
-                      and price drop underneath it. */}
                   <ul className="mt-4 lg:mt-6 lg:flex lg:gap-6">
-                    {items.map((p) => {
-                      const colour = setColour(set, p);
+                    {resolved.map(({product: p, colour, price}) => {
+                      const itemImage = isRenderableImageSrc(colour.image)
+                        ? colour.image
+                        : isRenderableImageSrc(p.image)
+                          ? p.image
+                          : null;
                       return (
                       <li key={p.key} className="border-t lg:min-w-0 lg:flex-1 lg:border-t-0" style={{borderColor: HAIR}}>
                         <Link
@@ -97,13 +176,15 @@ export default function WhiteSetsShowcase({locale, sets, products}: {locale: str
                           className="group flex min-h-[72px] items-center gap-4 py-3 transition-opacity hover:opacity-70 lg:min-h-0 lg:flex-col lg:items-stretch lg:gap-3 lg:py-0"
                         >
                           <span className="wv-ph relative block h-[64px] w-[48px] shrink-0 overflow-hidden lg:h-auto lg:w-full lg:shrink lg:aspect-[3/4]">
-                            <Image src={colour.image ?? p.image} alt="" fill sizes="(max-width: 1024px) 48px, 220px" className="object-cover" />
+                            {itemImage && (
+                              <Image src={itemImage} alt="" fill sizes="(max-width: 1024px) 48px, 220px" className="object-cover" />
+                            )}
                           </span>
                           <span className="min-w-0 flex-1 text-[14px] leading-snug lg:flex-none" style={{color: INK}}>
                             {ru ? p.ru : p.en}
                           </span>
                           <span className="shrink-0 text-[13px] tabular-nums lg:-mt-1" style={{color: MUTED}}>
-                            {(whiteEffectivePrice(p, colour) ?? 0).toLocaleString('ru-RU')} ₽
+                            {price != null ? `${price.toLocaleString('ru-RU')} ₽` : t('onRequest')}
                           </span>
                           <span className="lg:hidden">
                             <WhiteArrow size={14} />
@@ -115,17 +196,19 @@ export default function WhiteSetsShowcase({locale, sets, products}: {locale: str
                   </ul>
 
                   <div className="mt-8 flex flex-wrap items-center gap-5">
-                    <Button
-                      type="button"
-                      variant="white"
-                      size="white"
-                      onClick={() => addWholeLook(set)}
-                      className="text-[12px] uppercase tracking-[0.2em]"
-                    >
-                      {addedSet === set.key ? tPdp('added') : t('addAll')}
-                    </Button>
+                    {lookPurchasable && (
+                      <Button
+                        type="button"
+                        variant="white"
+                        size="white"
+                        onClick={() => addWholeLook(set, resolved)}
+                        className="text-[12px] uppercase tracking-[0.2em]"
+                      >
+                        {addedSet === set.key ? tPdp('added') : t('addAll')}
+                      </Button>
+                    )}
                     <span className="text-[13px] tabular-nums" style={{color: MUTED}}>
-                      {t('wholeLook')} — <span style={{color: INK}}>{total.toLocaleString('ru-RU')} ₽</span>
+                      {t('wholeLook')} — <span style={{color: INK}}>{totalLabel}</span>
                     </span>
                   </div>
                   <p aria-live="polite" className="mt-3 min-h-5 text-[12px]" style={{color: MUTED}}>

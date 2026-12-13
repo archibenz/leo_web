@@ -1,6 +1,6 @@
 import type {Metadata, Viewport} from "next";
 import {cookies, headers} from "next/headers";
-import {Cormorant_Garamond, Jost, Cormorant} from "next/font/google";
+import {Jost} from "next/font/google";
 import {defaultLocale, locales, type Locale} from "../i18n";
 import {SITE_URL as siteUrl} from "../lib/siteUrl";
 import {earlyErrorsScript} from "../lib/earlyErrors";
@@ -15,30 +15,12 @@ import ClientErrorReporter from "../components/ClientErrorReporter";
 
 const EARLY_ERRORS = earlyErrorsScript(process.env.NEXT_PUBLIC_RELEASE);
 
-const display = Cormorant_Garamond({
-  subsets: ["latin", "cyrillic"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-  variable: "--font-display",
-  display: "swap",
-  preload: false
-});
-
 const body = Jost({
   subsets: ["latin", "cyrillic"],
   weight: ["300", "400", "500", "600"],
   variable: "--font-body",
   display: "swap",
   preload: true
-});
-
-const accent = Cormorant({
-  subsets: ["latin", "cyrillic"],
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
-  variable: "--font-accent",
-  display: "swap",
-  preload: false
 });
 
 export const viewport: Viewport = {
@@ -140,7 +122,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
             suppressHydrationWarning. */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: EARLY_ERRORS}} />
       </head>
-      <body className={`${display.variable} ${body.variable} ${accent.variable} font-sans`}>
+      <body className={`${body.variable} font-sans`}>
         {/* Ошибки браузера → аналитика (lib/clientErrors.ts). */}
         <ClientErrorReporter />
         <SiteThemeProvider initialPreference={initialTheme}>

@@ -44,6 +44,7 @@ export async function subscribeToNewsletter(
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({email, unsubscribed: false}),
+        signal: AbortSignal.timeout(8_000),
       }
     );
   } catch (err) {
@@ -109,6 +110,7 @@ async function forwardSubscriber(email: string, apiKey: string): Promise<Subscri
         subject: 'Новая подписка на рассылку',
         text: `Почта: ${email}`,
       }),
+      signal: AbortSignal.timeout(8_000),
     });
     if (res.ok) return {status: 'ok'};
     console.error('[newsletter] forward rejected', res.status);
@@ -157,6 +159,7 @@ export async function sendPreorderRequest(input: {
         subject: `Предзаказ — ${input.product}`,
         text: lines.join('\n'),
       }),
+      signal: AbortSignal.timeout(8_000),
     });
   } catch (err) {
     console.error('[preorder] Resend network error', err);

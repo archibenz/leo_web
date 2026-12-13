@@ -212,7 +212,7 @@ export default function GalleryField({image, gallery, onChange, onUploadingChang
           if (dragDepth.current === 0) setDraggingFiles(false);
         }}
         data-dragging={draggingFiles || undefined}
-        className="mt-3 flex min-h-[44px] cursor-pointer flex-col items-center gap-1 px-4 py-4 text-center transition-colors hover:bg-black/[0.02] data-[dragging=true]:bg-black/[0.04] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#1c1714] has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none"
+        className="mt-3 flex min-h-[44px] cursor-pointer flex-col items-center gap-1 px-4 py-4 text-center transition-colors hover:bg-[var(--wv-surface-hover)] data-[dragging=true]:bg-[var(--wv-surface-active)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[color:var(--wv-ink,#1c1714)] has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none"
         style={{border: `1px dashed ${draggingFiles ? INK : HAIR}`}}
       >
         <span className="text-[12px]" style={{color: MUTED}}>

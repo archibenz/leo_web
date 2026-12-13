@@ -107,9 +107,33 @@ describe('WhiteAccountShowcase', () => {
     const user = userEvent.setup();
     await renderPage();
     await user.click(await screen.findByRole('tab', {name: /sign up/i}));
-    expect(screen.getByRole('button', {name: /send the code/i})).toBeInTheDocument();
+    const sendBtn = screen.getByRole('button', {name: /send the code/i});
+    expect(sendBtn).toBeInTheDocument();
+    expect(sendBtn).toHaveAttribute('type', 'submit');
     // Name/password arrive only after the code is sent.
     expect(screen.queryByLabelText(/first name/i)).not.toBeInTheDocument();
+  });
+
+  it('pressing Enter in email on sign-up step 1 sends the verification code instead of failing name validation', async () => {
+    const sendCodeCalls: unknown[] = [];
+    global.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/api/auth/send-code')) {
+        sendCodeCalls.push(init?.body ? JSON.parse(String(init.body)) : null);
+        return {ok: true, status: 200, json: async () => ({message: 'sent'})} as unknown as Response;
+      }
+      if (u.includes('/api/auth/me')) return anonymousFetch(url);
+      return {ok: false, status: 404, json: async () => ({})} as unknown as Response;
+    }) as unknown as typeof fetch;
+
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(await screen.findByRole('tab', {name: /sign up/i}));
+    await user.type(screen.getByLabelText(/email/i), 'anna@test.dev{Enter}');
+
+    expect(await screen.findByLabelText(/code from the email/i)).toBeInTheDocument();
+    expect(sendCodeCalls).toEqual([{email: 'anna@test.dev'}]);
+    expect(screen.queryByText(/name/i, {selector: '[aria-live="polite"]'})).toBeNull();
   });
 
   it('sign-up gates on a required consent checkbox and sends privacyAccepted', async () => {

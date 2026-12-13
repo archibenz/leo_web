@@ -18,6 +18,7 @@ import {trackSiteEvent} from '../../../../lib/siteEvents';
 import {INK, INK_INV, MUTED, HAIR, SIGNAL} from '../../wv-palette';
 import {WhiteFavHeart, WhiteArrow} from '../../wv-icons';
 import {WHITE_SIZES, findProductByKey, whiteInStock, whiteAvailability, whitePrice} from '../../../../lib/catalogue/select';
+import {isRenderableImageSrc, keepRenderableImages} from '../../../../lib/imageHost';
 import type {WhiteProduct, WhiteSet} from '../../../../lib/catalogue/types';
 import EditableBlock from '../../../../components/editor/EditableBlock';
 
@@ -117,11 +118,13 @@ export default function WhitePdpShowcase({
   // editorial filler — a gallery slot on a PDP must be this garment.
   // A colourway with its own photography swaps the whole album; otherwise the
   // base garment shots stand in — no colour is ever left with a blank frame.
-  const gallery = activeColor.image
-    ? [activeColor.image, ...(activeColor.gallery ?? [])]
-    : bagProduct.gallery?.length
-      ? [bagProduct.image, ...bagProduct.gallery]
-      : [bagProduct.image];
+  const gallery = keepRenderableImages(
+    isRenderableImageSrc(activeColor.image)
+      ? [activeColor.image, ...(activeColor.gallery ?? [])]
+      : bagProduct.gallery?.length
+        ? [bagProduct.image, ...bagProduct.gallery]
+        : [bagProduct.image],
+  );
   const favourited = isFavourite(bagProduct.key);
   // Pricing follows the swatch, the way the buy link already does: the red
   // balloon skirt is half the ivory one.
@@ -140,7 +143,11 @@ export default function WhitePdpShowcase({
       colorRu: selectedColor.ru,
       productId: selectedColor.id,
       slug: bagProduct.slug,
-      image: selectedColor.image ?? bagProduct.image,
+      image: isRenderableImageSrc(selectedColor.image)
+        ? selectedColor.image
+        : isRenderableImageSrc(bagProduct.image)
+          ? bagProduct.image
+          : undefined,
     });
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1600);
@@ -666,7 +673,7 @@ export default function WhitePdpShowcase({
                       fill
                       {...(i === activeImg ? {priority: true} : Math.abs(i - activeImg) === 1 ? {loading: 'eager' as const} : {loading: 'lazy' as const})}
                       quality={90}
-                      sizes="(max-width: 1024px) 100vw, 560px"
+                      sizes="92vw"
                       className="object-contain"
                     />
                   </div>

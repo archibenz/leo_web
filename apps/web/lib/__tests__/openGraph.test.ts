@@ -1,5 +1,5 @@
 import {describe, it, expect} from 'vitest';
-import {ogLocale, brandCardUrl, brandMeta} from '../openGraph';
+import {ogLocale, brandCardUrl, brandMeta, localeAlternates} from '../openGraph';
 import {SITE_URL} from '../siteUrl';
 
 // Absolute OG URLs are built from SITE_URL — NEXT_PUBLIC_SITE_URL when set,
@@ -68,5 +68,26 @@ describe('brandMeta', () => {
   it('flips alternateLocale to ru_RU on en pages', () => {
     const en = brandMeta({locale: 'en', path: '/care', title: 't', description: 'd'});
     expect(en.openGraph).toMatchObject({locale: 'en_US', alternateLocale: 'ru_RU'});
+  });
+});
+
+describe('localeAlternates', () => {
+  it('builds canonical and hreflang alternates including x-default pointing to /ru', () => {
+    expect(localeAlternates('en', '/shop')).toEqual({
+      canonical: `${ORIGIN}/en/shop`,
+      languages: {
+        ru: `${ORIGIN}/ru/shop`,
+        en: `${ORIGIN}/en/shop`,
+        'x-default': `${ORIGIN}/ru/shop`,
+      },
+    });
+    expect(localeAlternates('ru', '')).toEqual({
+      canonical: `${ORIGIN}/ru`,
+      languages: {
+        ru: `${ORIGIN}/ru`,
+        en: `${ORIGIN}/en`,
+        'x-default': `${ORIGIN}/ru`,
+      },
+    });
   });
 });

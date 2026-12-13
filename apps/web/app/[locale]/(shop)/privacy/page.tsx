@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import {getTranslations} from 'next-intl/server';
 import type {Locale} from '../../../../i18n';
-import {brandMeta} from '../../../../lib/openGraph';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import WhiteLegalShowcase from '../../WhiteLegalShowcase';
 
 type Section = {heading: string; body: string};
@@ -16,10 +16,7 @@ export async function generateMetadata({params}: {params: Promise<{locale: Local
   return {
     title: label,
     description,
-    alternates: {
-      canonical: `/${locale}/privacy`,
-      languages: {en: '/en/privacy', ru: '/ru/privacy'},
-    },
+    alternates: localeAlternates(locale, '/privacy'),
     ...brandMeta({locale, path: '/privacy', title: `${label} · REINASLEO`, description}),
   };
 }

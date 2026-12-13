@@ -5,7 +5,7 @@ export const revalidate = 600;
 import {getStockSnapshot, wbHasStock} from '../../../../lib/stock';
 import {getStorefront} from '../../../../lib/catalogue/fetch';
 import {normalizeWhiteCat, toCardProduct, whiteCatLabel, whiteProductHref} from '../../../../lib/catalogue/select';
-import {brandMeta} from '../../../../lib/openGraph';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import {safeJsonLd, buildBreadcrumbJsonLd} from '../../../../lib/jsonLd';
 import {SITE_URL} from '../../../../lib/siteUrl';
 
@@ -38,11 +38,11 @@ export async function generateMetadata({params, searchParams}: Props): Promise<M
     : 'The REINASLEO catalogue — dresses, outerwear, knitwear, tailoring and skirts.';
   return {
     title: {absolute: ogTitle},
-    alternates: {canonical: `/${locale}/shop`},
+    alternates: localeAlternates(locale, '/shop'),
     description: ru
       ? 'Каталог REINASLEO — платья, верхняя одежда, трикотаж, костюмы и юбки. Реальные цены, доставка по России.'
       : 'The REINASLEO catalogue — dresses, outerwear, knitwear, tailoring and skirts.',
-    robots: {index: true, follow: true},
+    robots: query ? {index: false, follow: true} : {index: true, follow: true},
     ...brandMeta({locale, path: '/shop', title: ogTitle, description: ogDescription}),
   };
 }

@@ -1,6 +1,6 @@
 import type {Metadata} from 'next';
-import WhiteInfoShowcase from '../../info/WhiteInfoShowcase';
-import {brandMeta} from '../../../../lib/openGraph';
+import WhiteInfoShowcase from '../../_info/WhiteInfoShowcase';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 
 // Variant 2 "White" — Delivery & returns page (pitch preview at /<locale>/delivery).
 // Indexable — the White variant is the site. title.absolute opts out of the root template.
@@ -18,7 +18,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     title: {absolute: title},
     description,
     robots: {index: true, follow: true},
-    alternates: {canonical: `/${locale}/delivery`},
+    alternates: localeAlternates(locale, '/delivery'),
     ...brandMeta({locale, path: '/delivery', title, description}),
   };
 }

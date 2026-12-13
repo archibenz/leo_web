@@ -94,6 +94,12 @@ export default function WhiteAccountShowcase({locale}: {locale: string}) {
     setBusy(false);
   };
 
+  const submitSignUpStep1 = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !email) return;
+    await sendCode();
+  };
+
   const submitSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -410,14 +416,14 @@ export default function WhiteAccountShowcase({locale}: {locale: string}) {
                     </Button>
                   </form>
                 ) : (
-                  <form onSubmit={submitSignUp} className="mt-6 flex flex-col gap-4">
+                  <form onSubmit={codeSent ? submitSignUp : submitSignUpStep1} className="mt-6 flex flex-col gap-4">
                     <p className="text-[11px] uppercase tracking-[0.16em]" style={{color: MUTED}}>
                       {codeSent ? t("stepComplete") : t("stepEmail")}
                     </p>
                     {!codeSent ? (
                       <>
                         {emailField}
-                        <Button type="button" onClick={sendCode} disabled={busy || !email} variant="white" size="white" className={`${CTA} mt-1`}>
+                        <Button type="submit" disabled={busy || !email} variant="white" size="white" className={`${CTA} mt-1`}>
                           {t("sendCode")}
                         </Button>
                       </>

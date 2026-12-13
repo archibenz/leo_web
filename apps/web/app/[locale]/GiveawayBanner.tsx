@@ -3,7 +3,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import {usePathname, useSearchParams} from 'next/navigation';
 import {useTranslations} from 'next-intl';
-import {useEffect, useRef, useState} from 'react';
+import {Suspense, useEffect, useRef, useState} from 'react';
 import {readEditCookie} from '../../components/editor/editCookie';
 import AsciiChristmasTree from './AsciiChristmasTree';
 import {WhiteExternalArrow} from './wv-icons';
@@ -14,7 +14,7 @@ const MAX_TIMEOUT = 2_147_483_647;
 const GIVEAWAY_POST = 'https://www.instagram.com/p/DfzQYC_MY9Y/?psln=MTVrNjQ0MWFraHFvaQ==';
 const SEEN_KEY = 'wv-giveaway-holiday-2026-seen';
 
-export default function GiveawayBanner({locale, onModalChange}: {locale: string; onModalChange: (open: boolean) => void}) {
+function GiveawayBannerContent({locale, onModalChange}: {locale: string; onModalChange: (open: boolean) => void}) {
   const t = useTranslations('white.giveaway');
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -151,5 +151,13 @@ export default function GiveawayBanner({locale, onModalChange}: {locale: string;
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+export default function GiveawayBanner(props: {locale: string; onModalChange: (open: boolean) => void}) {
+  return (
+    <Suspense fallback={null}>
+      <GiveawayBannerContent {...props} />
+    </Suspense>
   );
 }

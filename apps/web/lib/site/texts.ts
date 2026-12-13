@@ -152,7 +152,10 @@ function toEdits(raw: unknown): SiteTextEdits | null {
 export async function getSiteTexts(): Promise<SiteTextEdits | null> {
   if (process.env.CATALOGUE_SOURCE === 'fixture') return null;
   try {
-    const res = await fetch(`${API_BASE}/api/site/texts`, {next: {revalidate: 600, tags: ['storefront']}});
+    const res = await fetch(`${API_BASE}/api/site/texts`, {
+      next: {revalidate: 600, tags: ['storefront']},
+      signal: AbortSignal.timeout(8_000),
+    });
     if (!res.ok) return null;
     return toEdits(await res.json());
   } catch {

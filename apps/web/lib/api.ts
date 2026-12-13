@@ -68,6 +68,43 @@ export type ApiFetchOptions = RequestInit & {
   skipBearer?: boolean;
 };
 
+async function readErrorBody(res: Response): Promise<Record<string, unknown>> {
+  const expectedEmpty = res.status === 401 || res.status === 403;
+  if (typeof res.text === 'function') {
+    let raw = '';
+    try {
+      raw = await res.text();
+    } catch (e) {
+      if (!expectedEmpty) {
+        console.error('apiFetch: failed to parse JSON response', {status: res.status, error: e});
+      }
+      return {};
+    }
+    if (!raw.trim()) {
+      if (!expectedEmpty) {
+        console.error('apiFetch: failed to parse JSON response', {
+          status: res.status,
+          error: new SyntaxError('Unexpected end of JSON input'),
+        });
+      }
+      return {};
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    } catch (e) {
+      console.error('apiFetch: failed to parse JSON response', {status: res.status, error: e});
+      return {};
+    }
+  }
+  return res.json().catch((e) => {
+    if (!expectedEmpty) {
+      console.error('apiFetch: failed to parse JSON response', {status: res.status, error: e});
+    }
+    return {} as Record<string, unknown>;
+  });
+}
+
 export async function apiFetch<T>(
   path: string,
   options: ApiFetchOptions = {},
@@ -126,11 +163,9 @@ export async function apiFetch<T>(
     if (res.status === 401 && !skipAuthHandler && usesSession && version === sessionGeneration && token === getToken()) {
       unauthorizedHandler?.();
     }
-    const body = await res.json().catch((e) => {
-      console.error('apiFetch: failed to parse JSON response', {status: res.status, error: e});
-      return {} as Record<string, unknown>;
-    });
-    const err = new Error(body.message ?? `API error ${res.status}`) as Error & {
+    const body = await readErrorBody(res);
+    const message = typeof body.message === 'string' && body.message ? body.message : `API error ${res.status}`;
+    const err = new Error(message) as Error & {
       status: number;
       body: Record<string, unknown>;
       retryAfter: string | null;

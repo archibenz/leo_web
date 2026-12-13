@@ -347,4 +347,22 @@ describe('TelegramAuthPage', () => {
     expect(setToken).toHaveBeenCalledWith('jwt-real');
     expect(fetch.mock.calls.filter(([path]) => path === '/api/auth/telegram/exchange')).toHaveLength(1);
   });
+
+  it('captures the token before replaceState strips the URL query so exchange succeeds instead of showing expired', async () => {
+    let view!: ReturnType<typeof render>;
+    const replaceSpy = vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => {
+      searchParams = new URLSearchParams();
+      if (url) {
+        // Simulate Next.js useSearchParams updating after replaceState removes ?token=...
+        view?.rerender(<TelegramAuthPage />);
+      }
+    });
+    view = render(<TelegramAuthPage />);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/ru/account'));
+    expect(replaceSpy).toHaveBeenCalledWith(null, '', window.location.pathname);
+    expect(screen.queryByText('auth.tg.expired.title')).toBeNull();
+    expect(exchangeCalls()).toHaveLength(1);
+    replaceSpy.mockRestore();
+  });
 });

@@ -3,7 +3,7 @@ import {getMessages} from 'next-intl/server';
 import {headers} from 'next/headers';
 import Link from '@/components/loading/LoadingLink';
 import {INK, MUTED, HAIR} from '../../wv-palette';
-import {brandMeta} from '../../../../lib/openGraph';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import {safeJsonLd} from '../../../../lib/jsonLd';
 
 // Variant 2 "White" — FAQ page (pitch preview at /<locale>/faq).
@@ -22,7 +22,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     title: {absolute: title},
     description,
     robots: {index: true, follow: true},
-    alternates: {canonical: `/${locale}/faq`},
+    alternates: localeAlternates(locale, '/faq'),
     ...brandMeta({locale, path: '/faq', title, description}),
   };
 }

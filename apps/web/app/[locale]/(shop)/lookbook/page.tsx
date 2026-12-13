@@ -1,7 +1,8 @@
 import type {Metadata} from 'next';
 import WhiteLookbookShowcase from './WhiteLookbookShowcase';
-import {brandMeta} from '../../../../lib/openGraph';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import {getStorefront} from '../../../../lib/catalogue/fetch';
+import {toCardProduct} from '../../../../lib/catalogue/select';
 
 // Variant 2 "White" — Lookbook page (pitch preview at /<locale>/lookbook).
 // Indexable — the White variant is the site. title.absolute opts out of the root template.
@@ -19,7 +20,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     title: {absolute: title},
     description,
     robots: {index: true, follow: true},
-    alternates: {canonical: `/${locale}/lookbook`},
+    alternates: localeAlternates(locale, '/lookbook'),
     ...brandMeta({locale, path: '/lookbook', title, description}),
   };
 }
@@ -27,6 +28,9 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
 export default async function WhiteLookbookPage({params}: Props) {
   const {locale} = await params;
   const {products} = await getStorefront();
-  const looks = products.filter((p) => p.lookbookOrder != null).sort((a, b) => a.lookbookOrder! - b.lookbookOrder!);
+  const looks = products
+    .filter((p) => p.lookbookOrder != null)
+    .sort((a, b) => a.lookbookOrder! - b.lookbookOrder!)
+    .map((p) => ({...toCardProduct(p), descEn: p.descEn, descRu: p.descRu}));
   return <WhiteLookbookShowcase locale={locale} looks={looks} />;
 }

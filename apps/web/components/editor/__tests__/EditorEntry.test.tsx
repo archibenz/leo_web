@@ -92,6 +92,13 @@ describe('честность режима', () => {
     expect(me).toHaveBeenCalledExactlyOnceWith('/api/auth/me', {skipAuthHandler: true, skipBearer: true, signal: expect.any(AbortSignal)});
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('гостю без намерения правки не отправляет /api/auth/me', async () => {
+    await act(async () => {render(<EditorNotice editing={false} wantsEdit={false} />);});
+
+    expect(me).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
 
 describe('сломанный черновик', () => {

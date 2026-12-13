@@ -56,7 +56,10 @@ export function toSocialLinks(raw: unknown): SocialLink[] {
 export async function getSocials(): Promise<SocialLink[]> {
   if (process.env.CATALOGUE_SOURCE === 'fixture') return [...FIXTURE_SOCIALS];
   try {
-    const res = await fetch(`${API_BASE}/api/site/socials`, {next: {revalidate: 600, tags: ['storefront']}});
+    const res = await fetch(`${API_BASE}/api/site/socials`, {
+      next: {revalidate: 600, tags: ['storefront']},
+      signal: AbortSignal.timeout(8_000),
+    });
     if (!res.ok) return [];
     return toSocialLinks(await res.json());
   } catch {

@@ -2,35 +2,9 @@ import createIntlMiddleware from 'next-intl/middleware';
 import {defaultLocale, locales} from './i18n-routing';
 // Frozen map of the retired numeric addresses, used by the ?p= redirect below.
 import {PRODUCT_SLUGS} from './lib/productSlugs';
-// The slugs the catalogue carried when this build was made — a different list
-// with a different job; generated, never committed. See
-// scripts/generate-product-slugs.mjs.
-import {CATALOGUE_SLUGS} from './lib/generated/product-slugs';
 import {NextRequest, NextResponse} from 'next/server';
 
-// The holiday cards are published through the catalogue API after the web release.
-// Before publication their paths reach the page but no product data is rendered.
-const HOLIDAY_CATALOGUE_SLUGS = new Set([
-  'barhatnoe-plate-pidzhak',
-  'barhatnoe-plate-s-kruzhevom',
-  'barhatnoe-plate-s-shirokimi-rukavami',
-  'barhatnyy-longsliv-na-odno-plecho',
-  'naryadnye-bryuki-alladiny',
-  'yubka-s-bahromoy',
-  'bomber-polupalto',
-  'bomber-iz-zhakkarda',
-  'bomber-iz-velveta',
-  'sportivnyy-kostyum-s-vyshivkoy',
-  'sportivnyy-kostyum-s-lampasami',
-  'svitshot-s-bantom-na-spine',
-  'svitshot-s-kruzhevom',
-  'svitshot-s-kantom',
-  'svitshot-s-ryushami-na-spine',
-  'svitshot-s-ryushami-na-rukavah',
-  'svitshot-s-volanami',
-  'svitshot-s-tsvetami',
-  'svitshot-s-gipyurom',
-]);
+const PRODUCT_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,127}$/;
 
 const intlMiddleware = createIntlMiddleware({
   locales,
@@ -122,7 +96,7 @@ const LEGACY_ALIASES: Record<string, string> = {
 // real content, which is worse than the soft 404 this fixes.
 const ROUTE_SEGMENTS = new Set([
   'account', 'admin', 'auth', 'bag', 'care', 'contact', 'cookies', 'delivery', 'faq',
-  'favourites', 'info', 'lookbook', 'offer', 'privacy', 'product', 'sets',
+  'favourites', 'lookbook', 'offer', 'opengraph-image', 'privacy', 'product', 'sets',
   'shop', 'terms',
 ]);
 
@@ -137,6 +111,7 @@ function isDeadEnd(pathname: string): boolean {
   const [locale, first, second, ...deeper] = pathname.split('/').filter(Boolean);
   if (!locale || !locales.includes(locale as (typeof locales)[number])) return false;
   if (!first) return false;
+  if (first === 'opengraph-image') return Boolean(second);
   if (!ROUTE_SEGMENTS.has(first)) return true;
   if (UNPOLICED.has(first)) return false;
   if (first === 'account' && second === 'analytics-access' && deeper.length === 0) return false;
@@ -145,26 +120,10 @@ function isDeadEnd(pathname: string): boolean {
     if (!second) return false;
     // Nothing is routed below /product/<slug>.
     if (deeper.length > 0) return true;
-    // The edge cannot ask the database, so the build hands it the answer:
-    // scripts/generate-product-slugs.mjs writes the list from the same
-    // GET /api/catalog/storefront the storefront itself reads. Leaving the slug
-    // to the page looked safe — it does render an honest 404 body — but the
-    // status is lost on the next-intl rewrite, so every mistyped garment
-    // answered 200.
-    //
-    // The list is frozen at build time while the catalogue is not: nothing here
-    // prerenders (the locale layout awaits headers() for the CSP nonce) and the
-    // catalogue is fetched per request with revalidate 600. A garment that can
-    // appear without a build — the storefront editor — would therefore render
-    // for the visitor and answer 404 to the crawler. When that day comes the
-    // list has to become dynamic, or this check has to leave the edge.
-    //
-    // An empty list would 404 the whole catalogue, which is worse than a soft
-    // 404, so it reads as "the edge does not know" and the page answers. That is
-    // also what the dev/test stub relies on; production cannot get one, because
-    // prebuild exits 1 without an API.
-    if (CATALOGUE_SLUGS.size === 0) return false;
-    return !CATALOGUE_SLUGS.has(second) && !HOLIDAY_CATALOGUE_SLUGS.has(second);
+    // Allow dynamic slugs matching the catalogue slug format so garments published
+    // after build resolve through product/[slug]/page.tsx without a rebuild;
+    // unknown slugs inside that shape return a 404 via notFound().
+    return !PRODUCT_SLUG_RE.test(second);
   }
   return Boolean(second);
 }
@@ -320,5 +279,5 @@ export const config = {
   // Exclude only static asset routes and Next.js File Convention dynamic routes
   // (icon, apple-icon, opengraph-image) — they have no extension so the .*\..*
   // exclusion doesn't catch them, and they don't need security headers.
-  matcher: ['/((?!_next|_vercel|icon|apple-icon|opengraph-image|.*\\..*).*)']
+  matcher: ['/((?!_next|_vercel|icon|apple-icon|(?:(?:en|ru)/)?opengraph-image|.*\\..*).*)']
 };

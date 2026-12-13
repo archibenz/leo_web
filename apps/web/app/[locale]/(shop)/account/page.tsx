@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import WhiteAccountShowcase from './WhiteAccountShowcase';
+import {SITE_URL} from '../../../../lib/siteUrl';
 
 // Account — sign in / sign up over the shared auth backend. Personal, so it
 // stays out of the index.
@@ -14,6 +15,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     description: ru
       ? 'Вход и регистрация REINASLEO: избранное и заказы — в одном аккаунте.'
       : 'REINASLEO sign in and sign up: favourites and orders in one account.',
+    alternates: {canonical: `${SITE_URL}/${locale}/account`},
     robots: {index: false, follow: false},
   };
 }

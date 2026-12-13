@@ -1478,7 +1478,7 @@
     "sections": {
       "shipping": {
         "title": "Shipping",
-        "body": "Standard delivery within Russia takes 3–5 business days via СДЭК. International rates are calculated at checkout. Express options available on request — write to the atelier."
+        "body": "Standard delivery within Russia takes 3–5 business days via CDEK. International rates are calculated at checkout. Express options available on request — write to the atelier."
       },
       "returns": {
         "title": "Returns",
@@ -1852,7 +1852,9 @@
       "items": "Pieces in this look",
       "wholeLook": "The whole look",
       "addAll": "Add the whole look",
-      "addedAll": "The look is in your bag — size M, adjust per piece",
+      "addedAll": "Available pieces are in your bag — adjust the size per piece",
+      "onRequest": "On request",
+      "fromPrice": "from {price}",
       "piece": "item",
       "landingTitle1": "Ready combinations,",
       "landingTitle2": "no deciding required",
