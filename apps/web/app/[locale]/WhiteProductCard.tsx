@@ -7,6 +7,7 @@ import {useTranslations} from 'next-intl';
 import {useWhiteBag} from '../../hooks/useWhiteBag';
 import {useWhiteFavourites} from '../../hooks/useWhiteFavourites';
 import {WHITE_SIZES, whiteInStock, whiteAvailability, whiteProductHref, whitePrice, whitePriceRange} from '../../lib/catalogue/select';
+import {isRenderableImageSrc} from '../../lib/imageHost';
 import type {WhiteProduct} from '../../lib/catalogue/types';
 import {hasOzonListing, isMultiMarketplaceOnly, isOzonOnly} from '../../lib/ozon';
 import {trackSiteEvent} from '../../lib/siteEvents';
@@ -56,7 +57,8 @@ export default function WhiteProductCard({
   const [added, setAdded] = useState(false);
   const [revealAlt, setRevealAlt] = useState(false);
   const [altLoaded, setAltLoaded] = useState(false);
-  const altSrc = product.gallery?.[0];
+  const primarySrc = isRenderableImageSrc(product.image) ? product.image : null;
+  const altSrc = isRenderableImageSrc(product.gallery?.[0]) ? product.gallery?.[0] : undefined;
 
   useEffect(() => {
     setAltLoaded(false);
@@ -137,7 +139,7 @@ export default function WhiteProductCard({
       colorRu: primary?.ru ?? '',
       productId: primary?.id,
       slug: product.slug,
-      image: primary?.image ?? product.image,
+      image: isRenderableImageSrc(primary?.image) ? primary?.image : primarySrc ?? undefined,
     });
     closePanel();
     setAdded(true);
@@ -169,15 +171,17 @@ export default function WhiteProductCard({
         {/* Real photo (gradient asset base). Slow zoom on hover for editorial
             feel — disabled under reduced-motion. pointer-events-none so the
             link layer above stays the click target. */}
-        <Image
-          src={product.image}
-          alt={name}
-          fill
-          priority={priority}
-          loading={priority || eager ? 'eager' : 'lazy'}
-          sizes={imageSizes ?? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px'}
-          className="pointer-events-none object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        />
+        {primarySrc && (
+          <Image
+            src={primarySrc}
+            alt={name}
+            fill
+            priority={priority}
+            loading={priority || eager ? 'eager' : 'lazy'}
+            sizes={imageSizes ?? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px'}
+            className="pointer-events-none object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+        )}
         {/* Second view mounts on hover where the product carries one, avoiding
             eager downloads for alternate angles before pointer interaction. */}
         {revealAlt && altSrc && (

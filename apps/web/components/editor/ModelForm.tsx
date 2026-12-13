@@ -2,7 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import {apiFetch} from '../../lib/api';
-import {HAIR, INK, MUTED, SIGNAL} from '../../app/[locale]/wv-palette';
+import {HAIR, INK, INK_INV, MUTED, SIGNAL} from '../../app/[locale]/wv-palette';
 import {EditorButton, TextField} from './EditorFields';
 import {saveModelDraft, type Patch} from './editorApi';
 import {classifyModelErrors, extractApiFieldErrors, type KnownModelField} from './modelFieldErrors';
@@ -374,7 +374,7 @@ function ModelFormFields({modelId, onSaved}: Props) {
                 aria-pressed={on}
                 onClick={() => toggleSize(size)}
                 className="min-h-[44px] min-w-[44px] px-3 text-[13px] transition-colors"
-                style={{border: `1px solid ${on ? INK : HAIR}`, background: on ? INK : 'transparent', color: on ? '#fff' : MUTED}}
+                style={{border: `1px solid ${on ? INK : HAIR}`, background: on ? INK : 'transparent', color: on ? INK_INV : MUTED}}
               >
                 {size}
               </button>

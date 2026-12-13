@@ -134,6 +134,8 @@
   --wv-ph-to: #e8e2d9;
   --wv-heart-shadow: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.9));
   --wv-card-shadow: 0 1px 2px rgba(28, 23, 20, 0.04), 0 14px 34px -18px rgba(28, 23, 20, 0.09);
+  --font-display: var(--font-body);
+  --font-accent: var(--font-body);
   accent-color: var(--wv-ink);
 }
 
@@ -769,28 +771,20 @@ button:focus:not(:focus-visible) {
   outline: none;
 }
 
-/* Text selection colors (for allowed elements) */
+/* Text selection colors */
 ::selection {
   background: rgba(212, 165, 116, 0.35);
-  color: var(--ink);
+  color: var(--wv-ink, #141414);
 }
 
 ::-moz-selection {
   background: rgba(212, 165, 116, 0.35);
-  color: var(--ink);
+  color: var(--wv-ink, #141414);
 }
 
 /* ============================================
    Text Selection Control
    ============================================ */
-
-/* Disable text selection globally */
-body {
-  user-select: none;
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
-}
 
 /* Allow selection for interactive elements */
 input,

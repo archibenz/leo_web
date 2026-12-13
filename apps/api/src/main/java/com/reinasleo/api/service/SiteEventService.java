@@ -2,28 +2,77 @@ package com.reinasleo.api.service;
 
 import com.reinasleo.api.dto.SiteEventRequest;
 import com.reinasleo.api.dto.SiteEventTypes;
+import com.reinasleo.api.model.Product;
+import com.reinasleo.api.model.ProductModel;
 import com.reinasleo.api.model.SiteEvent;
 import com.reinasleo.api.model.User;
+import com.reinasleo.api.repository.ProductModelRepository;
+import com.reinasleo.api.repository.ProductRepository;
 import com.reinasleo.api.repository.SiteEventRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class SiteEventService {
 
-    private final SiteEventRepository siteEventRepository;
+    private static final Logger log = LoggerFactory.getLogger(SiteEventService.class);
 
-    public SiteEventService(SiteEventRepository siteEventRepository) {
+    private final SiteEventRepository siteEventRepository;
+    private final ProductRepository productRepository;
+    private final ProductModelRepository productModelRepository;
+
+    public SiteEventService(SiteEventRepository siteEventRepository,
+                            ProductRepository productRepository,
+                            ProductModelRepository productModelRepository) {
         this.siteEventRepository = siteEventRepository;
+        this.productRepository = productRepository;
+        this.productModelRepository = productModelRepository;
     }
 
     @Transactional
     public void recordBatch(List<SiteEventRequest> events, User requester) {
+        Set<String> requestedProductIds = events.stream()
+                .map(SiteEventRequest::productId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Set<String> existingProductIds = requestedProductIds.isEmpty()
+                ? Set.of()
+                : productRepository.findAllById(requestedProductIds).stream()
+                        .map(Product::getId)
+                        .collect(Collectors.toSet());
+
+        Set<UUID> requestedModelIds = events.stream()
+                .map(SiteEventRequest::modelId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Set<UUID> existingModelIds = requestedModelIds.isEmpty()
+                ? Set.of()
+                : productModelRepository.findAllById(requestedModelIds).stream()
+                        .map(ProductModel::getId)
+                        .collect(Collectors.toSet());
+
         for (SiteEventRequest req : events) {
+            if (req.productId() != null && !existingProductIds.contains(req.productId())) {
+                log.warn("Skipping site event {} referencing missing productId={}",
+                        req.eventType(), req.productId());
+                continue;
+            }
+            if (req.modelId() != null && !existingModelIds.contains(req.modelId())) {
+                log.warn("Skipping site event {} referencing missing modelId={}",
+                        req.eventType(), req.modelId());
+                continue;
+            }
+
             SiteEvent event = new SiteEvent();
             event.setEventType(req.eventType());
             event.setSessionKey(req.sessionKey());

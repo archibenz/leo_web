@@ -4,7 +4,8 @@ import com.reinasleo.api.dto.CareGuideRequest;
 import com.reinasleo.api.dto.CareGuideResponse;
 import com.reinasleo.api.model.CareGuide;
 import com.reinasleo.api.repository.CareGuideRepository;
-import org.springframework.cache.annotation.CacheEvict;
+import com.reinasleo.api.service.storefront.NextRevalidator;
+import com.reinasleo.api.service.storefront.StorefrontCaches;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,10 +18,21 @@ import java.util.UUID;
 @Service
 public class CareGuideService {
 
-    private final CareGuideRepository careGuideRepository;
+    private static final List<String> CARE_GUIDE_CACHES = List.of("careGuides");
 
-    public CareGuideService(CareGuideRepository careGuideRepository) {
+    private final CareGuideRepository careGuideRepository;
+    private final StorefrontCaches storefrontCaches;
+    private final NextRevalidator nextRevalidator;
+    private final AfterCommitExecutor afterCommitExecutor;
+
+    public CareGuideService(CareGuideRepository careGuideRepository,
+                            StorefrontCaches storefrontCaches,
+                            NextRevalidator nextRevalidator,
+                            AfterCommitExecutor afterCommitExecutor) {
         this.careGuideRepository = careGuideRepository;
+        this.storefrontCaches = storefrontCaches;
+        this.nextRevalidator = nextRevalidator;
+        this.afterCommitExecutor = afterCommitExecutor;
     }
 
     @Cacheable(value = "careGuides", key = "'active'")
@@ -46,29 +58,38 @@ public class CareGuideService {
         return toResponse(g);
     }
 
-    @CacheEvict(value = "careGuides", allEntries = true)
     @Transactional
     public CareGuideResponse create(CareGuideRequest req) {
         CareGuide g = new CareGuide();
         applyRequest(g, req);
-        return toResponse(careGuideRepository.save(g));
+        CareGuide saved = careGuideRepository.save(g);
+        evictCareGuidesAfterCommit();
+        return toResponse(saved);
     }
 
-    @CacheEvict(value = "careGuides", allEntries = true)
     @Transactional
     public CareGuideResponse update(UUID id, CareGuideRequest req) {
         CareGuide g = careGuideRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Care guide not found"));
         applyRequest(g, req);
-        return toResponse(careGuideRepository.save(g));
+        CareGuide saved = careGuideRepository.save(g);
+        evictCareGuidesAfterCommit();
+        return toResponse(saved);
     }
 
-    @CacheEvict(value = "careGuides", allEntries = true)
     @Transactional
     public void delete(UUID id) {
         CareGuide g = careGuideRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Care guide not found"));
         careGuideRepository.delete(g);
+        evictCareGuidesAfterCommit();
+    }
+
+    private void evictCareGuidesAfterCommit() {
+        afterCommitExecutor.run(() -> {
+            storefrontCaches.evict(CARE_GUIDE_CACHES);
+            nextRevalidator.storefrontChanged();
+        });
     }
 
     private void applyRequest(CareGuide g, CareGuideRequest req) {

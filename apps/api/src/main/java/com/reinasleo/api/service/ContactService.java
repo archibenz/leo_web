@@ -5,14 +5,17 @@ import com.reinasleo.api.model.ContactMessage;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 @Service
 public class ContactService {
 
-    private final List<ContactMessage> messages = new CopyOnWriteArrayList<>();
+    static final int MAX_MESSAGES = 200;
+
+    private final Deque<ContactMessage> messages = new ArrayDeque<>(MAX_MESSAGES);
 
     public ContactMessage save(ContactRequest request) {
         ContactMessage message = new ContactMessage(
@@ -22,11 +25,18 @@ public class ContactService {
                 request.message(),
                 Instant.now()
         );
-        messages.add(message);
+        synchronized (messages) {
+            if (messages.size() >= MAX_MESSAGES) {
+                messages.removeFirst();
+            }
+            messages.addLast(message);
+        }
         return message;
     }
 
     public List<ContactMessage> list() {
-        return List.copyOf(messages);
+        synchronized (messages) {
+            return List.copyOf(messages);
+        }
     }
 }

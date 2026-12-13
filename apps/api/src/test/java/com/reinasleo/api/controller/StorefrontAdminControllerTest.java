@@ -761,4 +761,88 @@ class StorefrontAdminControllerTest {
                         .content("{\"sizes\":[\"S\"]}"))
                 .andExpect(status().isBadRequest());
     }
+
+    // ============================================================ битый JSONB (Wave 3)
+
+    @Test
+    void corruptJsonbDraftDoesNotBlockDiscardOrDraftsListing() throws Exception {
+        StorefrontSection section = sections.findById(sectionId).orElseThrow();
+        section.setDraft("{not-valid-json");
+        sections.saveAndFlush(section);
+
+        ProductModel model = models.findById(modelId).orElseThrow();
+        model.setDraft("[1, 2, 3]");
+        models.saveAndFlush(model);
+
+        ProductSet set = sets.findById(setId).orElseThrow();
+        set.setDraft("{\"nameRu\":\"Образ в черновике\"}");
+        sets.saveAndFlush(set);
+
+        mockMvc.perform(get("/api/admin/storefront/drafts")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(3)));
+
+        mockMvc.perform(delete("/api/admin/storefront/sections/" + sectionId + "/draft")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.headlineRu").value("Точный крой"));
+        assertThat(sections.findById(sectionId).orElseThrow().getDraft()).isNull();
+
+        mockMvc.perform(delete("/api/admin/storefront/models/" + modelId + "/draft")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nameRu").value("Пальто"));
+        assertThat(models.findById(modelId).orElseThrow().getDraft()).isNull();
+    }
+
+    @Test
+    void corruptExistingDraftRecoversWithValidIncomingPatch_butStillRejectsInvalidIncomingPatch() throws Exception {
+        StorefrontSection section = sections.findById(sectionId).orElseThrow();
+        section.setDraft("{broken-json");
+        sections.saveAndFlush(section);
+
+        // Битый входящий патч по-прежнему отвергается 400.
+        mockMvc.perform(put("/api/admin/storefront/sections/" + sectionId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"headlinRu\":\"опечатка\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Валидный входящий патч заменяет сломанный черновик и сохраняется.
+        mockMvc.perform(put("/api/admin/storefront/sections/" + sectionId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"headlineRu\":\"Восстановленный заголовок\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.headlineRu").value("Восстановленный заголовок"));
+        assertThat(sections.findById(sectionId).orElseThrow().getDraft())
+                .contains("Восстановленный заголовок");
+
+        // То же для модели и сета с не-объектным JSONB и неизвестным вариантом.
+        ProductModel model = models.findById(modelId).orElseThrow();
+        model.setDraft("\"just-a-string\"");
+        models.saveAndFlush(model);
+        mockMvc.perform(put("/api/admin/storefront/models/" + modelId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nameRu\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/admin/storefront/models/" + modelId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nameRu\":\"Пальто обновлённое\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nameRu").value("Пальто обновлённое"));
+
+        ProductSet set = sets.findById(setId).orElseThrow();
+        set.setDraft("[42]");
+        sets.saveAndFlush(set);
+        mockMvc.perform(put("/api/admin/storefront/sets/" + setId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nameRu\":\"Сет обновлённый\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nameRu").value("Сет обновлённый"));
+    }
 }

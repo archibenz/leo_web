@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import {brandMeta} from '../../../../lib/openGraph';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import {INK, MUTED, HAIR} from '../../wv-palette';
 
 type Props = {params: Promise<{locale: string}>};
@@ -76,7 +76,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     title: {absolute: title},
     description,
     robots: {index: true, follow: true},
-    alternates: {canonical: `/${locale}/care`},
+    alternates: localeAlternates(locale, '/care'),
     ...brandMeta({locale, path: '/care', title, description}),
   };
 }

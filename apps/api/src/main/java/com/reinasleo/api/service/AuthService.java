@@ -100,7 +100,6 @@ public class AuthService {
         this.shopperPrices = shopperPrices;
     }
 
-    @Transactional
     public void issueDeleteChallenge(User user) {
         if (user == null) {
             throw new InvalidCredentialsException();

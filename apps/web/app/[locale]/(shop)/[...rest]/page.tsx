@@ -1,4 +1,13 @@
+import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
+
+export async function generateMetadata({params}: {params: Promise<{locale: string}>}): Promise<Metadata> {
+  const {locale} = await params;
+  return {
+    title: locale === 'ru' ? 'Страница не найдена' : 'Page not found',
+    robots: {index: false, follow: false},
+  };
+}
 
 // Any unmatched /[locale]/* path lands here and throws notFound(), which
 // renders the nearest boundary — app/[locale]/not-found.tsx (the White 404).

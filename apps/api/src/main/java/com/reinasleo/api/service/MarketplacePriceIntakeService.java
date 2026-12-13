@@ -6,6 +6,8 @@ import com.reinasleo.api.dto.MarketplacePriceRowError;
 import com.reinasleo.api.model.MarketplacePrice;
 import com.reinasleo.api.repository.MarketplacePriceRepository;
 import com.reinasleo.api.repository.ProductRepository;
+import com.reinasleo.api.service.storefront.NextRevalidator;
+import com.reinasleo.api.service.storefront.StorefrontCaches;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +22,20 @@ public class MarketplacePriceIntakeService {
 
     private final MarketplacePriceRepository marketplacePriceRepository;
     private final ProductRepository productRepository;
+    private final StorefrontCaches storefrontCaches;
+    private final NextRevalidator nextRevalidator;
+    private final AfterCommitExecutor afterCommitExecutor;
 
     public MarketplacePriceIntakeService(MarketplacePriceRepository marketplacePriceRepository,
-                                          ProductRepository productRepository) {
+                                         ProductRepository productRepository,
+                                         StorefrontCaches storefrontCaches,
+                                         NextRevalidator nextRevalidator,
+                                         AfterCommitExecutor afterCommitExecutor) {
         this.marketplacePriceRepository = marketplacePriceRepository;
         this.productRepository = productRepository;
+        this.storefrontCaches = storefrontCaches;
+        this.nextRevalidator = nextRevalidator;
+        this.afterCommitExecutor = afterCommitExecutor;
     }
 
     // Пачка не длиннее 500, обрезка Bean Validation'ом сделана раньше —
@@ -92,6 +103,13 @@ public class MarketplacePriceIntakeService {
                 marketplacePriceRepository.save(row);
                 updated++;
             }
+        }
+
+        if (updated > 0) {
+            afterCommitExecutor.run(() -> {
+                storefrontCaches.drop();
+                nextRevalidator.storefrontChanged();
+            });
         }
 
         return new MarketplacePriceIntakeResponse(

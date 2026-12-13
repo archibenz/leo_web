@@ -1,4 +1,30 @@
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import type {ReactElement} from 'react';
+
+export type OgFont = {
+  name: string;
+  data: ArrayBuffer;
+  weight: 300 | 400;
+  style: 'normal';
+};
+
+let cachedOgFonts: Promise<OgFont[]> | null = null;
+
+/** Load static SIL OFL Jost TTFs (Latin + Cyrillic) for Satori ImageResponse. */
+export function loadOgFonts(): Promise<OgFont[]> {
+  if (!cachedOgFonts) {
+    const fontsDir = join(process.cwd(), 'assets', 'fonts');
+    cachedOgFonts = Promise.all([
+      readFile(join(fontsDir, 'Jost-400.ttf')),
+      readFile(join(fontsDir, 'Jost-300.ttf')),
+    ]).then(([regular, light]) => [
+      {name: 'Jost', data: new Uint8Array(regular).buffer, weight: 400, style: 'normal'},
+      {name: 'Jost', data: new Uint8Array(light).buffer, weight: 300, style: 'normal'},
+    ]);
+  }
+  return cachedOgFonts;
+}
 
 // One 1200x630 share-card, rendered by both the root /opengraph-image and the
 // per-locale /[locale]/opengraph-image so the favicon, app icon and link card
@@ -36,7 +62,7 @@ export function renderOgCard(locale: string): ReactElement {
         alignItems: 'center',
         justifyContent: 'center',
         background: '#110a07',
-        fontFamily: 'serif',
+        fontFamily: 'Jost, serif',
         position: 'relative',
       }}
     >

@@ -2,7 +2,7 @@
 
 import {useState} from 'react';
 import type {StorefrontSection} from '../../lib/catalogue/types';
-import {MUTED} from '../../app/[locale]/wv-palette';
+import {MUTED, SIGNAL} from '../../app/[locale]/wv-palette';
 import {EditorButton, MediaPairField, TextField} from './EditorFields';
 import {saveSectionDraft, type Patch} from './editorApi';
 import {useEditorFormState} from './useEditorFormState';
@@ -110,7 +110,7 @@ function SectionFormFields({section, onSaved}: Props) {
         desktop={{value: draft.posterDesktopUrl ?? undefined, onChange: set('posterDesktopUrl'), onUploadingChange: uploadState('posterDesktopUrl')}}
       />
       {error && (
-        <p role="alert" className="text-[12px] leading-snug" style={{color: '#b4452f'}}>
+        <p role="alert" className="text-[12px] leading-snug" style={{color: SIGNAL}}>
           {error}
         </p>
       )}

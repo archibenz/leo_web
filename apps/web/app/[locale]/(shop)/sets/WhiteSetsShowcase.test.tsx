@@ -1,11 +1,20 @@
-import {afterEach, describe, it, expect, vi} from 'vitest';
+import {afterEach, beforeEach, describe, it, expect, vi} from 'vitest';
 import {render, screen, cleanup} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import WhiteSetsShowcase from './WhiteSetsShowcase';
-import {STOREFRONT_FIXTURE} from '../../../../lib/catalogue/fixture';
-import {findProductByKey, setColour} from '../../../../lib/catalogue/select';
 import {NextIntlClientProvider} from 'next-intl';
 import enMessages from '../../../../messages/en.json';
+import ruMessages from '../../../../messages/ru.json';
+import {STOREFRONT_FIXTURE} from '../../../../lib/catalogue/fixture';
+import type {WhiteProduct, WhiteSet} from '../../../../lib/catalogue/types';
+
+let siteStock = false;
+vi.mock('../../../../lib/catalogue/select', async () => {
+  const actual = await vi.importActual<typeof import('../../../../lib/catalogue/select')>('../../../../lib/catalogue/select');
+  return {...actual, whiteInStock: () => siteStock};
+});
+
+import WhiteSetsShowcase from './WhiteSetsShowcase';
+import {findProductByKey, setColour} from '../../../../lib/catalogue/select';
 
 // The footer's locale switch reads the router — give jsdom a stub.
 vi.mock('next/navigation', () => ({
@@ -59,61 +68,108 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   });
 }
 
+beforeEach(() => {
+  siteStock = false;
+});
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
 
-const readBag = () => JSON.parse(localStorage.getItem('wv-bag') ?? '[]') as {key: number; size: string; colorEn: string; productId?: string; slug?: string}[];
+const readBag = () => JSON.parse(localStorage.getItem('wv-bag') ?? '[]') as {key: number; size: string; colorEn: string; productId?: string; slug?: string; price: number}[];
 
 const SF = STOREFRONT_FIXTURE;
 
-// The catalogue arrives as props from the server page.
-function renderSets(locale = 'en') {
+function renderSets(locale: 'en' | 'ru' = 'en', sets: WhiteSet[] = SF.sets, products: WhiteProduct[] = SF.products) {
+  const messages = locale === 'ru' ? ruMessages : enMessages;
   return render(
-    <NextIntlClientProvider locale={locale} messages={enMessages as never}>
-      <WhiteSetsShowcase locale={locale} sets={SF.sets} products={SF.products} />
+    <NextIntlClientProvider locale={locale} messages={messages as never}>
+      <WhiteSetsShowcase locale={locale} sets={sets} products={products} />
     </NextIntlClientProvider>,
   );
 }
 
 describe('WhiteSetsShowcase', () => {
-  it('renders every set with its pieces', async () => {
+  it('renders every set with its pieces and hides add-all while site stock is unavailable', async () => {
     renderSets();
     expect(await screen.findByRole('heading', {level: 1, name: /ready looks/i})).toBeInTheDocument();
     for (const set of SF.sets) {
       expect(screen.getByRole('heading', {level: 2, name: set.en})).toBeInTheDocument();
     }
+    expect(screen.queryByRole('button', {name: /add the whole look/i})).toBeNull();
   });
 
-  it('adds the whole look to the bag in size M', async () => {
+  it('shows localized On request / По запросу instead of 0 ₽ and handles null prices honestly', () => {
+    const nullPricedProduct = SF.products.find((p) => p.key === 21)!;
+    const coat = SF.products[0]!;
+    const mixedSet: WhiteSet = {
+      key: 'mixed',
+      en: 'Mixed Look',
+      ru: 'Смешанный образ',
+      descEn: 'Test mixed pricing.',
+      descRu: 'Тест цен.',
+      image: '/images/white/sets/everyday-v11.jpg',
+      items: [
+        {productId: coat.colors[0]!.id, productKey: coat.key, colourKey: coat.colors[0]!.key},
+        {productId: nullPricedProduct.colors[0]!.id, productKey: nullPricedProduct.key, colourKey: nullPricedProduct.colors[0]!.key},
+      ],
+    };
+    const {unmount} = renderSets('en', [mixedSet], [coat, nullPricedProduct]);
+    expect(screen.getByText('On request')).toBeInTheDocument();
+    expect(screen.queryByText(/^0\s*₽$/)).toBeNull();
+    expect(screen.getByText(/from 23[\s\u00a0]000\s*₽/)).toBeInTheDocument();
+    unmount();
+
+    const allNullSet: WhiteSet = {
+      ...mixedSet,
+      key: 'all-null',
+      items: [{productId: nullPricedProduct.colors[0]!.id, productKey: nullPricedProduct.key, colourKey: nullPricedProduct.colors[0]!.key}],
+    };
+    renderSets('ru', [allNullSet], [nullPricedProduct]);
+    expect(screen.getAllByText('По запросу').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/0\s*₽/)).toBeNull();
+  });
+
+  it('adds only site-available pieces with real sizes from p.sizes when site stock is active', async () => {
+    siteStock = true;
     const user = userEvent.setup();
-    renderSets();
+    const customCoat: WhiteProduct = {...SF.products[0]!, sizes: ['S', 'L']};
+    const customSkirt: WhiteProduct = {...SF.products[1]!, sizes: ['XS', 'S']};
+    const emptySizePiece: WhiteProduct = {...SF.products[0]!, id: 'empty-size', key: 99, slug: 'no-size', sizes: []};
+    const ozonOnlyPiece: WhiteProduct = {...SF.products[0]!, id: 'ozon-only', key: 25, slug: 'ozon-piece', sizes: ['S']};
+    const multiMpPiece: WhiteProduct = {...SF.products[0]!, id: 'multi-mp', key: 30, slug: 'multi-mp', sizes: ['S']};
+    const nullPricePiece = SF.products.find((p) => p.key === 21)!;
+    const set: WhiteSet = {
+      ...SF.sets[0]!,
+      items: [
+        ...SF.sets[0]!.items,
+        {productId: emptySizePiece.colors[0]!.id, productKey: emptySizePiece.key, colourKey: emptySizePiece.colors[0]!.key},
+        {productId: ozonOnlyPiece.colors[0]!.id, productKey: ozonOnlyPiece.key, colourKey: ozonOnlyPiece.colors[0]!.key},
+        {productId: multiMpPiece.colors[0]!.id, productKey: multiMpPiece.key, colourKey: multiMpPiece.colors[0]!.key},
+        {productId: nullPricePiece.colors[0]!.id, productKey: nullPricePiece.key, colourKey: nullPricePiece.colors[0]!.key},
+      ],
+    };
+
+    renderSets('en', [set], [customCoat, customSkirt, emptySizePiece, ozonOnlyPiece, multiMpPiece, nullPricePiece]);
     const buttons = await screen.findAllByRole('button', {name: /add the whole look/i});
     await user.click(buttons[0]!);
     const bag = readBag();
-    expect(bag.map((i) => i.key).sort((a, b) => a - b)).toEqual(SF.sets[0]!.items.map((it) => it.productKey).sort((a, b) => a - b));
-    expect(bag.every((i) => i.size === 'M')).toBe(true);
-  });
-
-  it('keeps a readable success label after adding a look', async () => {
-    const user = userEvent.setup();
-    renderSets();
-    const [button] = screen.getAllByRole('button', {name: /add the whole look/i});
-    await user.click(button!);
-    expect(button).toHaveAccessibleName('Added');
-    expect(button).toHaveFocus();
+    expect(bag.map((i) => i.key)).toEqual([2, 8]);
+    expect(bag.find((i) => i.key === 2)?.size).toBe('S');
+    expect(bag.find((i) => i.key === 8)?.size).toBe('XS');
+    expect(buttons[0]).toHaveAccessibleName('Added');
+    expect(buttons[0]).toHaveFocus();
   });
 
   it('takes the colour worn in the picture, not the garment default', async () => {
+    siteStock = true;
     const user = userEvent.setup();
     renderSets('ru');
-    const buttons = await screen.findAllByRole('button', {name: /add the whole look/i});
+    const buttons = await screen.findAllByRole('button', {name: /взять весь образ/i});
     await user.click(buttons[0]!);
 
     const skirt = findProductByKey(SF.products, 8)!;
-    // Ivory is the skirt's SECOND colourway — a line naming the first would mean
-    // the bag took the garment's default and not the one in the photograph.
     const worn = setColour(SF.sets[0]!, skirt);
     expect(worn.key).toBe('ivory');
     const line = readBag().find((i) => i.key === 8)!;

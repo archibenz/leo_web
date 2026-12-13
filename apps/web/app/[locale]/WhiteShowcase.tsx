@@ -187,7 +187,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
           <h1 className="mt-4 font-display text-[clamp(54px,15vw,96px)] font-light leading-[0.9] tracking-[-0.015em] text-white">
             {heroLines.map((line, i) => (
               <Fragment key={i}>
-                {i > 0 && <br />}
+                {i > 0 && <>{' '}<br /></>}
                 {i === 0 ? line : <span className="italic text-white/85">{line}</span>}
               </Fragment>
             ))}
@@ -277,7 +277,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
             <h2 className="font-display text-[30px] font-light leading-[1.1] tracking-tight sm:text-[40px]">
               {setsLines.map((line, i) => (
                 <Fragment key={i}>
-                  {i > 0 && <br />}
+                  {i > 0 && <>{' '}<br /></>}
                   {i === 0 ? line : <span className="italic" style={{color: MUTED}}>{line}</span>}
                 </Fragment>
               ))}

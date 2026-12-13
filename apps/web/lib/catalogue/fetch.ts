@@ -28,7 +28,10 @@ export async function getStorefront(): Promise<Storefront> {
     return STOREFRONT_FIXTURE;
   }
   try {
-    const res = await fetch(`${API_BASE}/api/catalog/storefront`, {next: {revalidate: 600, tags: ['storefront']}});
+    const res = await fetch(`${API_BASE}/api/catalog/storefront`, {
+      next: {revalidate: 600, tags: ['storefront']},
+      signal: AbortSignal.timeout(8_000),
+    });
     if (!res.ok) throw new Error(`storefront fetch failed: ${res.status}`);
     const storefront = (await res.json()) as Storefront;
     lastKnownGood = storefront;
@@ -77,6 +80,7 @@ export async function getStorefrontPreview(cookie: string): Promise<StorefrontPr
     const res = await fetch(`${API_BASE}/api/admin/storefront/preview`, {
       cache: 'no-store',
       headers: {cookie},
+      signal: AbortSignal.timeout(8_000),
     });
     if (res.status === 401 || res.status === 403) return {state: 'forbidden'};
     if (!res.ok) return {state: 'unavailable', reason: `storefront preview failed: ${res.status}`};

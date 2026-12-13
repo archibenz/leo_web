@@ -1,7 +1,7 @@
 'use client';
 
 import Link from '@/components/loading/LoadingLink';
-import {useEffect, useState} from 'react';
+import {Suspense, useEffect, useState} from 'react';
 import {useLoadingRouter as useRouter} from '@/components/loading/useLoadingRouter';
 import {FOOT, HAIR, INK, SIGNAL} from '../../app/[locale]/wv-palette';
 import {useEditor} from './EditorProvider';
@@ -39,16 +39,22 @@ function областей(n: number): string {
   return 'областей';
 }
 
-// readOnly — узкий экран (useIsDesktop.ts): правка там выключена, но сервер
-// ширины не знает и по куке всё равно отдаёт черновик. Молчать нельзя —
-// неопубликованное прочтётся как сайт. Поэтому полоса остаётся, но без числа
-// областей и со словами «править можно с компьютера»; выход — тот же.
-export default function EditorNotice({editing, wantsEdit, readOnly = false}: {
-  editing: boolean;
-  wantsEdit: boolean;
-  readOnly?: boolean;
-}) {
+function UnauthorizedEditNotice() {
   const {isAdmin} = useEditorSession();
+  if (!isAdmin) return null;
+  return (
+    <div
+      role="alert"
+      data-edit-bar="full"
+      className="px-4 py-2 text-[11px] leading-snug"
+      style={{background: FOOT, borderBottom: `1px solid ${SIGNAL}`, color: SIGNAL}}
+    >
+      Сервер не признал сессию — страница показывает опубликованное, а не черновик. Войдите заново.
+    </div>
+  );
+}
+
+function ActiveEditNotice({readOnly}: {readOnly: boolean}) {
   const {editableCount, editing: workspaceEditing} = useEditor();
 
   // ЖДЁМ, ПОКА ТОЧКИ УСПЕЮТ ОТМЕТИТЬСЯ, и это единственное место, где мы
@@ -80,7 +86,7 @@ export default function EditorNotice({editing, wantsEdit, readOnly = false}: {
     router.refresh();
   };
 
-  if (editing && readOnly) {
+  if (readOnly) {
     return (
       <div
         data-edit-bar="full"
@@ -100,47 +106,54 @@ export default function EditorNotice({editing, wantsEdit, readOnly = false}: {
     );
   }
 
+  return (
+    <div
+      data-edit-bar="full"
+      className="wv-rise flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-[11px] uppercase tracking-[0.16em]"
+      style={{background: FOOT, borderBottom: `1px solid ${HAIR}`, color: INK}}
+    >
+      {/* ЧИСЛО НА ЭКРАНЕ, А НЕ В СПРАВКЕ. Правится шесть областей на весь
+          сайт; подсветка делает это видимым за секунду, и первый вопрос
+          владельца — «почему только тут». Число отвечает на него ДО вопроса.
+          Ноль назван словами: режим, который включается и ничего не делает,
+          читается как поломка. */}
+      <span>
+        {editableCount > 0
+          ? `Режим правки · правится ${editableCount} ${областей(editableCount)}`
+          : сосчитано
+            ? 'Режим правки · на этой странице пока нечего править'
+            : 'Режим правки · страница показывает черновик'}
+      </span>
+      {!workspaceEditing && <Link
+        href={plainHref}
+        onClick={finishEditing}
+        className="inline-flex min-h-11 items-center px-3 text-[13px] underline underline-offset-4"
+      >
+        Закончить правку
+      </Link>}
+    </div>
+  );
+}
+
+// readOnly — узкий экран (useIsDesktop.ts): правка там выключена, но сервер
+// ширины не знает и по куке всё равно отдаёт черновик. Молчать нельзя —
+// неопубликованное прочтётся как сайт. Поэтому полоса остаётся, но без числа
+// областей и со словами «править можно с компьютера»; выход — тот же.
+export default function EditorNotice({editing, wantsEdit, readOnly = false}: {
+  editing: boolean;
+  wantsEdit: boolean;
+  readOnly?: boolean;
+}) {
   if (editing) {
     return (
-      <div
-        data-edit-bar="full"
-        className="wv-rise flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-[11px] uppercase tracking-[0.16em]"
-        style={{background: FOOT, borderBottom: `1px solid ${HAIR}`, color: INK}}
-      >
-        {/* ЧИСЛО НА ЭКРАНЕ, А НЕ В СПРАВКЕ. Правится шесть областей на весь
-            сайт; подсветка делает это видимым за секунду, и первый вопрос
-            владельца — «почему только тут». Число отвечает на него ДО вопроса.
-            Ноль назван словами: режим, который включается и ничего не делает,
-            читается как поломка. */}
-        <span>
-          {editableCount > 0
-            ? `Режим правки · правится ${editableCount} ${областей(editableCount)}`
-            : сосчитано
-              ? 'Режим правки · на этой странице пока нечего править'
-              : 'Режим правки · страница показывает черновик'}
-        </span>
-        {!workspaceEditing && <Link
-          href={plainHref}
-          onClick={finishEditing}
-          className="inline-flex min-h-11 items-center px-3 text-[13px] underline underline-offset-4"
-        >
-          Закончить правку
-        </Link>}
-      </div>
+      <Suspense fallback={null}>
+        <ActiveEditNotice readOnly={readOnly} />
+      </Suspense>
     );
   }
 
-  if (wantsEdit && isAdmin) {
-    return (
-      <div
-        role="alert"
-        data-edit-bar="full"
-        className="px-4 py-2 text-[11px] leading-snug"
-        style={{background: FOOT, borderBottom: `1px solid ${SIGNAL}`, color: SIGNAL}}
-      >
-        Сервер не признал сессию — страница показывает опубликованное, а не черновик. Войдите заново.
-      </div>
-    );
+  if (wantsEdit) {
+    return <UnauthorizedEditNotice />;
   }
 
   return null;

@@ -44,7 +44,7 @@ describe('getStorefront', () => {
     await expect((await loadGetStorefront())()).resolves.toEqual(body);
     const [url, init] = fetchSpy.mock.calls[0]!;
     expect(url).toMatch(/\/api\/catalog\/storefront$/);
-    expect(init).toEqual({next: {revalidate: 600, tags: ['storefront']}});
+    expect(init).toEqual({next: {revalidate: 600, tags: ['storefront']}, signal: expect.any(AbortSignal)});
   });
 
   it('fails loudly when the API refuses and there is nothing known good yet', async () => {

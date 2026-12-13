@@ -5,7 +5,8 @@ import com.reinasleo.api.dto.CollectionResponse;
 import com.reinasleo.api.model.Collection;
 import com.reinasleo.api.repository.CollectionRepository;
 import com.reinasleo.api.repository.ProductRepository;
-import org.springframework.cache.annotation.CacheEvict;
+import com.reinasleo.api.service.storefront.NextRevalidator;
+import com.reinasleo.api.service.storefront.StorefrontCaches;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +20,25 @@ import java.util.UUID;
 @Service
 public class CollectionService {
 
+    private static final List<String> CATALOG_CACHES =
+            List.of("products", "collections", "homepage", "collectionNames", "storefront");
+
     private final CollectionRepository collectionRepository;
     private final ProductRepository productRepository;
+    private final StorefrontCaches storefrontCaches;
+    private final NextRevalidator nextRevalidator;
+    private final AfterCommitExecutor afterCommitExecutor;
 
     public CollectionService(CollectionRepository collectionRepository,
-                             ProductRepository productRepository) {
+                             ProductRepository productRepository,
+                             StorefrontCaches storefrontCaches,
+                             NextRevalidator nextRevalidator,
+                             AfterCommitExecutor afterCommitExecutor) {
         this.collectionRepository = collectionRepository;
         this.productRepository = productRepository;
+        this.storefrontCaches = storefrontCaches;
+        this.nextRevalidator = nextRevalidator;
+        this.afterCommitExecutor = afterCommitExecutor;
     }
 
     @Transactional(readOnly = true)
@@ -58,7 +71,6 @@ public class CollectionService {
         return toResponse(c);
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public CollectionResponse create(CollectionRequest req) {
         Collection c = new Collection();
@@ -70,10 +82,10 @@ public class CollectionService {
             c.setSortOrder(req.sortOrder());
         }
         Collection saved = collectionRepository.save(c);
+        evictCatalogCachesAfterCommit();
         return toResponse(saved);
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public CollectionResponse update(UUID id, CollectionRequest req) {
         Collection c = collectionRepository.findById(id)
@@ -86,25 +98,33 @@ public class CollectionService {
             c.setSortOrder(req.sortOrder());
         }
         Collection saved = collectionRepository.save(c);
+        evictCatalogCachesAfterCommit();
         return toResponse(saved);
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public void deactivate(UUID id) {
         Collection c = collectionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Collection not found"));
         c.setActive(false);
         collectionRepository.save(c);
+        evictCatalogCachesAfterCommit();
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public void hardDelete(UUID id) {
         Collection c = collectionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Collection not found"));
         productRepository.unlinkCollection(id);
         collectionRepository.delete(c);
+        evictCatalogCachesAfterCommit();
+    }
+
+    private void evictCatalogCachesAfterCommit() {
+        afterCommitExecutor.run(() -> {
+            storefrontCaches.evict(CATALOG_CACHES);
+            nextRevalidator.storefrontChanged();
+        });
     }
 
     private String generateSlug(String name) {

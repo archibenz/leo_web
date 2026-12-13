@@ -136,17 +136,52 @@ describe('apiFetch', () => {
   });
 
   it('falls back to "API error <status>" when the error body is not JSON', async () => {
-    mockFetch.mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: async () => {
-        throw new Error('not json');
-      },
-    });
-    await expect(apiFetch('/api/thing')).rejects.toMatchObject({
-      message: 'API error 500',
-      status: 500,
-    });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => {
+          throw new Error('not json');
+        },
+      });
+      await expect(apiFetch('/api/thing')).rejects.toMatchObject({
+        message: 'API error 500',
+        status: 500,
+      });
+      expect(errorLog).toHaveBeenCalledTimes(1);
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it.each([401, 403])('skips console.error when %i returns an empty body', async (status) => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockFetch.mockResolvedValue(new Response('', {status}));
+      await expect(apiFetch('/api/auth/me', {skipAuthHandler: true})).rejects.toMatchObject({
+        message: `API error ${status}`,
+        status,
+        body: {},
+      });
+      expect(errorLog).not.toHaveBeenCalled();
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it('logs console.error when 403 returns malformed non-empty body', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockFetch.mockResolvedValue(new Response('<html>bad</html>', {status: 403}));
+      await expect(apiFetch('/api/auth/me', {skipAuthHandler: true})).rejects.toMatchObject({
+        message: 'API error 403',
+        status: 403,
+      });
+      expect(errorLog).toHaveBeenCalledTimes(1);
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it('invokes the unauthorized handler on 401 and still throws', async () => {

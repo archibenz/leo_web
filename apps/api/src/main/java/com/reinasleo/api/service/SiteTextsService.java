@@ -80,11 +80,16 @@ public class SiteTextsService {
     private final SiteConfigRepository siteConfig;
     private final ObjectMapper json;
     private final NextRevalidator nextRevalidator;
+    private final AfterCommitExecutor afterCommitExecutor;
 
-    public SiteTextsService(SiteConfigRepository siteConfig, ObjectMapper json, NextRevalidator nextRevalidator) {
+    public SiteTextsService(SiteConfigRepository siteConfig,
+                            ObjectMapper json,
+                            NextRevalidator nextRevalidator,
+                            AfterCommitExecutor afterCommitExecutor) {
         this.siteConfig = siteConfig;
         this.json = json;
         this.nextRevalidator = nextRevalidator;
+        this.afterCommitExecutor = afterCommitExecutor;
     }
 
     @Transactional(readOnly = true)
@@ -120,7 +125,7 @@ public class SiteTextsService {
             throw new IllegalStateException(e);
         }
         siteConfig.save(row);
-        nextRevalidator.storefrontChanged();
+        afterCommitExecutor.run(nextRevalidator::storefrontChanged);
         return stored;
     }
 

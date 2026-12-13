@@ -17,7 +17,7 @@ export default function Metrika({nonce}: {nonce?: string}) {
 
   return (
     <>
-      <script nonce={nonce} dangerouslySetInnerHTML={{__html: init}} />
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: init}} />
       <noscript>
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}

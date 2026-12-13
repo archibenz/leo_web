@@ -80,7 +80,9 @@ function TgWaitingSign() {
 }
 
 function TelegramAuthContent() {
-  const token = useSearchParams().get('token');
+  const searchToken = useSearchParams().get('token');
+  const [token, setTokenState] = useState<string | null>(searchToken);
+  const clearedUrlTokenFor = useRef<string | null>(null);
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('auth.tg');
@@ -89,6 +91,15 @@ function TelegramAuthContent() {
   const [state, setState] = useState<{token: string | null; result: ExchangeResult} | null>(null);
   const [requestedRetry, setRequestedRetry] = useState(0);
   const [retryReady, setRetryReady] = useState(false);
+
+  useEffect(() => {
+    if (!searchToken) return;
+    setTokenState((prev) => (prev === searchToken ? prev : searchToken));
+    if (clearedUrlTokenFor.current !== searchToken) {
+      clearedUrlTokenFor.current = searchToken;
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [searchToken]);
 
   useEffect(() => {
     const owner = Symbol();

@@ -8,11 +8,11 @@ import {storefrontForViewer, wantsEditing} from '../../../../../lib/catalogue/vi
 import {EditorProvider} from '../../../../../components/editor/EditorProvider';
 import EditorUnavailable from '../../../../../components/editor/EditorUnavailable';
 import {CATALOGUE_SLUGS} from '../../../../../lib/generated/product-slugs';
-import {findProductBySlug, selectPdpPeerProducts, whiteProductHref, whitePriceRange} from '../../../../../lib/catalogue/select';
+import {findProductBySlug, selectPdpPeerProducts, whiteCatLabel, whiteProductHref, whitePriceRange} from '../../../../../lib/catalogue/select';
 import {safeJsonLd, buildBreadcrumbJsonLd} from '../../../../../lib/jsonLd';
 import {SITE_URL} from '../../../../../lib/siteUrl';
 import {buildProductMeta} from '../../../../../lib/productMeta';
-import {brandCardUrl} from '../../../../../lib/openGraph';
+import {brandCardUrl, localeAlternates} from '../../../../../lib/openGraph';
 
 // Product page on its own readable address — /<locale>/product/<slug>. The old
 // /product?p=<key> form 301s here (see ../page.tsx) so existing links survive.
@@ -69,7 +69,6 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
   const {locale, slug} = await params;
   const {products} = await getStorefront();
   const product = findProductBySlug(products, slug);
-  if (!product && ['yubka-s-bahromoy', 'bomber-polupalto', 'bomber-iz-zhakkarda', 'bomber-iz-velveta', 'sportivnyy-kostyum-s-vyshivkoy', 'sportivnyy-kostyum-s-lampasami', 'svitshot-s-bantom-na-spine', 'svitshot-s-kruzhevom', 'svitshot-s-kantom', 'svitshot-s-ryushami-na-spine', 'svitshot-s-ryushami-na-rukavah', 'svitshot-s-volanami', 'svitshot-s-tsvetami', 'svitshot-s-gipyurom'].includes(slug)) return {robots: {index: false, follow: false}};
   if (!product) notFound();
   const ru = locale === 'ru';
   const name = ru ? product.ru : product.en;
@@ -78,14 +77,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
   const ogImage = product.image ? new URL(product.image, SITE_URL).href : brandCardUrl(locale);
   return {
     title: {absolute: `${name} · REINASLEO`},
-    alternates: {
-      canonical: href,
-      // Both locales serve the same slug, so the alternates are a plain swap.
-      languages: {
-        ru: `/ru/product/${product.slug}`,
-        en: `/en/product/${product.slug}`,
-      },
-    },
+    alternates: localeAlternates(locale, `/product/${product.slug}`),
     description,
     robots: {index: true, follow: true},
     ...buildProductMeta({
@@ -129,7 +121,7 @@ export default async function WhiteProductSlugPage({params, searchParams}: Props
     image: [...new Set(images)].map((src) => new URL(src, SITE_URL).href),
     ...(product.nm == null ? {} : {sku: String(product.nm), mpn: String(product.nm)}),
     brand: {'@type': 'Brand', name: 'REINASLEO'},
-    category: ru ? product.ru : product.en,
+    category: whiteCatLabel(product.cat, locale),
     material: ru ? product.compositionRu : product.compositionEn,
     // Colour variants are a real buying signal — spelling them out lets the
     // listing answer "is it in olive?" straight from the search result.

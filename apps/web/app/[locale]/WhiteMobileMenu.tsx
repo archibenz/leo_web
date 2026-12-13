@@ -2,7 +2,7 @@
 
 import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {usePathname} from 'next/navigation';
 import {useTranslations} from 'next-intl';
@@ -25,6 +25,190 @@ import styles from './WhiteMobileMenu.module.css';
 
 const SLIDE_MS = 300;
 
+function WhiteMobileMenuDrawer({
+  locale,
+  activeCat,
+  panelRef,
+  entered,
+  everEntered,
+  triggerBox,
+  onClose,
+  onBackdropClose,
+}: {
+  locale: string;
+  activeCat?: string | null;
+  panelRef: RefObject<HTMLDivElement | null>;
+  entered: boolean;
+  everEntered: boolean;
+  triggerBox: {left: number; top: number} | null;
+  onClose: (byKeyboard: boolean) => void;
+  onBackdropClose: () => void;
+}) {
+  const t = useTranslations('white.menu');
+  const {user} = useWhiteAuth();
+  const pathname = usePathname();
+
+  // Sets sit second, right after the shop and set in the same display type as
+  // the categories. They were a line of 11px caps in the service list below,
+  // which is where a shipping page belongs — but a made-up look is the thing
+  // this house is actually known for, and the menu should say so.
+  const links = [
+    {key: 'all', label: t('shop'), href: `/${locale}/shop`},
+    {key: 'sets', label: t('sets'), href: `/${locale}/sets`},
+    ...WHITE_CATS.map((c) => ({key: c, label: whiteCatLabel(c, locale), href: `/${locale}/shop?cat=${c}`})),
+  ];
+
+  // Secondary tier — service pages, stacked under the categories.
+  const secondary = [
+    {key: 'lookbook', label: t('lookbook'), href: `/${locale}/lookbook`},
+    {key: 'contact', label: t('contact'), href: `/${locale}/contact`},
+    {key: 'delivery', label: t('delivery'), href: `/${locale}/delivery`},
+    {key: 'care', label: t('care'), href: `/${locale}/care`},
+  ];
+
+  return (
+    <>
+      {/* Scrim — dims the home behind and closes on tap. */}
+      <div
+        aria-hidden="true"
+        onClick={onBackdropClose}
+        className="fixed inset-0 z-[1200] backdrop-blur-[1px] transition-opacity ease-out motion-reduce:transition-none"
+        style={{background: 'var(--wv-scrim, rgba(28,23,20,0.30))', opacity: entered ? 1 : 0, transitionDuration: '250ms', transitionDelay: '20ms'}}
+      />
+      <aside
+        ref={panelRef}
+        role="dialog"
+        tabIndex={-1}
+        aria-modal="true"
+        aria-label={t('menu')}
+        className={`wv-root fixed inset-y-0 left-0 z-[1201] flex w-[87%] max-w-[420px] flex-col font-sans antialiased transition-transform motion-reduce:transition-none ${styles.panel}`}
+        style={{
+          background: BG,
+          color: INK,
+          boxShadow: '30px 0 60px -30px var(--wv-shadow, rgba(28,23,20,0.5))',
+          transform: entered ? 'translateX(0)' : 'translateX(-100%)',
+          transitionDuration: '250ms',
+          transitionDelay: '20ms',
+          transitionTimingFunction: entered ? 'cubic-bezier(0.16, 1, 0.3, 1)' : 'cubic-bezier(0.55, 0.05, 0.25, 1)',
+        }}
+      >
+        {/* Keep the close control inside the dialog and outside its scroller. */}
+        <button
+          type="button"
+          onClick={(event) => onClose(event.detail === 0)}
+          aria-label={t('close')}
+          style={{
+            WebkitTapHighlightColor: 'transparent',
+            left: triggerBox ? `${triggerBox.left}px` : '16px',
+            top: triggerBox ? `${triggerBox.top}px` : undefined,
+          }}
+          className="wv-twin absolute z-[2] flex h-11 w-11 items-center justify-center active:scale-90 motion-reduce:active:scale-100"
+        >
+          <svg viewBox="0 0 24 24" className={`h-5 w-5 ${entered ? 'hamburger-open' : everEntered ? 'hamburger-close' : ''}`} fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="square">
+            <line x1="4" y1="7" x2="20" y2="7" className="hamburger-line hamburger-top" />
+            <line x1="4" y1="12" x2="20" y2="12" className="hamburger-line hamburger-middle" />
+            <line x1="4" y1="17" x2="20" y2="17" className="hamburger-line hamburger-bottom" />
+          </svg>
+        </button>
+
+        <div aria-hidden="true" className={styles.rail} style={{height: `${Math.max(48, (triggerBox?.top ?? 0) + 48)}px`}} />
+        <ScrollFade className={styles.scroller}>
+          {/* The mark over the wordmark, both centred. Left-aligned it shared
+              the corner with the X and had to be pushed down the panel to
+              clear it; centred it has the width to itself, and the drawer
+              opens on the house rather than on a corner of it. */}
+          <div className={`flex shrink-0 flex-col px-6 pb-1 pt-4 ${styles.brand}`}>
+            <div className={`flex flex-col items-center gap-3 ${styles.brandMarks}`}>
+              <Image src="/logos/icon-black.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-light h-12 w-12 ${styles.brandIcon}`} />
+              <Image src="/logos/icon-white.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-dark h-12 w-12 ${styles.brandIcon}`} />
+              <Image src="/logos/name-black.svg" alt="REINASLEO" width={1026} height={162} className={`wv-logo-light h-[25px] w-auto ${styles.brandName}`} />
+              <Image src="/logos/name-white.svg" alt="" aria-hidden="true" width={1026} height={162} className={`wv-logo-dark h-[25px] w-auto ${styles.brandName}`} />
+            </div>
+            {/* A short rule between the house and the hello. Without it the two
+                ran together as one line — "REINASLEO добро пожаловать" — when
+                the second is a greeting that carries the visitor's own name. */}
+            <span aria-hidden="true" className={`mx-auto mt-4 block h-px w-8 ${styles.brandRule}`} style={{background: INK, opacity: 0.28}} />
+            {/* A personal hello right under the brand — the account is one tap
+                away. The greeting reads larger and the sign-in sits below it on
+                its own line, roomier to the touch. */}
+            <div className={`wv-menu-item mt-4 flex flex-col items-center gap-3 ${styles.greeting}`} style={{animationDelay: '20ms'}}>
+              <span className="text-[17px] leading-snug md:text-[19px]" style={{color: INK}}>
+                {user ? t('welcomeName', {name: user.name}) : t('welcome')}
+              </span>
+              <Button asChild variant="white" size="white" className={`w-full ${styles.accountButton}`}>
+                <Link href={`/${locale}/account`} onClick={onBackdropClose}>
+                  <span>{user ? t('toAccount') : t('signIn')}</span>
+                </Link>
+              </Button>
+            </div>
+          </div>
+
+          {/* The category rows share spare height; the whole menu scrolls
+              together when the viewport cannot fit every minimum target. */}
+          <nav className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-6 ${styles.nav}`}>
+            <div className={`flex w-full flex-col pb-6 pt-1 ${styles.primary}`}>
+              {links.map((l) => {
+                // Sets is a page of its own, so it answers to the path; the
+                // rest are filters on the shop and answer to the category.
+                const active = l.key === 'sets' ? pathname === l.href : activeCat != null && l.key === activeCat;
+                return (
+                  <Link
+                    key={l.key}
+                    href={l.href}
+                    onClick={onBackdropClose}
+                    aria-current={active ? 'page' : undefined}
+                    className="wv-menu-item wv-menu-link flex min-h-11 items-center font-display text-[26px] font-light tracking-[-0.01em] md:text-[30px]"
+                    style={{color: active ? INK : MUTED, fontWeight: active ? 500 : 300, animationDelay: `${30 + links.indexOf(l) * 15}ms`}}
+                  >
+                    <span className="wv-menu-label">{l.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Service pages — small stacked rows, each arriving on the same
+              cadence as the categories above. */}
+          <div className={`mx-6 flex shrink-0 flex-col border-t pb-1 pt-2 ${styles.secondary}`} style={{borderColor: HAIR}}>
+            {secondary.map((sc, i) => {
+              const active = pathname === sc.href;
+              return (
+                <Link
+                  key={sc.key}
+                  href={sc.href}
+                  onClick={onBackdropClose}
+                  aria-current={active ? 'page' : undefined}
+                  // Строка во всю ширину панели, а не по ширине слова:
+                  // «FAQ» занимал 24×32, и мимо него промахивались в обе
+                  // стороны. Кегль и вид не трогаем — подчёркивание рисуется
+                  // под буквами, а не под коробкой, поэтому на глаз строка
+                  // осталась той же; шире стала только зона нажатия.
+                  className="wv-menu-item wv-link flex min-h-11 items-center self-stretch text-[11px] uppercase tracking-[0.12em] md:text-[12px]"
+                  style={{color: active ? INK : MUTED, fontWeight: active ? 600 : 400, textDecoration: active ? 'underline' : 'none', textUnderlineOffset: '3px', textDecorationThickness: '1px', animationDelay: `${105 + i * 15}ms`}}
+                >
+                  <span className="wv-link-ink">{sc.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className={`wv-menu-item mx-6 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 border-t pb-6 pt-3 text-[12px] uppercase tracking-[0.12em] md:gap-6 md:text-[13px] ${styles.bottom}`} style={{animationDelay: '180ms', borderColor: HAIR, color: INK}}>
+            <Link href={`/${locale}/account`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
+              <span className="wv-link-ink">{t('account')}</span>
+            </Link>
+            <Link href={`/${locale}/favourites`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
+              <span className="wv-link-ink">{t('saved')}</span>
+            </Link>
+            <Link href={`/${locale}/bag`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
+              <span className="wv-link-ink">{t('bag')}</span>
+            </Link>
+          </div>
+        </ScrollFade>
+      </aside>
+    </>
+  );
+}
+
 export default function WhiteMobileMenu({locale, activeCat}: {locale: string; activeCat?: string | null}) {
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -42,8 +226,6 @@ export default function WhiteMobileMenu({locale, activeCat}: {locale: string; ac
   const everEntered = useRef(false);
   const {mounted: shown, entered} = useMountTransition(open, SLIDE_MS);
   const t = useTranslations('white.menu');
-  const {user} = useWhiteAuth();
-  const pathname = usePathname();
 
   useFocusTrap(panelRef, open, {returnFocus: false});
 
@@ -83,24 +265,6 @@ export default function WhiteMobileMenu({locale, activeCat}: {locale: string; ac
     };
   }, [open]);
 
-  // Sets sit second, right after the shop and set in the same display type as
-  // the categories. They were a line of 11px caps in the service list below,
-  // which is where a shipping page belongs — but a made-up look is the thing
-  // this house is actually known for, and the menu should say so.
-  const links = [
-    {key: 'all', label: t('shop'), href: `/${locale}/shop`},
-    {key: 'sets', label: t('sets'), href: `/${locale}/sets`},
-    ...WHITE_CATS.map((c) => ({key: c, label: whiteCatLabel(c, locale), href: `/${locale}/shop?cat=${c}`})),
-  ];
-
-  // Secondary tier — service pages, stacked under the categories.
-  const secondary = [
-    {key: 'lookbook', label: t('lookbook'), href: `/${locale}/lookbook`},
-    {key: 'contact', label: t('contact'), href: `/${locale}/contact`},
-    {key: 'delivery', label: t('delivery'), href: `/${locale}/delivery`},
-    {key: 'care', label: t('care'), href: `/${locale}/care`},
-  ];
-
   return (
     <>
       <button
@@ -124,146 +288,19 @@ export default function WhiteMobileMenu({locale, activeCat}: {locale: string; ac
       </button>
 
       {portalReady && shown && createPortal(
-        <>
-          {/* Scrim — dims the home behind and closes on tap. */}
-          <div
-            aria-hidden="true"
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-[1200] backdrop-blur-[1px] transition-opacity ease-out motion-reduce:transition-none"
-            style={{background: 'var(--wv-scrim, rgba(28,23,20,0.30))', opacity: entered ? 1 : 0, transitionDuration: '250ms', transitionDelay: '20ms'}}
-          />
-          <aside
-            ref={panelRef}
-            role="dialog"
-            tabIndex={-1}
-            aria-modal="true"
-            aria-label={t('menu')}
-            className={`wv-root fixed inset-y-0 left-0 z-[1201] flex w-[87%] max-w-[420px] flex-col font-sans antialiased transition-transform motion-reduce:transition-none ${styles.panel}`}
-            style={{
-              background: BG,
-              color: INK,
-              boxShadow: '30px 0 60px -30px var(--wv-shadow, rgba(28,23,20,0.5))',
-              transform: entered ? 'translateX(0)' : 'translateX(-100%)',
-              transitionDuration: '250ms',
-              transitionDelay: '20ms',
-              transitionTimingFunction: entered ? 'cubic-bezier(0.16, 1, 0.3, 1)' : 'cubic-bezier(0.55, 0.05, 0.25, 1)',
-            }}
-          >
-            {/* Keep the close control inside the dialog and outside its scroller. */}
-          <button
-            type="button"
-            onClick={(event) => { if (event.detail === 0) closedByKeyboard.current = true; setOpen(false); }}
-            aria-label={t('close')}
-            style={{
-              WebkitTapHighlightColor: 'transparent',
-              left: triggerBox ? `${triggerBox.left}px` : '16px',
-              top: triggerBox ? `${triggerBox.top}px` : undefined,
-            }}
-            className="wv-twin absolute z-[2] flex h-11 w-11 items-center justify-center active:scale-90 motion-reduce:active:scale-100"
-          >
-            <svg viewBox="0 0 24 24" className={`h-5 w-5 ${entered ? 'hamburger-open' : everEntered.current ? 'hamburger-close' : ''}`} fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="square">
-              <line x1="4" y1="7" x2="20" y2="7" className="hamburger-line hamburger-top" />
-              <line x1="4" y1="12" x2="20" y2="12" className="hamburger-line hamburger-middle" />
-              <line x1="4" y1="17" x2="20" y2="17" className="hamburger-line hamburger-bottom" />
-            </svg>
-          </button>
-
-            <div aria-hidden="true" className={styles.rail} style={{height: `${Math.max(48, (triggerBox?.top ?? 0) + 48)}px`}} />
-            <ScrollFade className={styles.scroller}>
-            {/* The mark over the wordmark, both centred. Left-aligned it shared
-                the corner with the X and had to be pushed down the panel to
-                clear it; centred it has the width to itself, and the drawer
-                opens on the house rather than on a corner of it. */}
-            <div className={`flex shrink-0 flex-col px-6 pb-1 pt-4 ${styles.brand}`}>
-              <div className={`flex flex-col items-center gap-3 ${styles.brandMarks}`}>
-                <Image src="/logos/icon-black.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-light h-12 w-12 ${styles.brandIcon}`} />
-                <Image src="/logos/icon-white.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-dark h-12 w-12 ${styles.brandIcon}`} />
-                <Image src="/logos/name-black.svg" alt="REINASLEO" width={1026} height={162} className={`wv-logo-light h-[25px] w-auto ${styles.brandName}`} />
-                <Image src="/logos/name-white.svg" alt="" aria-hidden="true" width={1026} height={162} className={`wv-logo-dark h-[25px] w-auto ${styles.brandName}`} />
-              </div>
-              {/* A short rule between the house and the hello. Without it the two
-                  ran together as one line — "REINASLEO добро пожаловать" — when
-                  the second is a greeting that carries the visitor's own name. */}
-              <span aria-hidden="true" className={`mx-auto mt-4 block h-px w-8 ${styles.brandRule}`} style={{background: INK, opacity: 0.28}} />
-              {/* A personal hello right under the brand — the account is one tap
-                  away. The greeting reads larger and the sign-in sits below it on
-                  its own line, roomier to the touch. */}
-              <div className={`wv-menu-item mt-4 flex flex-col items-center gap-3 ${styles.greeting}`} style={{animationDelay: '20ms'}}>
-                <span className="text-[17px] leading-snug md:text-[19px]" style={{color: INK}}>
-                  {user ? t('welcomeName', {name: user.name}) : t('welcome')}
-                </span>
-                <Button asChild variant="white" size="white" className={`w-full ${styles.accountButton}`}>
-                  <Link href={`/${locale}/account`} onClick={() => setOpen(false)}>
-                    <span>{user ? t('toAccount') : t('signIn')}</span>
-                  </Link>
-                </Button>
-              </div>
-            </div>
-
-            {/* The category rows share spare height; the whole menu scrolls
-                together when the viewport cannot fit every minimum target. */}
-              <nav className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-6 ${styles.nav}`}>
-                <div className={`flex w-full flex-col pb-6 pt-1 ${styles.primary}`}>
-                  {links.map((l) => {
-                    // Sets is a page of its own, so it answers to the path; the
-                    // rest are filters on the shop and answer to the category.
-                    const active = l.key === 'sets' ? pathname === l.href : activeCat != null && l.key === activeCat;
-                    return (
-                      <Link
-                        key={l.key}
-                        href={l.href}
-                        onClick={() => setOpen(false)}
-                        aria-current={active ? 'page' : undefined}
-                        className="wv-menu-item wv-menu-link flex min-h-11 items-center font-display text-[26px] font-light tracking-[-0.01em] md:text-[30px]"
-                        style={{color: active ? INK : MUTED, fontWeight: active ? 500 : 300, animationDelay: `${30 + links.indexOf(l) * 15}ms`}}
-                      >
-                        <span className="wv-menu-label">{l.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </nav>
-
-            {/* Service pages — small stacked rows, each arriving on the same
-                cadence as the categories above. */}
-            <div className={`mx-6 flex shrink-0 flex-col border-t pb-1 pt-2 ${styles.secondary}`} style={{borderColor: HAIR}}>
-              {secondary.map((sc, i) => {
-                const active = pathname === sc.href;
-                return (
-                  <Link
-                    key={sc.key}
-                    href={sc.href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? 'page' : undefined}
-                    // Строка во всю ширину панели, а не по ширине слова:
-                    // «FAQ» занимал 24×32, и мимо него промахивались в обе
-                    // стороны. Кегль и вид не трогаем — подчёркивание рисуется
-                    // под буквами, а не под коробкой, поэтому на глаз строка
-                    // осталась той же; шире стала только зона нажатия.
-                    className="wv-menu-item wv-link flex min-h-11 items-center self-stretch text-[11px] uppercase tracking-[0.12em] md:text-[12px]"
-                    style={{color: active ? INK : MUTED, fontWeight: active ? 600 : 400, textDecoration: active ? 'underline' : 'none', textUnderlineOffset: '3px', textDecorationThickness: '1px', animationDelay: `${105 + i * 15}ms`}}
-                  >
-                    <span className="wv-link-ink">{sc.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-
-
-            <div className={`wv-menu-item mx-6 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 border-t pb-6 pt-3 text-[12px] uppercase tracking-[0.12em] md:gap-6 md:text-[13px] ${styles.bottom}`} style={{animationDelay: '180ms', borderColor: HAIR, color: INK}}>
-              <Link href={`/${locale}/account`} onClick={() => setOpen(false)} className="wv-link inline-flex min-h-11 items-center">
-                <span className="wv-link-ink">{t('account')}</span>
-              </Link>
-              <Link href={`/${locale}/favourites`} onClick={() => setOpen(false)} className="wv-link inline-flex min-h-11 items-center">
-                <span className="wv-link-ink">{t('saved')}</span>
-              </Link>
-              <Link href={`/${locale}/bag`} onClick={() => setOpen(false)} className="wv-link inline-flex min-h-11 items-center">
-                <span className="wv-link-ink">{t('bag')}</span>
-              </Link>
-            </div>
-            </ScrollFade>
-          </aside>
-        </>,
+        <WhiteMobileMenuDrawer
+          locale={locale}
+          activeCat={activeCat}
+          panelRef={panelRef}
+          entered={entered}
+          everEntered={everEntered.current}
+          triggerBox={triggerBox}
+          onClose={(byKeyboard) => {
+            if (byKeyboard) closedByKeyboard.current = true;
+            setOpen(false);
+          }}
+          onBackdropClose={() => setOpen(false)}
+        />,
         document.body,
       )}
     </>

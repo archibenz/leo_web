@@ -1,5 +1,6 @@
 'use client';
 
+import {Suspense} from 'react';
 import {usePathname, useSearchParams} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {INK, MUTED} from './wv-palette';
@@ -15,13 +16,16 @@ const LOCALES = [
   {code: 'ru', label: 'RU'},
 ] as const;
 
-export default function WhiteLocaleSwitch({locale}: {locale: string}) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+function WhiteLocaleSwitchView({
+  locale,
+  pathname,
+  suffix,
+}: {
+  locale: string;
+  pathname: string | null;
+  suffix: string;
+}) {
   const t = useTranslations('white.localeSwitch');
-  // Keep the query — dropping it turned the PDP's ?p into a 404 on switch.
-  const query = searchParams.toString();
-  const suffix = query ? `?${query}` : '';
 
   const hrefFor = (code: string) => {
     const path = pathname || `/${locale}`;
@@ -63,5 +67,22 @@ export default function WhiteLocaleSwitch({locale}: {locale: string}) {
         </span>
       ))}
     </nav>
+  );
+}
+
+function WhiteLocaleSwitchWithQuery({locale, pathname}: {locale: string; pathname: string | null}) {
+  const searchParams = useSearchParams();
+  // Keep the query — dropping it turned the PDP's ?p into a 404 on switch.
+  const query = searchParams.toString();
+  const suffix = query ? `?${query}` : '';
+  return <WhiteLocaleSwitchView locale={locale} pathname={pathname} suffix={suffix} />;
+}
+
+export default function WhiteLocaleSwitch({locale}: {locale: string}) {
+  const pathname = usePathname();
+  return (
+    <Suspense fallback={<WhiteLocaleSwitchView locale={locale} pathname={pathname} suffix="" />}>
+      <WhiteLocaleSwitchWithQuery locale={locale} pathname={pathname} />
+    </Suspense>
   );
 }

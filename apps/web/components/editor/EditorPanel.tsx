@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {Suspense, useEffect, useState} from 'react';
 import {useLoadingRouter as useRouter} from '@/components/loading/useLoadingRouter';
 import {useEditor, type EditorTab} from './EditorProvider';
 import {useEditHrefs} from './editHrefs';
@@ -13,7 +13,7 @@ import ModelForm from './ModelForm';
 import PublishList from './PublishList';
 import styles from './EditorWorkspace.module.css';
 
-export default function EditorPanel() {
+function EditorPanelContent() {
   const {editing, sessionEditing, target, selectedRegion, regions, selectRegion, refresh, locale, products,
     tab, setTab, formState, operationBusy, guardMessage, canLeave, discardLocal} = useEditor();
   const router = useRouter();
@@ -89,4 +89,12 @@ export default function EditorPanel() {
       <button type="button" disabled={busy} onClick={finish} className={`min-h-11 ${styles.finish}`}>{copy.finish}</button>
     </footer>
   </aside>;
+}
+
+export default function EditorPanel() {
+  return (
+    <Suspense fallback={null}>
+      <EditorPanelContent />
+    </Suspense>
+  );
 }

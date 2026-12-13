@@ -79,4 +79,23 @@ describe('WhiteMobileMenu drawer', () => {
     fireEvent.click(scrim!);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), {timeout: 1500});
   });
+
+  it('defers auth resolution until the drawer is opened', async () => {
+    vi.resetModules();
+    const fetchSpy = vi.fn().mockResolvedValue(new Response('', {status: 403}));
+    vi.stubGlobal('fetch', fetchSpy);
+    const {default: FreshMobileMenu} = await import('./WhiteMobileMenu');
+    const user = userEvent.setup();
+
+    try {
+      render(<FreshMobileMenu locale="ru" />);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', {name: 'openMenu'}));
+      await screen.findByRole('dialog');
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/auth/me', expect.anything()));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

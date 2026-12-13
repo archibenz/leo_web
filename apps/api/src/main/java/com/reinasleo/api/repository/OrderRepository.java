@@ -24,10 +24,27 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     long countByCreatedAtAfter(Instant since);
 
-    @Query("SELECT COALESCE(SUM(o.total), 0) FROM Order o WHERE o.status <> 'cancelled'")
+    @Query("""
+            SELECT COALESCE(SUM(o.total), 0)
+            FROM Order o
+            WHERE o.status IN (
+                'paid', 'awaiting_shipment', 'label_created',
+                'handed_over', 'shipped', 'in_transit',
+                'ready_for_pickup', 'delivered'
+            )
+            """)
     BigDecimal sumTotalRevenue();
 
-    @Query("SELECT COALESCE(SUM(o.total), 0) FROM Order o WHERE o.status <> 'cancelled' AND o.createdAt > :since")
+    @Query("""
+            SELECT COALESCE(SUM(o.total), 0)
+            FROM Order o
+            WHERE o.status IN (
+                'paid', 'awaiting_shipment', 'label_created',
+                'handed_over', 'shipped', 'in_transit',
+                'ready_for_pickup', 'delivered'
+            )
+              AND o.createdAt > :since
+            """)
     BigDecimal sumRevenueAfter(@Param("since") Instant since);
 
     @EntityGraph(attributePaths = {"user", "items"})

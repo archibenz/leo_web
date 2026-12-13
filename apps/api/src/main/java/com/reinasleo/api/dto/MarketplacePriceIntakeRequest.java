@@ -2,6 +2,7 @@ package com.reinasleo.api.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -12,5 +13,5 @@ import java.util.List;
 public record MarketplacePriceIntakeRequest(
         @NotEmpty(message = "items list must not be empty")
         @Size(max = 500, message = "batch must not exceed 500 items")
-        List<@Valid MarketplacePriceItemRequest> items
+        List<@Valid @NotNull MarketplacePriceItemRequest> items
 ) {}

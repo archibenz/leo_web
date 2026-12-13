@@ -1,7 +1,11 @@
 package com.reinasleo.api.controller;
 
+import com.reinasleo.api.model.Product;
+import com.reinasleo.api.model.ProductModel;
 import com.reinasleo.api.model.SiteEvent;
 import com.reinasleo.api.model.User;
+import com.reinasleo.api.repository.ProductModelRepository;
+import com.reinasleo.api.repository.ProductRepository;
 import com.reinasleo.api.repository.SiteEventRepository;
 import com.reinasleo.api.repository.UserRepository;
 import com.reinasleo.api.security.AuthCookies;
@@ -18,7 +22,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,13 +46,44 @@ class SiteEventControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private SiteEventRepository siteEventRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private ProductRepository productRepository;
+    @Autowired private ProductModelRepository productModelRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
+
+    private final List<String> createdProductIds = new ArrayList<>();
+    private UUID existingModelId;
 
     @BeforeEach
     void setUp() {
         siteEventRepository.deleteAll();
         userRepository.deleteAll();
+        createdProductIds.clear();
+        for (String id : List.of("wb-123", "wb-999", "wb-42", "wb-7", "wb-1")) {
+            if (!productRepository.existsById(id)) {
+                Product p = new Product();
+                p.setId(id);
+                p.setTitle("Test " + id);
+                p.setPrice(new BigDecimal("10000"));
+                p.setActive(true);
+                productRepository.save(p);
+                createdProductIds.add(id);
+            }
+        }
+        ProductModel model = new ProductModel();
+        model.setModelKey((int) (System.nanoTime() % 1_000_000_000));
+        model.setSlug("event-test-model-" + UUID.randomUUID());
+        model.setNameRu("Модель");
+        model.setNameEn("Model");
+        model.setCategory("outerwear");
+        model.setDescRu("о");
+        model.setDescEn("d");
+        model.setCompositionRu("ш");
+        model.setCompositionEn("w");
+        model.setCareRu("у");
+        model.setCareEn("c");
+        model.setImage("/images/white/coat.jpg");
+        existingModelId = productModelRepository.save(model).getId();
     }
 
     // И после кейса тоже: база H2 одна на весь прогон, и строки последнего
@@ -57,6 +94,12 @@ class SiteEventControllerTest {
     void tearDown() {
         siteEventRepository.deleteAll();
         userRepository.deleteAll();
+        if (!createdProductIds.isEmpty()) {
+            productRepository.deleteAllById(createdProductIds);
+        }
+        if (existingModelId != null) {
+            productModelRepository.deleteById(existingModelId);
+        }
     }
 
     private ResultActions postEvents(String ip, String body) throws Exception {
@@ -79,7 +122,7 @@ class SiteEventControllerTest {
                     {"eventType":"page_view","path":"/ru","locale":"ru","device":"desktop"},
                     {"eventType":"product_view","productId":"wb-123","modelId":"%s","sessionKey":"sess-abc"}
                 ]}
-                """.formatted(UUID.randomUUID());
+                """.formatted(existingModelId);
 
         postEvents("10.2.0.1", body)
                 .andExpect(status().isAccepted())
@@ -267,5 +310,42 @@ class SiteEventControllerTest {
                 // приёма (100): обнуляется. Метка длиннее 63 проверяла бы шаблон, а не предел.
                 .containsEntry("page_view /ru/long", null)
                 .hasSize(5);
+    }
+
+    @Test
+    void submit_nullElementInEvents_returns400AndPersistsNothing() throws Exception {
+        postEvents("10.2.0.12", """
+                {"events":[null]}
+                """)
+                .andExpect(status().isBadRequest());
+
+        assertThat(siteEventRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void submit_mixedBatchWithMissingProductOrModelId_skipsMissingAndPersistsValid() throws Exception {
+        UUID missingModelId = UUID.randomUUID();
+        String body = """
+                {"events":[
+                    {"eventType":"page_view","path":"/ru/shop","locale":"ru"},
+                    {"eventType":"product_view","productId":"wb-missing-404"},
+                    {"eventType":"product_view","modelId":"%s"},
+                    {"eventType":"product_view","productId":"wb-123","modelId":"%s"}
+                ]}
+                """.formatted(missingModelId, existingModelId);
+
+        postEvents("10.2.0.13", body)
+                .andExpect(status().isAccepted());
+
+        List<SiteEvent> saved = siteEventRepository.findAll();
+        assertThat(saved).hasSize(2);
+        assertThat(saved).extracting(SiteEvent::getEventType)
+                .containsExactlyInAnyOrder("page_view", "product_view");
+        assertThat(saved).filteredOn(e -> "product_view".equals(e.getEventType()))
+                .singleElement()
+                .satisfies(e -> {
+                    assertThat(e.getProductId()).isEqualTo("wb-123");
+                    assertThat(e.getModelId()).isEqualTo(existingModelId);
+                });
     }
 }

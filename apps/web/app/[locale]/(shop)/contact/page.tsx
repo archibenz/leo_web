@@ -1,6 +1,6 @@
 import type {Metadata} from 'next';
 import WhiteContactShowcase from './WhiteContactShowcase';
-import {brandMeta} from '../../../../lib/openGraph';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import {getSocials} from '../../../../lib/site/socials';
 import {contactEmail, getSiteTexts} from '../../../../lib/site/texts';
 
@@ -20,7 +20,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     title: {absolute: title},
     description,
     robots: {index: true, follow: true},
-    alternates: {canonical: `/${locale}/contact`},
+    alternates: localeAlternates(locale, '/contact'),
     ...brandMeta({locale, path: '/contact', title, description}),
   };
 }

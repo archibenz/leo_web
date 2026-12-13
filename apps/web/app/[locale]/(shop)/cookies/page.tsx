@@ -1,14 +1,14 @@
 import type {Metadata} from 'next';
 import {getTranslations} from 'next-intl/server';
 import type {Locale} from '../../../../i18n';
-import {brandMeta} from '../../../../lib/openGraph';
+import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import WhiteLegalShowcase, {type LegalSection} from '../../WhiteLegalShowcase';
 
 export async function generateMetadata({params}: {params: Promise<{locale: Locale}>}): Promise<Metadata> {
   const {locale} = await params;
   const title = locale === 'ru' ? 'Файлы cookie' : 'Cookies';
   const description = locale === 'ru' ? 'Как сайт REINASLEO использует файлы cookie и хранилище браузера.' : 'How the REINASLEO site uses cookies and browser storage.';
-  return {title, description, alternates: {canonical: `/${locale}/cookies`, languages: {en: '/en/cookies', ru: '/ru/cookies'}}, ...brandMeta({locale, path: '/cookies', title: `${title} · REINASLEO`, description})};
+  return {title, description, alternates: localeAlternates(locale, '/cookies'), ...brandMeta({locale, path: '/cookies', title: `${title} · REINASLEO`, description})};
 }
 
 export default async function CookiesPage({params}: {params: Promise<{locale: Locale}>}) {

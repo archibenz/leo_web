@@ -16,6 +16,18 @@ export function brandCardUrl(locale: string): string {
   return `${SITE_URL}/${locale}/opengraph-image`;
 }
 
+/** Shared canonical + hreflang alternates (`ru`, `en`, and `x-default` → `/ru`). */
+export function localeAlternates(locale: string, path: string): NonNullable<Metadata['alternates']> {
+  return {
+    canonical: `${SITE_URL}/${locale}${path}`,
+    languages: {
+      ru: `${SITE_URL}/ru${path}`,
+      en: `${SITE_URL}/en${path}`,
+      'x-default': `${SITE_URL}/ru${path}`,
+    },
+  };
+}
+
 type BrandMetaInput = {
   locale: string;
   path: string; // locale-relative path, '' for home or e.g. '/shop', '/care'

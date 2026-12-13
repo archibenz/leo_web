@@ -2,6 +2,7 @@ package com.reinasleo.api.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -11,5 +12,5 @@ import java.util.List;
 public record SiteEventBatchRequest(
         @NotEmpty(message = "Events list must not be empty")
         @Size(max = 20, message = "Too many events in one batch")
-        List<@Valid SiteEventRequest> events
+        List<@Valid @NotNull SiteEventRequest> events
 ) {}

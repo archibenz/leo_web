@@ -9,6 +9,7 @@ import WhiteHeader from '../../WhiteHeader';
 import WhiteHeaderActions from '../../WhiteHeaderActions';
 import WhiteFooter from '../../WhiteFooter';
 import {whiteProductHref} from '../../../../lib/catalogue/select';
+import {isRenderableImageSrc} from '../../../../lib/imageHost';
 import type {WhiteProduct} from '../../../../lib/catalogue/types';
 import {INK, MUTED} from '../../wv-palette';
 
@@ -44,6 +45,7 @@ export default function WhiteLookbookShowcase({locale, looks}: {locale: string; 
           const desc = ru ? p.descRu : p.descEn;
           const href = whiteProductHref(locale, p);
           const reversed = i % 2 === 1;
+          const lookImage = isRenderableImageSrc(p.image) ? p.image : null;
           return (
             <section key={p.key} className="mx-auto max-w-[1400px] px-6 pb-20 sm:px-10 sm:pb-28">
               <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
@@ -52,7 +54,9 @@ export default function WhiteLookbookShowcase({locale, looks}: {locale: string; 
                   aria-label={name}
                   className={`wv-rise wv-ph relative block aspect-[3/4] w-full overflow-hidden ${reversed ? 'lg:order-2' : ''}`}
                 >
-                  <Image src={p.image} alt={name} fill priority={i === 0} sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+                  {lookImage && (
+                    <Image src={lookImage} alt={name} fill priority={i === 0} sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+                  )}
                 </Link>
                 <div className={`wv-rise wv-delay-1 ${reversed ? 'lg:order-1' : ''}`}>
                   <p className="text-[12px] uppercase tabular-nums tracking-[0.2em]" style={{color: MUTED}}>

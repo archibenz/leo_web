@@ -7,6 +7,7 @@ import {PageSkeleton} from '@/components/loading/PageSkeleton';
 import {usePageLoading} from '@/components/loading/PageLoadingProvider';
 import {useWhiteBag} from '../../../../hooks/useWhiteBag';
 import {findProductByKey, whiteProductHref, whiteEffectivePrice} from '../../../../lib/catalogue/select';
+import {isRenderableImageSrc} from '../../../../lib/imageHost';
 import type {WhiteProduct} from '../../../../lib/catalogue/types';
 import {INK, MUTED, HAIR} from '../../wv-palette';
 import {MaskIcon, WhiteExternalArrow} from '../../wv-icons';
@@ -65,7 +66,8 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                 // The photograph of the colourway that was picked, as the line
                 // remembers it; the catalogue only stands in for older lines.
                 const colour = catalogue?.colors.find((c) => c.en === i.colorEn);
-                const image = i.image ?? colour?.image ?? catalogue?.image;
+                const wbNm = colour?.nm ?? catalogue?.nm;
+                const image = [i.image, colour?.image, catalogue?.image].find(isRenderableImageSrc) ?? '/images/shop/editorial-clean.jpg';
                 return (
                 <li key={i.id} className="grid grid-cols-[88px_1fr_auto] gap-x-4 border-b py-6 sm:grid-cols-[96px_1fr_auto]" style={{borderColor: HAIR}}>
                   <Link
@@ -73,7 +75,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                     aria-label={(ru ? i.ru : i.en)}
                     className="wv-ph relative row-span-2 aspect-[3/4] w-[88px] overflow-hidden sm:w-24"
                   >
-                    <Image src={image ?? '/images/shop/editorial-clean.jpg'} alt="" fill sizes="96px" className="object-cover" />
+                    <Image src={image} alt="" fill sizes="96px" className="object-cover" />
                   </Link>
 
                   <div className="min-w-0">
@@ -126,9 +128,9 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                     <p className="text-[14px] tabular-nums">{fmt(linePrice(i) * i.qty)}</p>
                   </div>
 
-                  {catalogue?.nm && (
+                  {wbNm && (
                     <a
-                      href={`https://www.wildberries.ru/catalog/${catalogue.nm}/detail.aspx`}
+                      href={`https://www.wildberries.ru/catalog/${wbNm}/detail.aspx`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="wv-link col-start-2 mt-2 justify-self-start text-[10px] uppercase tracking-[0.16em]"
