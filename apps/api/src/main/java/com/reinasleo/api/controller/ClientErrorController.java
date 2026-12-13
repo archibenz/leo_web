@@ -6,6 +6,7 @@ import com.reinasleo.api.errors.AppErrorCollector;
 import com.reinasleo.api.errors.ClientErrorLimiter;
 import com.reinasleo.api.errors.RobotUserAgents;
 import com.reinasleo.api.errors.SecretMask;
+import com.reinasleo.api.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Validator;
 import org.springframework.http.CacheControl;
@@ -57,7 +58,7 @@ public class ClientErrorController {
             return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
         }
 
-        String ip = fromNextServer ? "next-server" : clientIp(request);
+        String ip = fromNextServer ? "next-server" : ClientIpResolver.resolve(request);
         if (!limiter.tryAcquire(ip)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
@@ -111,12 +112,5 @@ public class ClientErrorController {
 
     private static boolean isLoopback(String addr) {
         return "127.0.0.1".equals(addr) || "::1".equals(addr) || "0:0:0:0:0:0:0:1".equals(addr);
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        String remote = request.getRemoteAddr();
-        if (!isLoopback(remote)) return remote;
-        String realIp = request.getHeader("X-Real-IP");
-        return realIp != null && !realIp.isBlank() ? realIp.trim() : remote;
     }
 }

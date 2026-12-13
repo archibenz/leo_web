@@ -16,7 +16,7 @@ public class TelegramIdentityNoStoreFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        String path = request.getRequestURI();
+        String path = RequestPaths.normalizedPath(request);
         if (path.equals("/api/admin/analytics-session")
                 || path.equals("/api/auth/analytics-session")
                 || path.equals("/api/auth/me/telegram-link/challenge")

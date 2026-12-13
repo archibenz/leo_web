@@ -133,4 +133,72 @@ class OtpConcurrencyRateLimitTest {
                 (req, res) -> ((MockHttpServletResponse) res).setStatus(204));
         assertThat(nextRes.getStatus()).isEqualTo(204);
     }
+
+    @ParameterizedTest
+    @CsvSource({
+            "POST, /api/auth/%72egister",
+            "POST, /api/%61uth/%6Cink-email",
+            "DELETE, /%61pi/auth/%6De"
+    })
+    void percentEncodedPathDoesNotBypassOtpConcurrencySemaphore(String method, String encodedPath)
+            throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch entered = new CountDownLatch(2);
+        CountDownLatch release = new CountDownLatch(1);
+        FilterChain blockingChain = (req, res) -> {
+            entered.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) {
+                    throw new AssertionError("Timed out waiting to release chain");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ServletException(e);
+            }
+            ((MockHttpServletResponse) res).setStatus(204);
+        };
+
+        try {
+            Future<?> f1 = pool.submit(() -> {
+                filter.doFilter(proxiedRequest(method, encodedPath, "198.51.100.120"),
+                        new MockHttpServletResponse(), blockingChain);
+                return null;
+            });
+            Future<?> f2 = pool.submit(() -> {
+                filter.doFilter(proxiedRequest(method, encodedPath, "198.51.100.120"),
+                        new MockHttpServletResponse(), blockingChain);
+                return null;
+            });
+
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+
+            var thirdRes = new MockHttpServletResponse();
+            filter.doFilter(proxiedRequest(method, encodedPath, "198.51.100.120"), thirdRes,
+                    (req, res) -> ((MockHttpServletResponse) res).setStatus(204));
+            assertThat(thirdRes.getStatus()).isEqualTo(429);
+            assertThat(thirdRes.getHeader("Retry-After")).isEqualTo("1");
+
+            release.countDown();
+            f1.get(5, TimeUnit.SECONDS);
+            f2.get(5, TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void percentEncodedAuthPathDoesNotBypassAuthRateLimitBucket() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            var req = proxiedRequest("POST", "/%61pi/auth/login", "198.51.100.125");
+            var res = new MockHttpServletResponse();
+            filter.doFilter(req, res, (r, s) -> ((MockHttpServletResponse) s).setStatus(204));
+            assertThat(res.getStatus()).isEqualTo(204);
+        }
+
+        var blocked = proxiedRequest("POST", "/api/auth/%6Cogin", "198.51.100.125");
+        var blockedRes = new MockHttpServletResponse();
+        filter.doFilter(blocked, blockedRes, (r, s) -> ((MockHttpServletResponse) s).setStatus(204));
+        assertThat(blockedRes.getStatus()).isEqualTo(429);
+    }
 }

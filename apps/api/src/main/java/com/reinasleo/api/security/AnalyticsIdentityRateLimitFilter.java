@@ -40,7 +40,7 @@ public class AnalyticsIdentityRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"GET".equals(request.getMethod()) || !"/api/auth/analytics-session".equals(request.getRequestURI());
+        return !"GET".equals(request.getMethod()) || !"/api/auth/analytics-session".equals(RequestPaths.normalizedPath(request));
     }
 
     @Override

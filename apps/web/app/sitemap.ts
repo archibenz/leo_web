@@ -63,7 +63,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         // pages, below the storefront root.
         priority: 0.9,
         alternates: {languages: altLanguages(route)},
-        images: [...new Set(images)].map((src) => `${SITE_URL}${src}`),
+        images: [...new Set(images)].map((src) =>
+          src.startsWith('http://') || src.startsWith('https://') ? src : new URL(src, SITE_URL).href,
+        ),
       });
     }
   }

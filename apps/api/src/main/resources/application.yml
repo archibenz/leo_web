@@ -2,6 +2,9 @@ server:
   port: 8080
   shutdown: graceful
   forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: "127\\.0\\.0\\.1|0:0:0:0:0:0:0:1|::1"
   compression:
     enabled: true
     mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json

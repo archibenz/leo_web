@@ -3,6 +3,7 @@ package com.reinasleo.api.config;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.reinasleo.api.security.ClientIpResolver;
+import com.reinasleo.api.security.RequestPaths;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
@@ -96,7 +97,7 @@ public class RateLimitFilter implements Filter {
             throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
-        String path = req.getRequestURI();
+        String path = RequestPaths.normalizedPath(req);
         // This endpoint is limited after JWT validation in the security chain.
         if (path.equals("/api/auth/analytics-session") && "GET".equals(req.getMethod())) {
             chain.doFilter(request, response);

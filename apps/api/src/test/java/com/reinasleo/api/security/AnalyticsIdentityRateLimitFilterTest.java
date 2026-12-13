@@ -148,4 +148,24 @@ class AnalyticsIdentityRateLimitFilterTest {
         filter.doFilter(unauthedOver, unauthedOverRes, okChain());
         assertThat(unauthedOverRes.getStatus()).isEqualTo(429);
     }
+
+    @Test
+    void percentEncodedPathDoesNotBypassAnalyticsIdentityRateLimit() throws Exception {
+        for (int i = 0; i < 30; i++) {
+            var req = new MockHttpServletRequest("GET", "/api/auth/%61nalytics-session");
+            req.setRemoteAddr("127.0.0.1");
+            req.addHeader("X-Real-IP", "198.51.100.45");
+            var res = new MockHttpServletResponse();
+            filter.doFilter(req, res, okChain());
+            assertThat(res.getStatus()).isEqualTo(204);
+        }
+
+        var blocked = new MockHttpServletRequest("GET", "/%61pi/auth/analytics-%73ession");
+        blocked.setRemoteAddr("127.0.0.1");
+        blocked.addHeader("X-Real-IP", "198.51.100.45");
+        var blockedRes = new MockHttpServletResponse();
+        filter.doFilter(blocked, blockedRes, okChain());
+        assertThat(blockedRes.getStatus()).isEqualTo(429);
+        assertThat(blockedRes.getHeader("Retry-After")).isNotBlank();
+    }
 }
