@@ -4,6 +4,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -31,7 +32,14 @@ public class StorefrontCaches {
     }
 
     public void drop() {
-        for (String name : AFFECTED) {
+        evict(AFFECTED);
+    }
+
+    public void evict(Collection<String> cacheNames) {
+        if (caches == null || cacheNames == null) {
+            return;
+        }
+        for (String name : cacheNames) {
             Cache cache = caches.getCache(name);
             if (cache != null) {
                 cache.clear();

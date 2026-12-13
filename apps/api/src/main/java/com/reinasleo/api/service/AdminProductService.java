@@ -4,15 +4,18 @@ import com.reinasleo.api.dto.*;
 import com.reinasleo.api.event.BackInStockEvent;
 import com.reinasleo.api.model.Collection;
 import com.reinasleo.api.model.Product;
+import com.reinasleo.api.model.ProductModel;
 import com.reinasleo.api.model.StockAlert;
 import com.reinasleo.api.repository.BotVisitRepository;
 import com.reinasleo.api.repository.CollectionRepository;
 import com.reinasleo.api.repository.OrderRepository;
 import com.reinasleo.api.repository.ProductInterestEventRepository;
+import com.reinasleo.api.repository.ProductModelRepository;
 import com.reinasleo.api.repository.ProductRepository;
 import com.reinasleo.api.repository.StockAlertRepository;
 import com.reinasleo.api.repository.UserRepository;
-import org.springframework.cache.annotation.CacheEvict;
+import com.reinasleo.api.service.storefront.NextRevalidator;
+import com.reinasleo.api.service.storefront.StorefrontCaches;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -31,7 +34,11 @@ import java.util.UUID;
 @Service
 public class AdminProductService {
 
+    private static final List<String> CATALOG_CACHES =
+            List.of("products", "collections", "homepage", "collectionNames", "storefront");
+
     private final ProductRepository productRepository;
+    private final ProductModelRepository productModelRepository;
     private final CollectionRepository collectionRepository;
     private final StockAlertRepository stockAlertRepository;
     private final UserRepository userRepository;
@@ -40,8 +47,12 @@ public class AdminProductService {
     private final ProductInterestEventRepository productInterestEventRepository;
     private final ApplicationEventPublisher events;
     private final BelowCostGuard belowCost;
+    private final StorefrontCaches storefrontCaches;
+    private final NextRevalidator nextRevalidator;
+    private final AfterCommitExecutor afterCommitExecutor;
 
     public AdminProductService(ProductRepository productRepository,
+                               ProductModelRepository productModelRepository,
                                CollectionRepository collectionRepository,
                                StockAlertRepository stockAlertRepository,
                                UserRepository userRepository,
@@ -49,8 +60,12 @@ public class AdminProductService {
                                BotVisitRepository botVisitRepository,
                                ProductInterestEventRepository productInterestEventRepository,
                                ApplicationEventPublisher events,
-                               BelowCostGuard belowCost) {
+                               BelowCostGuard belowCost,
+                               StorefrontCaches storefrontCaches,
+                               NextRevalidator nextRevalidator,
+                               AfterCommitExecutor afterCommitExecutor) {
         this.productRepository = productRepository;
+        this.productModelRepository = productModelRepository;
         this.collectionRepository = collectionRepository;
         this.stockAlertRepository = stockAlertRepository;
         this.userRepository = userRepository;
@@ -59,6 +74,9 @@ public class AdminProductService {
         this.productInterestEventRepository = productInterestEventRepository;
         this.events = events;
         this.belowCost = belowCost;
+        this.storefrontCaches = storefrontCaches;
+        this.nextRevalidator = nextRevalidator;
+        this.afterCommitExecutor = afterCommitExecutor;
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +109,6 @@ public class AdminProductService {
         return toAdminResponse(p);
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public AdminProductResponse create(AdminProductRequest req) {
         if (req.id() == null || req.id().isBlank()) {
@@ -111,10 +128,10 @@ public class AdminProductService {
         p.setTest(false); // Products added via admin are real
         Product saved = productRepository.save(p);
         checkStockAlerts(saved);
+        evictCatalogCachesAfterCommit();
         return toAdminResponse(saved);
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public AdminProductResponse update(String id, AdminProductRequest req) {
         Product p = productRepository.findById(id)
@@ -125,19 +142,19 @@ public class AdminProductService {
         Product saved = productRepository.save(p);
         checkStockAlerts(saved);
         publishBackInStock(oldStock, saved);
+        evictCatalogCachesAfterCommit();
         return toAdminResponse(saved);
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public void deactivate(String id) {
         Product p = productRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
         p.setActive(false);
         productRepository.save(p);
+        evictCatalogCachesAfterCommit();
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public AdminProductResponse updateStock(String id, int quantity) {
         Product p = productRepository.findById(id)
@@ -147,15 +164,23 @@ public class AdminProductService {
         Product saved = productRepository.save(p);
         checkStockAlerts(saved);
         publishBackInStock(oldStock, saved);
+        evictCatalogCachesAfterCommit();
         return toAdminResponse(saved);
     }
 
-    @CacheEvict(value = {"products", "collections", "homepage", "collectionNames", "storefront"}, allEntries = true)
     @Transactional
     public void hardDelete(String id) {
         Product p = productRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
         productRepository.delete(p);
+        evictCatalogCachesAfterCommit();
+    }
+
+    private void evictCatalogCachesAfterCommit() {
+        afterCommitExecutor.run(() -> {
+            storefrontCaches.evict(CATALOG_CACHES);
+            nextRevalidator.storefrontChanged();
+        });
     }
 
     @Transactional(readOnly = true)
@@ -321,7 +346,12 @@ public class AdminProductService {
 
     private void publishBackInStock(int oldStock, Product saved) {
         if (oldStock == 0 && saved.getStockQuantity() > 0 && !saved.isTest()) {
-            events.publishEvent(new BackInStockEvent(saved.getId(), saved.getTitle()));
+            String slug = saved.getModelId() != null
+                    ? productModelRepository.findById(saved.getModelId())
+                            .map(ProductModel::getSlug)
+                            .orElse(null)
+                    : null;
+            events.publishEvent(new BackInStockEvent(saved.getId(), saved.getTitle(), slug));
         }
     }
 

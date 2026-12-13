@@ -7,8 +7,11 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -17,6 +20,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * R8: одноразовый код подтверждения удаления аккаунта для TG-only пользователей.
@@ -35,19 +39,23 @@ public class DeleteChallengeService {
     private final TelegramDeleteChallengeRepository repository;
     private final TelegramNotifier telegramNotifier;
     private final OtpAttemptRecorder otpAttemptRecorder;
+    private final TransactionTemplate txTemplate;
 
     private final Counter issuedCounter;
     private final Counter consumedCounter;
     private final Counter failedCounter;
     private final Counter lockedCounter;
 
+    @Autowired
     public DeleteChallengeService(TelegramDeleteChallengeRepository repository,
                                   TelegramNotifier telegramNotifier,
                                   OtpAttemptRecorder otpAttemptRecorder,
-                                  MeterRegistry meters) {
+                                  MeterRegistry meters,
+                                  PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.telegramNotifier = telegramNotifier;
         this.otpAttemptRecorder = otpAttemptRecorder;
+        this.txTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.issuedCounter = Counter.builder("reinasleo.delete_challenge.issued").register(meters);
         this.consumedCounter = Counter.builder("reinasleo.delete_challenge.consumed").register(meters);
         this.failedCounter = Counter.builder("reinasleo.delete_challenge.failed")
@@ -56,7 +64,14 @@ public class DeleteChallengeService {
         this.lockedCounter = Counter.builder("reinasleo.delete_challenge.locked").register(meters);
     }
 
-    @Transactional
+    // Package-private fallback for pure unit tests without Spring TX infrastructure
+    DeleteChallengeService(TelegramDeleteChallengeRepository repository,
+                           TelegramNotifier telegramNotifier,
+                           OtpAttemptRecorder otpAttemptRecorder,
+                           MeterRegistry meters) {
+        this(repository, telegramNotifier, otpAttemptRecorder, meters, null);
+    }
+
     public void issueChallenge(Long telegramId) {
         if (telegramId == null) {
             throw new BadRequestException("telegram_id_required");
@@ -66,15 +81,46 @@ public class DeleteChallengeService {
         String codeHash = sha256Hex(code);
         Instant expiresAt = Instant.now().plus(TTL_MINUTES, ChronoUnit.MINUTES);
 
-        TelegramDeleteChallenge challenge = repository.findByTelegramId(telegramId)
-                .orElseGet(() -> new TelegramDeleteChallenge(telegramId, codeHash, expiresAt));
+        executeInTransaction(() -> {
+            TelegramDeleteChallenge challenge = repository.findByTelegramId(telegramId)
+                    .orElseGet(() -> new TelegramDeleteChallenge(telegramId, codeHash, expiresAt));
+            challenge.rotate(codeHash, expiresAt);
+            repository.save(challenge);
+            return null;
+        });
 
-        challenge.rotate(codeHash, expiresAt);
-        repository.save(challenge);
-
-        telegramNotifier.sendDeleteChallenge(telegramId, code);
+        boolean delivered;
+        try {
+            delivered = telegramNotifier.sendDeleteChallenge(telegramId, code);
+        } catch (RuntimeException ex) {
+            compensateFailedChallenge(telegramId, codeHash);
+            throw ex;
+        }
+        if (!delivered) {
+            compensateFailedChallenge(telegramId, codeHash);
+            log.warn("delete_challenge.delivery_failed telegram_id={}", telegramId);
+            return;
+        }
         issuedCounter.increment();
         log.info("delete_challenge.issued telegram_id={}", telegramId);
+    }
+
+    private void compensateFailedChallenge(Long telegramId, String codeHash) {
+        executeInTransaction(() -> {
+            repository.findByTelegramId(telegramId).ifPresent(ch -> {
+                if (codeHash.equals(ch.getCodeHash())) {
+                    repository.delete(ch);
+                }
+            });
+            return null;
+        });
+    }
+
+    private <T> T executeInTransaction(Supplier<T> action) {
+        if (txTemplate != null) {
+            return txTemplate.execute(status -> action.get());
+        }
+        return action.get();
     }
 
     @Transactional

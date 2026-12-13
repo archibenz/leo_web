@@ -2,7 +2,9 @@ package com.reinasleo.api.service;
 
 import com.reinasleo.api.dto.AdminProductRequest;
 import com.reinasleo.api.dto.AdminProductResponse;
+import com.reinasleo.api.event.BackInStockEvent;
 import com.reinasleo.api.model.Product;
+import com.reinasleo.api.model.ProductModel;
 import com.reinasleo.api.repository.BotVisitRepository;
 import com.reinasleo.api.repository.CollectionRepository;
 import com.reinasleo.api.repository.OrderRepository;
@@ -10,12 +12,16 @@ import com.reinasleo.api.repository.ProductInterestEventRepository;
 import com.reinasleo.api.exception.BelowCostException;
 import com.reinasleo.api.model.MarketplacePrice;
 import com.reinasleo.api.repository.MarketplacePriceRepository;
+import com.reinasleo.api.repository.ProductModelRepository;
 import com.reinasleo.api.repository.ProductRepository;
 import com.reinasleo.api.repository.StockAlertRepository;
 import com.reinasleo.api.repository.UserRepository;
+import com.reinasleo.api.service.storefront.NextRevalidator;
+import com.reinasleo.api.service.storefront.StorefrontCaches;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -23,6 +29,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -36,6 +43,7 @@ import static org.mockito.Mockito.when;
 class AdminProductServiceTest {
 
     @Mock private ProductRepository productRepository;
+    @Mock private ProductModelRepository productModelRepository;
     @Mock private CollectionRepository collectionRepository;
     @Mock private StockAlertRepository stockAlertRepository;
     @Mock private UserRepository userRepository;
@@ -44,6 +52,8 @@ class AdminProductServiceTest {
     @Mock private ProductInterestEventRepository productInterestEventRepository;
     @Mock private ApplicationEventPublisher events;
     @Mock private MarketplacePriceRepository marketplacePrices;
+    @Mock private StorefrontCaches storefrontCaches;
+    @Mock private NextRevalidator nextRevalidator;
 
     private AdminProductService service;
 
@@ -55,9 +65,10 @@ class AdminProductServiceTest {
         // и запрет не срабатывает — существующие кейсы этого файла про цену
         // ничего не утверждают и должны остаться зелёными как были.
         lenient().when(marketplacePrices.findByProductIdIn(any())).thenReturn(List.of());
-        service = new AdminProductService(productRepository, collectionRepository, stockAlertRepository,
-                userRepository, orderRepository, botVisitRepository, productInterestEventRepository, events,
-                new BelowCostGuard(marketplacePrices));
+        service = new AdminProductService(productRepository, productModelRepository, collectionRepository,
+                stockAlertRepository, userRepository, orderRepository, botVisitRepository,
+                productInterestEventRepository, events, new BelowCostGuard(marketplacePrices),
+                storefrontCaches, nextRevalidator, new AfterCommitExecutor());
         lenient().when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -144,5 +155,28 @@ class AdminProductServiceTest {
         service.update("wb-1287075011", request(new BigDecimal("7500.00")));
 
         assertThat(existing.getPrice()).isEqualByComparingTo("7500.00");
+    }
+
+    @Test
+    void updateStock_zeroToPositive_publishesBackInStockEventWithModelSlug() {
+        UUID modelId = UUID.randomUUID();
+        ProductModel model = new ProductModel();
+        model.setSlug("silk-dress");
+
+        Product existing = new Product();
+        existing.setId("wb-1287075011");
+        existing.setTitle("Silk Dress");
+        existing.setModelId(modelId);
+        existing.setStockQuantity(0);
+        when(productRepository.findById("wb-1287075011")).thenReturn(Optional.of(existing));
+        when(productModelRepository.findById(modelId)).thenReturn(Optional.of(model));
+
+        service.updateStock("wb-1287075011", 3);
+
+        ArgumentCaptor<BackInStockEvent> captor = ArgumentCaptor.forClass(BackInStockEvent.class);
+        verify(events).publishEvent(captor.capture());
+        assertThat(captor.getValue().productId()).isEqualTo("wb-1287075011");
+        assertThat(captor.getValue().productTitle()).isEqualTo("Silk Dress");
+        assertThat(captor.getValue().modelSlug()).isEqualTo("silk-dress");
     }
 }

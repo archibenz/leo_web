@@ -2,6 +2,8 @@ package com.reinasleo.api.controller;
 
 import com.reinasleo.api.exception.OutOfStockException;
 import org.junit.jupiter.api.Test;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -149,16 +151,15 @@ class RestExceptionHandlerTest {
     }
 
     @Test
-    void aViolationWithoutSqlStateKeepsTheOldConflictAnswer() {
-        // Не регрессируем на том, чего не знаем: без SQLSTATE ответ остаётся тем
-        // же, что и до правки.
+    void aViolationWithoutSqlStateReturnsGenericConflict_notEmailExists() {
         var unknown = new org.springframework.dao.DataIntegrityViolationException(
                 "nope", new java.sql.SQLException("что-то пошло не так"));
 
         ResponseEntity<Map<String, Object>> response = handler.handleDataIntegrity(unknown);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody()).containsEntry("message", "email_exists");
+        assertThat(response.getBody()).containsEntry("error", "conflict");
+        assertThat(response.getBody()).containsEntry("message", "conflict");
     }
 
     @Test
@@ -170,6 +171,61 @@ class RestExceptionHandlerTest {
         ResponseEntity<Map<String, Object>> response = handler.handleDataIntegrity(uniqueViolation);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("error", "email_exists");
         assertThat(response.getBody()).containsEntry("message", "email_exists");
+    }
+
+    @Test
+    void postgresEmailLowerUniqueIndexReturnsEmailExists() {
+        ServerErrorMessage serverError = org.mockito.Mockito.mock(ServerErrorMessage.class);
+        org.mockito.Mockito.when(serverError.getConstraint()).thenReturn("idx_users_email_lower");
+        org.mockito.Mockito.when(serverError.getSQLState()).thenReturn("23505");
+        PSQLException psql = new PSQLException(serverError);
+        var violation = new org.springframework.dao.DataIntegrityViolationException("duplicate", psql);
+
+        ResponseEntity<Map<String, Object>> response = handler.handleDataIntegrity(violation);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("error", "email_exists");
+        assertThat(response.getBody()).containsEntry("message", "email_exists");
+    }
+
+    @Test
+    void otherUniqueViolationReturnsGenericConflict_notEmailExists() {
+        ServerErrorMessage serverError = org.mockito.Mockito.mock(ServerErrorMessage.class);
+        org.mockito.Mockito.when(serverError.getConstraint()).thenReturn("uq_orders_idempotency_key");
+        org.mockito.Mockito.when(serverError.getSQLState()).thenReturn("23505");
+        PSQLException psql = new PSQLException(serverError);
+        var violation = new org.springframework.dao.DataIntegrityViolationException("duplicate", psql);
+
+        ResponseEntity<Map<String, Object>> response = handler.handleDataIntegrity(violation);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).containsEntry("error", "conflict");
+        assertThat(response.getBody()).containsEntry("message", "conflict");
+    }
+
+    @Test
+    void foreignKeyAndNotNullViolationsReturn400ConstraintViolationWithoutLeakingDetails() {
+        ServerErrorMessage fkError = org.mockito.Mockito.mock(ServerErrorMessage.class);
+        org.mockito.Mockito.when(fkError.getConstraint()).thenReturn("site_events_product_id_fkey");
+        org.mockito.Mockito.when(fkError.getSQLState()).thenReturn("23503");
+        org.mockito.Mockito.when(fkError.getDetail()).thenReturn("Key (product_id)=(secret-id) is not present");
+        PSQLException fkPsql = new PSQLException(fkError);
+
+        ResponseEntity<Map<String, Object>> fkResponse = handler.handleDataIntegrity(
+                new org.springframework.dao.DataIntegrityViolationException("fk", fkPsql));
+        assertThat(fkResponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(fkResponse.getBody()).containsEntry("error", "constraint_violation");
+        assertThat(fkResponse.getBody()).containsEntry("message", "data_integrity_violation");
+        assertThat(String.valueOf(fkResponse.getBody())).doesNotContain("secret-id");
+
+        var notNull = new org.springframework.dao.DataIntegrityViolationException(
+                "not null",
+                new java.sql.SQLException("null value in column \"email\" violates not-null constraint", "23502"));
+        ResponseEntity<Map<String, Object>> nnResponse = handler.handleDataIntegrity(notNull);
+        assertThat(nnResponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(nnResponse.getBody()).containsEntry("error", "constraint_violation");
+        assertThat(nnResponse.getBody()).containsEntry("message", "data_integrity_violation");
     }
 }

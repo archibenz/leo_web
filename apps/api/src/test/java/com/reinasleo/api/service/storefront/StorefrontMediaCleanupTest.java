@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +43,7 @@ class StorefrontMediaCleanupTest {
     @Autowired private ProductRepository products;
     @Autowired private ProductModelRepository models;
     @Autowired private CollectionRepository collections;
+    @Autowired private PlatformTransactionManager txManager;
 
     private UUID sectionId;
 
@@ -176,5 +179,31 @@ class StorefrontMediaCleanupTest {
         cleaner.forget(List.of("/videos/white/hero.mp4", "/images/white/hero.jpg"));
 
         assertThat(Files.exists(repoAsset)).as("/videos и /images — файлы сборки витрины, не наши").isTrue();
+    }
+
+    @Test
+    void rollbackPreservesUnreferencedFileOnDisk_commitDeletesIt() throws Exception {
+        write("rollback-draft.mp4");
+        admin.saveSectionDraft(sectionId, "{\"videoUrl\":\"/uploads/video/rollback-draft.mp4\"}");
+        assertThat(exists("rollback-draft.mp4")).isTrue();
+
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.executeWithoutResult(status -> {
+            admin.discardSectionDraft(sectionId);
+            status.setRollbackOnly();
+        });
+
+        assertThat(exists("rollback-draft.mp4"))
+                .as("откат транзакции не должен удалять файл с диска")
+                .isTrue();
+        assertThat(sections.findById(sectionId).orElseThrow().getDraft())
+                .contains("rollback-draft.mp4");
+
+        admin.discardSectionDraft(sectionId);
+
+        assertThat(exists("rollback-draft.mp4"))
+                .as("после коммита откреплённый файл должен удаляться")
+                .isFalse();
+        assertThat(exists("published.mp4")).isTrue();
     }
 }

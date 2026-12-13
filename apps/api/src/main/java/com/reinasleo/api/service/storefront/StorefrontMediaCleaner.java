@@ -15,8 +15,14 @@ import com.reinasleo.api.repository.StorefrontSectionRepository;
 import com.reinasleo.api.util.FilenameSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,6 +73,7 @@ public class StorefrontMediaCleaner {
     private final StorefrontSectionRepository sections;
     private final CollectionRepository collections;
     private final CareGuideRepository careGuides;
+    private final TransactionTemplate readRequiresNewTx;
 
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
@@ -74,12 +81,28 @@ public class StorefrontMediaCleaner {
     public StorefrontMediaCleaner(ProductModelRepository models, ProductRepository products,
                                   ProductSetRepository sets, StorefrontSectionRepository sections,
                                   CollectionRepository collections, CareGuideRepository careGuides) {
+        this(models, products, sets, sections, collections, careGuides, null);
+    }
+
+    @Autowired
+    public StorefrontMediaCleaner(ProductModelRepository models, ProductRepository products,
+                                  ProductSetRepository sets, StorefrontSectionRepository sections,
+                                  CollectionRepository collections, CareGuideRepository careGuides,
+                                  PlatformTransactionManager transactionManager) {
         this.models = models;
         this.products = products;
         this.sets = sets;
         this.sections = sections;
         this.collections = collections;
         this.careGuides = careGuides;
+        if (transactionManager != null) {
+            TransactionTemplate tt = new TransactionTemplate(transactionManager);
+            tt.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            tt.setReadOnly(true);
+            this.readRequiresNewTx = tt;
+        } else {
+            this.readRequiresNewTx = null;
+        }
     }
 
     /**
@@ -88,16 +111,36 @@ public class StorefrontMediaCleaner {
      *                 этот метод удалить не может.
      */
     public void forget(java.util.Collection<String> detached) {
+        if (detached == null || detached.isEmpty()) {
+            return;
+        }
         Set<String> ours = detached.stream()
                 .filter(Objects::nonNull)
                 .filter(url -> url.startsWith(PUBLIC_PREFIX))
-                .collect(Collectors.toSet());
+                .collect(Collectors.toUnmodifiableSet());
         if (ours.isEmpty()) {
             return;
         }
-        String haystack = everythingStillReferenced();
+        if (TransactionSynchronizationManager.isSynchronizationActive()
+                && TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    String haystack = readRequiresNewTx != null
+                            ? readRequiresNewTx.execute(status -> everythingStillReferenced())
+                            : everythingStillReferenced();
+                    deleteUnreferenced(ours, haystack);
+                }
+            });
+            return;
+        }
+        deleteUnreferenced(ours, everythingStillReferenced());
+    }
+
+    private void deleteUnreferenced(Set<String> ours, String haystack) {
+        String refs = haystack == null ? "" : haystack;
         for (String url : ours) {
-            if (haystack.contains(url)) {
+            if (refs.contains(url)) {
                 continue;
             }
             delete(url);

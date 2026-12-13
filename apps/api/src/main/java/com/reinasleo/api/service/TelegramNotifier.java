@@ -1,6 +1,7 @@
 package com.reinasleo.api.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -76,21 +77,21 @@ public class TelegramNotifier {
                 .register(meters);
     }
 
-    public void sendDeleteChallenge(Long telegramId, String code) {
+    public boolean sendDeleteChallenge(Long telegramId, String code) {
         if (telegramId == null) {
             log.warn("delete_challenge.send_skipped reason=null_telegram_id");
             skippedCounter.increment();
-            return;
+            return false;
         }
         if (botToken == null || botToken.isBlank()) {
             log.error("delete_challenge.send_failed reason=missing_bot_token telegram_id={}", telegramId);
             skippedCounter.increment();
-            return;
+            return false;
         }
         if (code == null || code.isEmpty()) {
             log.warn("delete_challenge.send_skipped reason=empty_code telegram_id={}", telegramId);
             skippedCounter.increment();
-            return;
+            return false;
         }
 
         String text = """
@@ -110,23 +111,23 @@ public class TelegramNotifier {
         } catch (JsonProcessingException e) {
             log.error("delete_challenge.send_failed reason=serialize_error telegram_id={}", telegramId, e);
             transportErrorCounter.increment();
-            return;
+            return false;
         }
 
         URI uri = URI.create(apiBaseUrl + "/bot" + botToken + "/sendMessage");
-        sendWithRetry(uri, jsonBody, telegramId, "delete_challenge");
+        return sendWithRetry(uri, jsonBody, telegramId, "delete_challenge");
     }
 
-    public void sendBackInStock(Long telegramId, String productTitle, String productUrl) {
+    public boolean sendBackInStock(Long telegramId, String productTitle, String productUrl) {
         if (telegramId == null) {
             log.warn("back_in_stock.send_skipped reason=null_telegram_id");
             skippedCounter.increment();
-            return;
+            return false;
         }
         if (botToken == null || botToken.isBlank()) {
             log.error("back_in_stock.send_failed reason=missing_bot_token telegram_id={}", telegramId);
             skippedCounter.increment();
-            return;
+            return false;
         }
 
         String text = """
@@ -146,14 +147,14 @@ public class TelegramNotifier {
         } catch (JsonProcessingException e) {
             log.error("back_in_stock.send_failed reason=serialize_error telegram_id={}", telegramId, e);
             transportErrorCounter.increment();
-            return;
+            return false;
         }
 
         URI uri = URI.create(apiBaseUrl + "/bot" + botToken + "/sendMessage");
-        sendWithRetry(uri, jsonBody, telegramId, "back_in_stock");
+        return sendWithRetry(uri, jsonBody, telegramId, "back_in_stock");
     }
 
-    private void sendWithRetry(URI uri, String jsonBody, Long telegramId, String logEvent) {
+    private boolean sendWithRetry(URI uri, String jsonBody, Long telegramId, String logEvent) {
         boolean transportErrorSeen = false;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             HttpRequest request = HttpRequest.newBuilder()
@@ -169,9 +170,15 @@ public class TelegramNotifier {
                 int status = response.statusCode();
 
                 if (status >= 200 && status < 300) {
-                    log.info("{}.sent telegram_id={} attempt={}", logEvent, telegramId, attempt);
-                    successCounter.increment();
-                    return;
+                    if (isTelegramOk(response.body())) {
+                        log.info("{}.sent telegram_id={} attempt={}", logEvent, telegramId, attempt);
+                        successCounter.increment();
+                        return true;
+                    }
+                    log.warn("{}.bot_api_not_ok telegram_id={} status={} body={}",
+                            logEvent, telegramId, status, truncate(response.body(), 200));
+                    serverErrorCounter.increment();
+                    return false;
                 }
 
                 if (status >= 400 && status < 500) {
@@ -180,7 +187,7 @@ public class TelegramNotifier {
                     log.warn("{}.bot_api_4xx telegram_id={} status={} body={}",
                             logEvent, telegramId, status, truncate(response.body(), 200));
                     clientErrorCounter.increment();
-                    return;
+                    return false;
                 }
 
                 transportErrorSeen = false;
@@ -194,7 +201,7 @@ public class TelegramNotifier {
                 Thread.currentThread().interrupt();
                 log.error("{}.interrupted telegram_id={}", logEvent, telegramId);
                 transportErrorCounter.increment();
-                return;
+                return false;
             }
 
             if (attempt < MAX_ATTEMPTS) {
@@ -203,7 +210,7 @@ public class TelegramNotifier {
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                     transportErrorCounter.increment();
-                    return;
+                    return false;
                 }
             }
         }
@@ -214,6 +221,19 @@ public class TelegramNotifier {
             transportErrorCounter.increment();
         } else {
             serverErrorCounter.increment();
+        }
+        return false;
+    }
+
+    private boolean isTelegramOk(String body) {
+        if (body == null || body.isBlank()) {
+            return false;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(body);
+            return root != null && root.path("ok").isBoolean() && root.path("ok").asBoolean();
+        } catch (JsonProcessingException e) {
+            return false;
         }
     }
 

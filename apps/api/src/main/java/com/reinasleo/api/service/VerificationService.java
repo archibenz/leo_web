@@ -8,8 +8,11 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -17,6 +20,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.function.Supplier;
 
 @Service
 public class VerificationService {
@@ -35,19 +39,23 @@ public class VerificationService {
     private final VerificationCodeRepository codeRepository;
     private final EmailService emailService;
     private final OtpAttemptRecorder otpAttemptRecorder;
+    private final TransactionTemplate txTemplate;
 
     private final Counter issuedCounter;
     private final Counter verifiedOkCounter;
     private final Counter verifiedBadCounter;
     private final Counter lockedCounter;
 
+    @Autowired
     public VerificationService(VerificationCodeRepository codeRepository,
                                EmailService emailService,
                                OtpAttemptRecorder otpAttemptRecorder,
-                               MeterRegistry meters) {
+                               MeterRegistry meters,
+                               PlatformTransactionManager transactionManager) {
         this.codeRepository = codeRepository;
         this.emailService = emailService;
         this.otpAttemptRecorder = otpAttemptRecorder;
+        this.txTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.issuedCounter = Counter.builder("reinasleo.verification.code.issued").register(meters);
         this.verifiedOkCounter = Counter.builder("reinasleo.verification.code.verified")
                 .tag("outcome", "ok")
@@ -58,13 +66,22 @@ public class VerificationService {
         this.lockedCounter = Counter.builder("reinasleo.verification.code.locked").register(meters);
     }
 
-    @Transactional
+    // Package-private fallback for pure unit tests without Spring TX infrastructure
+    VerificationService(VerificationCodeRepository codeRepository,
+                        EmailService emailService,
+                        OtpAttemptRecorder otpAttemptRecorder,
+                        MeterRegistry meters) {
+        this(codeRepository, emailService, otpAttemptRecorder, meters, null);
+    }
+
     public void sendCode(String email) {
         String normalizedEmail = email.trim().toLowerCase();
-        codeRepository.markAllUnusedAsUsedForEmail(normalizedEmail);
         String code = generateCode();
         Instant expiresAt = Instant.now().plus(EXPIRATION_MINUTES, ChronoUnit.MINUTES);
-        codeRepository.save(new VerificationCode(normalizedEmail, sha256Hex(code), expiresAt));
+        VerificationCode saved = executeInTransaction(() -> {
+            codeRepository.markAllUnusedAsUsedForEmail(normalizedEmail);
+            return codeRepository.save(new VerificationCode(normalizedEmail, sha256Hex(code), expiresAt));
+        });
 
         // Delivery failure must bubble up so the caller (AuthController) can
         // return 503 instead of silently telling the user "check your email".
@@ -75,11 +92,39 @@ public class VerificationService {
                 throw new EmailDeliveryException("Verification email was not delivered");
             }
         } catch (EmailDeliveryException e) {
+            revokeIssuedCode(saved);
             log.error("Verification code delivery failed for {}: {}",
                     maskEmail(normalizedEmail), e.getMessage());
             throw e;
         }
         issuedCounter.increment();
+    }
+
+    private void revokeIssuedCode(VerificationCode saved) {
+        if (saved == null) {
+            return;
+        }
+        executeInTransaction(() -> {
+            if (saved.getId() != null) {
+                codeRepository.findById(saved.getId()).ifPresent(vc -> {
+                    if (!vc.isUsed()) {
+                        vc.markUsed();
+                        codeRepository.save(vc);
+                    }
+                });
+            } else {
+                saved.markUsed();
+                codeRepository.save(saved);
+            }
+            return null;
+        });
+    }
+
+    private <T> T executeInTransaction(Supplier<T> action) {
+        if (txTemplate != null) {
+            return txTemplate.execute(status -> action.get());
+        }
+        return action.get();
     }
 
     @Transactional

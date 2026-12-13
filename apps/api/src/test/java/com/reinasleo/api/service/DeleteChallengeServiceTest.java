@@ -19,6 +19,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.matches;
@@ -50,6 +51,7 @@ class DeleteChallengeServiceTest {
         when(repository.findByTelegramId(TG)).thenReturn(Optional.empty());
         when(repository.save(any(TelegramDeleteChallenge.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
+        when(telegramNotifier.sendDeleteChallenge(eq(TG), any())).thenReturn(true);
 
         service.issueChallenge(TG);
 
@@ -57,6 +59,44 @@ class DeleteChallengeServiceTest {
         verify(telegramNotifier).sendDeleteChallenge(eq(TG), matches("\\d{6}"));
         assertThat(meterRegistry.counter("reinasleo.delete_challenge.issued").count())
                 .isEqualTo(1.0);
+    }
+
+    @Test
+    void issueChallenge_whenDeliveryReturnsFalse_compensatesAndDoesNotIncrementIssuedCounter() {
+        java.util.concurrent.atomic.AtomicReference<TelegramDeleteChallenge> stored =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        when(repository.findByTelegramId(TG)).thenAnswer(inv -> Optional.ofNullable(stored.get()));
+        when(repository.save(any(TelegramDeleteChallenge.class))).thenAnswer(inv -> {
+            TelegramDeleteChallenge ch = inv.getArgument(0);
+            stored.set(ch);
+            return ch;
+        });
+        when(telegramNotifier.sendDeleteChallenge(eq(TG), any())).thenReturn(false);
+
+        service.issueChallenge(TG);
+
+        verify(repository).delete(stored.get());
+        assertThat(meterRegistry.counter("reinasleo.delete_challenge.issued").count()).isZero();
+    }
+
+    @Test
+    void issueChallenge_whenNotifierThrows_compensatesAndRethrows() {
+        java.util.concurrent.atomic.AtomicReference<TelegramDeleteChallenge> stored =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        when(repository.findByTelegramId(TG)).thenAnswer(inv -> Optional.ofNullable(stored.get()));
+        when(repository.save(any(TelegramDeleteChallenge.class))).thenAnswer(inv -> {
+            TelegramDeleteChallenge ch = inv.getArgument(0);
+            stored.set(ch);
+            return ch;
+        });
+        when(telegramNotifier.sendDeleteChallenge(eq(TG), any()))
+                .thenThrow(new IllegalStateException("telegram client error"));
+
+        assertThatThrownBy(() -> service.issueChallenge(TG))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(repository).delete(stored.get());
+        assertThat(meterRegistry.counter("reinasleo.delete_challenge.issued").count()).isZero();
     }
 
     @Test

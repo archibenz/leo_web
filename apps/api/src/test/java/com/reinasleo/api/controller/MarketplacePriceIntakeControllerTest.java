@@ -343,4 +343,13 @@ class MarketplacePriceIntakeControllerTest {
 
         assertThat(marketplacePrices.count()).isZero();
     }
+
+    @Test
+    void nullElementInsideItems_returns400() throws Exception {
+        mockMvc.perform(post(URL).header("X-Pricing-Secret", SECRET)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[null]}"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(marketplacePrices.count()).isZero();
+    }
 }

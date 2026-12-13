@@ -3,41 +3,86 @@ package com.reinasleo.api.service;
 import com.reinasleo.api.dto.ProductAlertResponse;
 import com.reinasleo.api.event.BackInStockEvent;
 import com.reinasleo.api.model.Product;
+import com.reinasleo.api.model.ProductModel;
 import com.reinasleo.api.model.ProductStockAlert;
 import com.reinasleo.api.model.User;
+import com.reinasleo.api.repository.ProductModelRepository;
 import com.reinasleo.api.repository.ProductRepository;
 import com.reinasleo.api.repository.ProductStockAlertRepository;
 import com.reinasleo.api.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 @Service
 public class ProductStockAlertService {
 
+    private static final Logger log = LoggerFactory.getLogger(ProductStockAlertService.class);
+
+    private record PendingAlert(UUID alertId, Long telegramId) {}
+
+    private record DispatchPlan(String productUrl, List<PendingAlert> targets) {}
+
     private final ProductStockAlertRepository alertRepository;
     private final ProductRepository productRepository;
+    private final ProductModelRepository productModelRepository;
     private final UserRepository userRepository;
     private final TelegramNotifier telegramNotifier;
+    private final TransactionTemplate readRequiresNewTx;
+    private final TransactionTemplate writeRequiresNewTx;
 
     @Value("${app.public-base-url:https://reinasleo.com}")
     private String publicBaseUrl;
 
+    @Autowired
     public ProductStockAlertService(ProductStockAlertRepository alertRepository,
                                     ProductRepository productRepository,
+                                    ProductModelRepository productModelRepository,
                                     UserRepository userRepository,
-                                    TelegramNotifier telegramNotifier) {
+                                    TelegramNotifier telegramNotifier,
+                                    PlatformTransactionManager transactionManager) {
         this.alertRepository = alertRepository;
         this.productRepository = productRepository;
+        this.productModelRepository = productModelRepository;
         this.userRepository = userRepository;
         this.telegramNotifier = telegramNotifier;
+        if (transactionManager != null) {
+            TransactionTemplate readTx = new TransactionTemplate(transactionManager);
+            readTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            readTx.setReadOnly(true);
+            this.readRequiresNewTx = readTx;
+
+            TransactionTemplate writeTx = new TransactionTemplate(transactionManager);
+            writeTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            this.writeRequiresNewTx = writeTx;
+        } else {
+            this.readRequiresNewTx = null;
+            this.writeRequiresNewTx = null;
+        }
+    }
+
+    // Package-private fallback for pure unit tests without Spring TX infrastructure
+    ProductStockAlertService(ProductStockAlertRepository alertRepository,
+                             ProductRepository productRepository,
+                             ProductModelRepository productModelRepository,
+                             UserRepository userRepository,
+                             TelegramNotifier telegramNotifier) {
+        this(alertRepository, productRepository, productModelRepository, userRepository, telegramNotifier, null);
     }
 
     @Transactional
@@ -63,22 +108,85 @@ public class ProductStockAlertService {
                 .toList();
     }
 
-    // AFTER_COMMIT listener по умолчанию не получает write-транзакцию —
-    // REQUIRES_NEW нужен, чтобы deleteByProductId реально закоммитился.
+    // AFTER_COMMIT listener runs outside any DB transaction so slow/retrying
+    // Telegram HTTP requests never hold a Hikari connection. Reads and deletes
+    // use short REQUIRES_NEW TransactionTemplates because the outer thread may
+    // still hold the committed transaction synchronization until cleanup completes.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onBackInStock(BackInStockEvent event) {
-        List<ProductStockAlert> alerts = alertRepository.findByProductId(event.productId());
-        if (alerts.isEmpty()) {
+        DispatchPlan plan = execute(readRequiresNewTx, () -> loadDispatchPlan(event));
+        if (plan == null || plan.targets().isEmpty()) {
             return;
         }
-        String productUrl = publicBaseUrl + "/ru/product/" + event.productId();
+
+        List<UUID> succeededIds = new ArrayList<>();
+        for (PendingAlert target : plan.targets()) {
+            boolean sent;
+            try {
+                sent = telegramNotifier.sendBackInStock(
+                        target.telegramId(), event.productTitle(), plan.productUrl());
+            } catch (RuntimeException ex) {
+                log.warn("Failed to dispatch back-in-stock alert {} for product {}: {}",
+                        target.alertId(), event.productId(), ex.getMessage());
+                sent = false;
+            }
+            if (sent && target.alertId() != null) {
+                succeededIds.add(target.alertId());
+            }
+        }
+
+        if (!succeededIds.isEmpty()) {
+            execute(writeRequiresNewTx, () -> {
+                alertRepository.deleteAllByIdInBatch(succeededIds);
+                return null;
+            });
+        }
+    }
+
+    private DispatchPlan loadDispatchPlan(BackInStockEvent event) {
+        List<ProductStockAlert> alerts = alertRepository.findByProductId(event.productId());
+        if (alerts.isEmpty()) {
+            return null;
+        }
+        String productUrl = resolveProductUrl(event);
+        List<PendingAlert> targets = new ArrayList<>();
         for (ProductStockAlert alert : alerts) {
             userRepository.findActiveById(alert.getUserId())
                     .map(User::getTelegramId)
-                    .ifPresent(telegramId -> telegramNotifier.sendBackInStock(
-                            telegramId, event.productTitle(), productUrl));
+                    .ifPresent(telegramId -> targets.add(new PendingAlert(alert.getId(), telegramId)));
         }
-        alertRepository.deleteByProductId(event.productId());
+        return new DispatchPlan(productUrl, targets);
+    }
+
+    private String resolveProductUrl(BackInStockEvent event) {
+        String base = normalizedBaseUrl();
+        String slug = event.modelSlug();
+        if ((slug == null || slug.isBlank()) && event.productId() != null) {
+            slug = productRepository.findById(event.productId())
+                    .map(Product::getModelId)
+                    .flatMap(productModelRepository::findById)
+                    .map(ProductModel::getSlug)
+                    .orElse(null);
+        }
+        if (slug != null && !slug.isBlank()) {
+            return base + "/ru/product/" + slug.trim();
+        }
+        return base + "/ru/shop";
+    }
+
+    private String normalizedBaseUrl() {
+        if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
+            return "https://reinasleo.com";
+        }
+        return publicBaseUrl.endsWith("/")
+                ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1)
+                : publicBaseUrl;
+    }
+
+    private static <T> T execute(TransactionTemplate template, Supplier<T> action) {
+        if (template != null) {
+            return template.execute(status -> action.get());
+        }
+        return action.get();
     }
 }

@@ -23,6 +23,8 @@ import com.reinasleo.api.repository.StorefrontSectionRepository;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +56,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class StorefrontAdminService {
+
+    private static final Logger log = LoggerFactory.getLogger(StorefrontAdminService.class);
 
     private final ProductModelRepository models;
     private final ProductRepository products;
@@ -101,15 +105,13 @@ public class StorefrontAdminService {
         Set<String> before = mediaOfCurrentDraft(published, section.getDraft(), StorefrontSectionRequest.class,
                 mapping::media);
 
-        ObjectNode accumulated = StorefrontDraftMerge.accumulate(section.getDraft(),
-                StorefrontDraftMerge.readPatch(patchJson));
-        StorefrontSectionRequest merged = validated(
-                StorefrontDraftMerge.merge(published, accumulated.toString(), StorefrontSectionRequest.class));
+        DraftResult<StorefrontSectionRequest> result = mergeIncomingDraft(
+                "section", id, published, section.getDraft(), patchJson, StorefrontSectionRequest.class, m -> {});
 
-        section.setDraft(accumulated.toString());
+        section.setDraft(result.accumulated().toString());
         sections.saveAndFlush(section);
         mediaCleaner.forget(before);
-        return merged;
+        return result.merged();
     }
 
     @Transactional
@@ -180,16 +182,14 @@ public class StorefrontAdminService {
         Set<String> before = mediaOfCurrentDraft(published, model.getDraft(), StorefrontModelRequest.class,
                 mapping::media);
 
-        ObjectNode accumulated = StorefrontDraftMerge.accumulate(model.getDraft(),
-                StorefrontDraftMerge.readPatch(patchJson));
-        StorefrontModelRequest merged = validated(
-                StorefrontDraftMerge.merge(published, accumulated.toString(), StorefrontModelRequest.class));
-        rejectUnknownVariants(merged, variants);
+        DraftResult<StorefrontModelRequest> result = mergeIncomingDraft(
+                "model", id, published, model.getDraft(), patchJson, StorefrontModelRequest.class,
+                merged -> rejectUnknownVariants(merged, variants));
 
-        model.setDraft(accumulated.toString());
+        model.setDraft(result.accumulated().toString());
         models.saveAndFlush(model);
         mediaCleaner.forget(before);
-        return merged;
+        return result.merged();
     }
 
     /**
@@ -268,16 +268,14 @@ public class StorefrontAdminService {
         StorefrontSetRequest published = mapping.published(set, setItems.findBySetIdOrderByPositionAsc(id));
         Set<String> before = mediaOfCurrentDraft(published, set.getDraft(), StorefrontSetRequest.class, mapping::media);
 
-        ObjectNode accumulated = StorefrontDraftMerge.accumulate(set.getDraft(),
-                StorefrontDraftMerge.readPatch(patchJson));
-        StorefrontSetRequest merged = validated(
-                StorefrontDraftMerge.merge(published, accumulated.toString(), StorefrontSetRequest.class));
-        rejectUnknownSetItems(merged);
+        DraftResult<StorefrontSetRequest> result = mergeIncomingDraft(
+                "set", id, published, set.getDraft(), patchJson, StorefrontSetRequest.class,
+                this::rejectUnknownSetItems);
 
-        set.setDraft(accumulated.toString());
+        set.setDraft(result.accumulated().toString());
         sets.saveAndFlush(set);
         mediaCleaner.forget(before);
-        return merged;
+        return result.merged();
     }
 
     @Transactional
@@ -339,9 +337,14 @@ public class StorefrontAdminService {
     }
 
     private static List<String> changedFields(String draftJson) {
-        List<String> paths = new ArrayList<>();
-        collectPaths(StorefrontDraftMerge.readPatch(draftJson), "", paths);
-        return paths;
+        try {
+            List<String> paths = new ArrayList<>();
+            collectPaths(StorefrontDraftMerge.readPatch(draftJson), "", paths);
+            return paths;
+        } catch (RuntimeException ex) {
+            log.warn("Failed to parse storefront draft in drafts summary: {}", ex.getMessage());
+            return List.of();
+        }
     }
 
     private static void collectPaths(JsonNode node, String prefix, List<String> out) {
@@ -389,6 +392,53 @@ public class StorefrontAdminService {
         return dto;
     }
 
+    private record DraftResult<T>(ObjectNode accumulated, T merged) {}
+
+    private <T> DraftResult<T> mergeIncomingDraft(String kind, UUID id, T published, String existingDraft,
+                                                  String patchJson, Class<T> type,
+                                                  java.util.function.Consumer<T> extraCheck) {
+        ObjectNode patch = StorefrontDraftMerge.readPatch(patchJson);
+        ObjectNode accumulated;
+        if (existingDraft == null || existingDraft.isBlank()) {
+            accumulated = StorefrontDraftMerge.accumulate(null, patch);
+        } else {
+            try {
+                accumulated = StorefrontDraftMerge.accumulate(existingDraft, patch);
+            } catch (RuntimeException ex) {
+                log.warn("Corrupt {} draft {} ignored during accumulate; using incoming patch: {}",
+                        kind, id, ex.getMessage());
+                accumulated = StorefrontDraftMerge.accumulate(null, patch);
+            }
+        }
+        try {
+            T merged = StorefrontDraftMerge.merge(published, accumulated.toString(), type);
+            extraCheck.accept(merged);
+            return new DraftResult<>(accumulated, validated(merged));
+        } catch (RuntimeException ex) {
+            if (existingDraft != null && !existingDraft.isBlank()
+                    && isExistingDraftStructurallyBroken(published, existingDraft, type, extraCheck)) {
+                log.warn("Existing {} draft {} failed structural check; recovering with incoming patch: {}",
+                        kind, id, ex.getMessage());
+                ObjectNode fresh = StorefrontDraftMerge.accumulate(null, patch);
+                T merged = StorefrontDraftMerge.merge(published, fresh.toString(), type);
+                extraCheck.accept(merged);
+                return new DraftResult<>(fresh, validated(merged));
+            }
+            throw ex;
+        }
+    }
+
+    private static <T> boolean isExistingDraftStructurallyBroken(T published, String existingDraft, Class<T> type,
+                                                                 java.util.function.Consumer<T> extraCheck) {
+        try {
+            T existingMerged = StorefrontDraftMerge.merge(published, existingDraft, type);
+            extraCheck.accept(existingMerged);
+            return false;
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
     /**
      * Медиа, на которые ссылается витрина с учётом ЕЩЁ НЕ УБРАННОГО черновика.
      * Список кандидатов на уборку: то, что после правки не найдётся нигде,
@@ -398,7 +448,11 @@ public class StorefrontAdminService {
                                                 Function<T, Set<String>> media) {
         Set<String> urls = new LinkedHashSet<>(media.apply(published));
         if (draftJson != null) {
-            urls.addAll(media.apply(StorefrontDraftMerge.merge(published, draftJson, type)));
+            try {
+                urls.addAll(media.apply(StorefrontDraftMerge.merge(published, draftJson, type)));
+            } catch (RuntimeException ex) {
+                log.warn("Failed to inspect existing draft media; keeping published media only: {}", ex.getMessage());
+            }
         }
         return urls;
     }

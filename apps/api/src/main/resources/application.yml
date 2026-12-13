@@ -86,6 +86,7 @@ app:
     intake-secret: ${PRICING_INTAKE_SECRET}
   telegram:
     bot-token: ${TELEGRAM_BOT_TOKEN}
+  public-base-url: ${PUBLIC_BASE_URL:https://reinasleo.com}
   upload:
     dir: ${UPLOAD_DIR:uploads}
   metrics:

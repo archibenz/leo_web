@@ -32,11 +32,13 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import org.postgresql.util.PSQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.sql.SQLException;
+import java.util.Locale;
 import java.util.Map;
 
 @RestControllerAdvice
@@ -290,10 +292,10 @@ public class RestExceptionHandler {
         // стандартны и не зависят ни от драйвера, ни от локали сервера.
         // 23514 — check_violation у PostgreSQL, 23513 — он же у H2.
         String sqlState = cause instanceof SQLException sql ? sql.getSQLState() : null;
+        String constraint = resolveConstraintName(cause);
         if ("23514".equals(sqlState) || "23513".equals(sqlState)) {
             // Наружу — только ИМЯ правила. Оно наше, оно не содержит данных и по
             // нему видно, что именно нарушено.
-            String constraint = constraintName(cause.getMessage());
             Map<String, Object> body = Map.of(
                     "error", "constraint_violation",
                     "constraint", constraint,
@@ -301,10 +303,47 @@ public class RestExceptionHandler {
             );
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
         }
-        // Two registrations racing on one email both pass the service check;
-        // the unique index rejects the loser — answer 409 like the check does.
-        Map<String, Object> body = Map.of("message", "email_exists");
+        if ("23503".equals(sqlState) || "23502".equals(sqlState)) {
+            Map<String, Object> body = Map.of(
+                    "error", "constraint_violation",
+                    "message", "data_integrity_violation"
+            );
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+        }
+        if ("23505".equals(sqlState) && isEmailUniqueConstraint(constraint)) {
+            // Two registrations racing on one email both pass the service check;
+            // the unique index rejects the loser — answer 409 like the check does.
+            Map<String, Object> body = Map.of(
+                    "error", "email_exists",
+                    "message", "email_exists"
+            );
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+        }
+        Map<String, Object> body = Map.of(
+                "error", "conflict",
+                "message", "conflict"
+        );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    private static String resolveConstraintName(Throwable cause) {
+        if (cause instanceof PSQLException psql && psql.getServerErrorMessage() != null) {
+            String pgConstraint = psql.getServerErrorMessage().getConstraint();
+            if (pgConstraint != null && !pgConstraint.isBlank()) {
+                return pgConstraint;
+            }
+        }
+        return constraintName(cause != null ? cause.getMessage() : null);
+    }
+
+    private static boolean isEmailUniqueConstraint(String constraint) {
+        if (constraint == null) {
+            return false;
+        }
+        String lower = constraint.toLowerCase(Locale.ROOT);
+        return "idx_users_email_lower".equals(lower)
+                || "users_email_key".equals(lower)
+                || lower.contains("users_email");
     }
 
 
