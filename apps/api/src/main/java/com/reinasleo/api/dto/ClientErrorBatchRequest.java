@@ -5,16 +5,12 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-/**
- * Пачка ошибок веба (браузер или серверный рендер Next) для AppErrorCollector.
- * Строки сервер всё равно маскирует и обрезает сам; пределы здесь — защита от
- * пачки-мусора, а не формат приёма аналитики.
- */
-public record ClientErrorBatchRequest(@NotEmpty @Size(max = 20) List<@Valid Item> events) {
+public record ClientErrorBatchRequest(@NotEmpty @Size(max = 20) List<@Valid @NotNull Item> events) {
 
     public record Item(
             @NotBlank @Size(max = 40) String kind,

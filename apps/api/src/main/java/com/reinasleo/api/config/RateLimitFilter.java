@@ -29,7 +29,9 @@ public class RateLimitFilter implements Filter {
     private static final Duration EVICTION_AFTER_ACCESS = Duration.ofMinutes(5);
 
     private final Cache<String, Bucket> authBuckets = buildCache();
+    private final Cache<String, Bucket> ssoBuckets = buildCache();
     private final Cache<String, Bucket> telegramBuckets = buildCache();
+    private final Cache<String, Bucket> telegramLinkStatusBuckets = buildCache();
     private final Cache<String, Bucket> deleteChallengeBuckets = buildCache();
     private final Cache<String, Bucket> botBuckets = buildCache();
     private final Cache<String, Bucket> contactBuckets = buildCache();
@@ -39,6 +41,7 @@ public class RateLimitFilter implements Filter {
 
     private final Counter authHitCounter;
     private final Counter telegramHitCounter;
+    private final Counter telegramLinkStatusHitCounter;
     private final Counter deleteChallengeHitCounter;
     private final Counter botHitCounter;
     private final Counter contactHitCounter;
@@ -60,6 +63,7 @@ public class RateLimitFilter implements Filter {
         this.integrationsPerMinute = integrationsPerMinute;
         this.authHitCounter = hitCounter(meters, "auth");
         this.telegramHitCounter = hitCounter(meters, "telegram");
+        this.telegramLinkStatusHitCounter = hitCounter(meters, "telegram_link_status");
         this.deleteChallengeHitCounter = hitCounter(meters, "delete_challenge");
         this.botHitCounter = hitCounter(meters, "bot");
         this.contactHitCounter = hitCounter(meters, "contact");
@@ -87,6 +91,11 @@ public class RateLimitFilter implements Filter {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
         String path = req.getRequestURI();
+        // This endpoint is limited after JWT validation in the security chain.
+        if (path.equals("/api/auth/analytics-session") && "GET".equals(req.getMethod())) {
+            chain.doFilter(request, response);
+            return;
+        }
         String ip = getClientIp(req);
 
         // Telegram polling (/api/auth/telegram/poll) needs frequent calls — frontend
@@ -98,6 +107,11 @@ public class RateLimitFilter implements Filter {
         if (path.equals("/api/auth/me/delete-challenge")) {
             if (isRateLimited(deleteChallengeBuckets, ip, res,
                     this::createDeleteChallengeBucket, deleteChallengeHitCounter)) return;
+        } else if (path.equals("/api/auth/me/telegram-link/status") && "GET".equals(req.getMethod())) {
+            if (isRateLimited(telegramLinkStatusBuckets, ip, res,
+                    this::createTelegramLinkStatusBucket, telegramLinkStatusHitCounter)) return;
+        } else if (path.startsWith("/api/auth/sso/")) {
+            if (isRateLimited(ssoBuckets, ip, res, this::createTelegramBucket, authHitCounter)) return;
         } else if (path.startsWith("/api/auth/telegram/")) {
             if (isRateLimited(telegramBuckets, ip, res, this::createTelegramBucket, telegramHitCounter)) return;
         } else if (path.startsWith("/api/auth/")) {
@@ -141,6 +155,12 @@ public class RateLimitFilter implements Filter {
     private Bucket createAuthBucket() {
         return Bucket.builder()
                 .addLimit(Bandwidth.simple(10, Duration.ofMinutes(1)))
+                .build();
+    }
+
+    private Bucket createTelegramLinkStatusBucket() {
+        return Bucket.builder()
+                .addLimit(Bandwidth.simple(30, Duration.ofMinutes(1)))
                 .build();
     }
 

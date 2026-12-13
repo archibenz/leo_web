@@ -5,7 +5,7 @@
 :root {
   /* White is the site default now; body.theme-gradient below switches this
      back to dark for whichever page opts in (see that rule for why). */
-  color-scheme: light;
+  color-scheme: light dark;
   --paper-base: #1e120d;
   --paper-muted: #2b1711;
   --paper: var(--paper-base); /* canonical paper surface — mirrors the tailwind `paper` token */
@@ -101,6 +101,40 @@
   --sh-chart-3: 32 9% 43%;    /* MUTED #776e64 */
   --sh-chart-4: 10 59% 45%;   /* SIGNAL #b4452f — только для убыли и отказов */
   --sh-chart-5: 35 20% 78%;   /* песок — фон и остатки */
+
+  /* ── Storefront "White" tokens (light defaults; dark-mono overrides below) ── */
+  --wv-bg: #ffffff;
+  --wv-surface: #faf8f4;
+  --wv-surface-alt: #f5f2ed;
+  --wv-surface-hover: #f1ece4;
+  --wv-surface-active: #e9e2d7;
+  --wv-card-bg: #ffffff;
+  --wv-input-bg: #faf9f6;
+  --wv-input-border: #ded8cf;
+  --wv-input-disabled-bg: #f0eee9;
+  --wv-ink: #1c1714;
+  --wv-ink-inv: #ffffff;
+  --wv-muted: #776e64;
+  --wv-hair: #e7e2db;
+  --wv-signal: #b4452f;
+  --wv-foot: #faf8f4;
+  --wv-header-bg: rgba(255, 255, 255, 0.78);
+  --wv-overlay-bg: rgba(255, 255, 255, 0.94);
+  --wv-overlay-rgb: 255, 255, 255;
+  --wv-cookie-bg: #fcfbf8;
+  --wv-scrim: rgba(28, 23, 20, 0.36);
+  --wv-shadow: rgba(28, 23, 20, 0.12);
+  --wv-glow-1: rgba(28, 23, 20, 0.045);
+  --wv-glow-2: rgba(28, 23, 20, 0.012);
+  --wv-btn-fill: #1c1714;
+  --wv-btn-hover: #514035;
+  --wv-btn-pressed: #3d2d22;
+  --wv-btn-text: #ffffff;
+  --wv-ph-from: #f5f2ed;
+  --wv-ph-to: #e8e2d9;
+  --wv-heart-shadow: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.9));
+  --wv-card-shadow: 0 1px 2px rgba(28, 23, 20, 0.04), 0 14px 34px -18px rgba(28, 23, 20, 0.09);
+  accent-color: var(--wv-ink);
 }
 
 /* Тёмная админка — по системной теме устройства (владелец 25.09: «чтобы
@@ -185,6 +219,307 @@
   }
 }
 
+/* ── Storefront + shared dark-mono theme (matches REINASLEO Analytics) ── */
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] {
+    color-scheme: dark;
+    --sh-background: 0 0% 7%;
+    --sh-foreground: 0 0% 93%;
+    --sh-card: 0 0% 10%;
+    --sh-card-foreground: 0 0% 93%;
+    --sh-popover: 0 0% 10%;
+    --sh-popover-foreground: 0 0% 93%;
+    --sh-primary: 0 0% 92%;
+    --sh-primary-foreground: 0 0% 9%;
+    --sh-secondary: 0 0% 16%;
+    --sh-secondary-foreground: 0 0% 92%;
+    --sh-muted: 0 0% 15%;
+    --sh-muted-foreground: 0 0% 60%;
+    --sh-destructive: 10 59% 60%;
+    --sh-destructive-foreground: 0 0% 9%;
+    --sh-border: 0 0% 20%;
+    --sh-input: 0 0% 22%;
+    --sh-ring: 0 0% 55%;
+    --sh-ui-accent: 0 0% 18%;
+    --sh-ui-accent-foreground: 0 0% 92%;
+    --sh-sidebar: 0 0% 9%;
+    --sh-sidebar-foreground: 0 0% 92%;
+    --sh-sidebar-primary: 0 0% 85%;
+    --sh-sidebar-primary-foreground: 0 0% 10%;
+    --sh-sidebar-accent: 0 0% 16%;
+    --sh-sidebar-accent-foreground: 0 0% 92%;
+    --sh-sidebar-border: 0 0% 16%;
+    --sh-sidebar-ring: 0 0% 55%;
+    --sh-chart-1: 40 38% 93%;
+    --sh-chart-2: 31 53% 64%;
+    --sh-chart-3: 32 9% 60%;
+    --sh-chart-4: 10 59% 60%;
+    --sh-chart-5: 35 12% 32%;
+
+    --wv-bg: #121212;
+    --wv-surface: #1a1a1a;
+    --wv-surface-alt: #242424;
+    --wv-surface-hover: #262626;
+    --wv-surface-active: #2e2e2e;
+    --wv-card-bg: #1a1a1a;
+    --wv-input-bg: #141414;
+    --wv-input-border: #333333;
+    --wv-input-disabled-bg: #1f1f1f;
+    --wv-ink: #ededed;
+    --wv-ink-inv: #141414;
+    --wv-muted: #9a9a9a;
+    --wv-hair: #2d2d2d;
+    --wv-signal: #d6624a;
+    --wv-foot: #161616;
+    --wv-header-bg: rgba(18, 18, 18, 0.82);
+    --wv-overlay-bg: rgba(18, 18, 18, 0.94);
+    --wv-overlay-rgb: 18, 18, 18;
+    --wv-cookie-bg: #1a1a1a;
+    --wv-scrim: rgba(0, 0, 0, 0.68);
+    --wv-shadow: rgba(0, 0, 0, 0.5);
+    --wv-glow-1: rgba(255, 255, 255, 0.045);
+    --wv-glow-2: rgba(255, 255, 255, 0.012);
+    --wv-btn-fill: #ededed;
+    --wv-btn-hover: #d8d8d8;
+    --wv-btn-pressed: #c2c2c2;
+    --wv-btn-text: #141414;
+    --wv-ph-from: #1d1d1d;
+    --wv-ph-to: #262626;
+    --wv-heart-shadow: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.85));
+    --wv-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.65);
+  }
+
+  html[data-theme="auto"] body {
+    background: var(--wv-bg);
+    color: var(--wv-ink);
+  }
+
+  :where(html[data-theme="auto"]) :where(.wv-root, .wv-root *, .wv-root ::before, .wv-root ::after) {
+    border-color: var(--wv-hair);
+  }
+
+  html[data-theme="auto"] .wv-logo-light {
+    display: none;
+  }
+
+  html[data-theme="auto"] .wv-logo-dark {
+    display: block;
+  }
+}
+
+html[data-theme="dark"],
+html[data-theme="auto"][data-theme-time="dark"] {
+  color-scheme: dark;
+  --sh-background: 0 0% 7%;
+  --sh-foreground: 0 0% 93%;
+  --sh-card: 0 0% 10%;
+  --sh-card-foreground: 0 0% 93%;
+  --sh-popover: 0 0% 10%;
+  --sh-popover-foreground: 0 0% 93%;
+  --sh-primary: 0 0% 92%;
+  --sh-primary-foreground: 0 0% 9%;
+  --sh-secondary: 0 0% 16%;
+  --sh-secondary-foreground: 0 0% 92%;
+  --sh-muted: 0 0% 15%;
+  --sh-muted-foreground: 0 0% 60%;
+  --sh-destructive: 10 59% 60%;
+  --sh-destructive-foreground: 0 0% 9%;
+  --sh-border: 0 0% 20%;
+  --sh-input: 0 0% 22%;
+  --sh-ring: 0 0% 55%;
+  --sh-ui-accent: 0 0% 18%;
+  --sh-ui-accent-foreground: 0 0% 92%;
+  --sh-sidebar: 0 0% 9%;
+  --sh-sidebar-foreground: 0 0% 92%;
+  --sh-sidebar-primary: 0 0% 85%;
+  --sh-sidebar-primary-foreground: 0 0% 10%;
+  --sh-sidebar-accent: 0 0% 16%;
+  --sh-sidebar-accent-foreground: 0 0% 92%;
+  --sh-sidebar-border: 0 0% 16%;
+  --sh-sidebar-ring: 0 0% 55%;
+  --sh-chart-1: 40 38% 93%;
+  --sh-chart-2: 31 53% 64%;
+  --sh-chart-3: 32 9% 60%;
+  --sh-chart-4: 10 59% 60%;
+  --sh-chart-5: 35 12% 32%;
+
+  --wv-bg: #121212;
+  --wv-surface: #1a1a1a;
+  --wv-surface-alt: #242424;
+  --wv-surface-hover: #262626;
+  --wv-surface-active: #2e2e2e;
+  --wv-card-bg: #1a1a1a;
+  --wv-input-bg: #141414;
+  --wv-input-border: #333333;
+  --wv-input-disabled-bg: #1f1f1f;
+  --wv-ink: #ededed;
+  --wv-ink-inv: #141414;
+  --wv-muted: #9a9a9a;
+  --wv-hair: #2d2d2d;
+  --wv-signal: #d6624a;
+  --wv-foot: #161616;
+  --wv-header-bg: rgba(18, 18, 18, 0.82);
+  --wv-overlay-bg: rgba(18, 18, 18, 0.94);
+  --wv-overlay-rgb: 18, 18, 18;
+  --wv-cookie-bg: #1a1a1a;
+  --wv-scrim: rgba(0, 0, 0, 0.68);
+  --wv-shadow: rgba(0, 0, 0, 0.5);
+  --wv-glow-1: rgba(255, 255, 255, 0.045);
+  --wv-glow-2: rgba(255, 255, 255, 0.012);
+  --wv-btn-fill: #ededed;
+  --wv-btn-hover: #d8d8d8;
+  --wv-btn-pressed: #c2c2c2;
+  --wv-btn-text: #141414;
+  --wv-ph-from: #1d1d1d;
+  --wv-ph-to: #262626;
+  --wv-heart-shadow: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.85));
+  --wv-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme="dark"] body,
+html[data-theme="auto"][data-theme-time="dark"] body {
+  background: var(--wv-bg);
+  color: var(--wv-ink);
+}
+
+:where(html[data-theme="dark"], html[data-theme="auto"][data-theme-time="dark"]) :where(.wv-root, .wv-root *, .wv-root ::before, .wv-root ::after) {
+  border-color: var(--wv-hair);
+}
+
+/* Manual Light override beats system prefers-color-scheme: dark (and admin OS media query) */
+html[data-theme="light"],
+html[data-theme="light"]:has([data-admin-shell]) {
+  color-scheme: light;
+  --sh-background: 0 0% 100%;
+  --sh-foreground: 22 17% 9%;
+  --sh-card: 0 0% 100%;
+  --sh-card-foreground: 22 17% 9%;
+  --sh-popover: 0 0% 100%;
+  --sh-popover-foreground: 22 17% 9%;
+  --sh-primary: 22 17% 9%;
+  --sh-primary-foreground: 40 38% 97%;
+  --sh-secondary: 40 38% 97%;
+  --sh-secondary-foreground: 22 17% 9%;
+  --sh-muted: 40 38% 97%;
+  --sh-muted-foreground: 32 9% 43%;
+  --sh-ui-accent: 38 30% 94%;
+  --sh-ui-accent-foreground: 22 17% 9%;
+  --sh-destructive: 10 59% 45%;
+  --sh-destructive-foreground: 0 0% 100%;
+  --sh-border: 35 20% 88%;
+  --sh-input: 35 20% 88%;
+  --sh-ring: 22 17% 9%;
+  --sh-sidebar: 0 0% 100%;
+  --sh-sidebar-foreground: 22 17% 9%;
+  --sh-sidebar-primary: 22 17% 9%;
+  --sh-sidebar-primary-foreground: 0 0% 100%;
+  --sh-sidebar-accent: 35 20% 96%;
+  --sh-sidebar-accent-foreground: 22 17% 9%;
+  --sh-sidebar-border: 35 20% 88%;
+  --sh-sidebar-ring: 22 17% 9%;
+  --sh-chart-1: 22 17% 9%;
+  --sh-chart-2: 31 53% 64%;
+  --sh-chart-3: 32 9% 43%;
+  --sh-chart-4: 10 59% 45%;
+  --sh-chart-5: 35 20% 78%;
+
+  --wv-bg: #ffffff;
+  --wv-surface: #faf8f4;
+  --wv-surface-alt: #f5f2ed;
+  --wv-surface-hover: #f1ece4;
+  --wv-surface-active: #e9e2d7;
+  --wv-card-bg: #ffffff;
+  --wv-input-bg: #faf9f6;
+  --wv-input-border: #ded8cf;
+  --wv-input-disabled-bg: #f0eee9;
+  --wv-ink: #1c1714;
+  --wv-ink-inv: #ffffff;
+  --wv-muted: #776e64;
+  --wv-hair: #e7e2db;
+  --wv-signal: #b4452f;
+  --wv-foot: #faf8f4;
+  --wv-header-bg: rgba(255, 255, 255, 0.78);
+  --wv-overlay-bg: rgba(255, 255, 255, 0.94);
+  --wv-overlay-rgb: 255, 255, 255;
+  --wv-cookie-bg: #fcfbf8;
+  --wv-scrim: rgba(28, 23, 20, 0.36);
+  --wv-shadow: rgba(28, 23, 20, 0.12);
+  --wv-glow-1: rgba(28, 23, 20, 0.045);
+  --wv-glow-2: rgba(28, 23, 20, 0.012);
+  --wv-btn-fill: #1c1714;
+  --wv-btn-hover: #514035;
+  --wv-btn-pressed: #3d2d22;
+  --wv-btn-text: #ffffff;
+  --wv-ph-from: #f5f2ed;
+  --wv-ph-to: #e8e2d9;
+  --wv-heart-shadow: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.9));
+  --wv-card-shadow: 0 1px 2px rgba(28, 23, 20, 0.04), 0 14px 34px -18px rgba(28, 23, 20, 0.09);
+}
+
+html[data-theme="light"] body,
+html[data-theme="light"]:has([data-admin-shell]) body {
+  background: var(--wv-bg);
+  color: var(--wv-ink);
+}
+
+.wv-logo-light {
+  display: block;
+}
+.wv-logo-dark {
+  display: none;
+}
+html[data-theme="dark"] .wv-logo-light,
+html[data-theme="auto"][data-theme-time="dark"] .wv-logo-light {
+  display: none;
+}
+html[data-theme="dark"] .wv-logo-dark,
+html[data-theme="auto"][data-theme-time="dark"] .wv-logo-dark {
+  display: block;
+}
+
+/* Monochrome pill theme switcher — pure token styling & non-overlapping >=44px touch targets */
+.wv-theme-capsule {
+  border: 1px solid var(--wv-hair);
+  background: var(--wv-surface);
+  border-radius: 9999px;
+  padding: 3px;
+}
+.wv-theme-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% / 3);
+  border-radius: 9999px;
+  background: var(--wv-ink);
+  box-shadow: 0 1px 3px var(--wv-shadow);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wv-theme-thumb {
+    transition: none;
+  }
+}
+.wv-theme-opt {
+  position: relative;
+  z-index: 1;
+  color: var(--wv-muted);
+  transition: color 180ms ease;
+}
+.wv-theme-opt:hover {
+  color: var(--wv-ink);
+}
+.wv-theme-opt[aria-checked="true"],
+.wv-theme-opt[aria-checked="true"]:hover {
+  color: var(--wv-ink-inv);
+}
+.wv-theme-opt-hit::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
 /* Админка — целиком на Jost (владелец 28.09: «шрифты поменяй»): засечки
    Cormorant в заголовках, марке и крупных цифрах читались как чужой шрифт
    рядом с дашбордом аналитики, который весь на Jost. Витрина White и так без
@@ -239,7 +574,8 @@ body {
   overscroll-behavior-y: auto;
   /* White by default — every shell gets this for free and none has to
      remember to opt out. Dark is now the thing you opt INTO, below. */
-  background: #fff;
+  background: var(--wv-bg, #fff);
+  color: var(--wv-ink, #1c1714);
   position: relative;
   overflow-x: clip;
 }
@@ -392,11 +728,11 @@ summary:focus-visible,
    field's own rule going from hairline to ink. One line, darker, which is a
    visible change of state without a second line appearing under the first. */
 .wv-field {
-  border-bottom-color: #e8e2d9;
+  border-bottom-color: var(--wv-hair, #e8e2d9);
   transition: border-color 0.25s ease;
 }
 .wv-field:focus {
-  border-bottom-color: #1c1714;
+  border-bottom-color: var(--wv-ink, #1c1714);
   outline: none;
   box-shadow: none;
 }
@@ -1627,6 +1963,34 @@ h2.font-display:not(.wv-root *),
   to   { transform: translateX(-25%); }
 }
 
+.err2 {
+  color: var(--wv-ink, #1c1714);
+  background: var(--wv-bg, #fff);
+}
+.err2-signal-icon,
+.err2-desc {
+  color: var(--wv-muted, #776e64);
+}
+.err2-code {
+  color: var(--wv-ink, #1c1714);
+}
+.err2-btn-primary {
+  background: var(--wv-btn-fill, #1c1714);
+  color: var(--wv-btn-text, #fff);
+  border-color: var(--wv-btn-fill, #1c1714);
+}
+.err2-btn-primary:hover {
+  background: var(--wv-bg, #fff);
+  color: var(--wv-ink, #1c1714);
+}
+.err2-btn-ghost {
+  color: var(--wv-ink, #1c1714);
+  border-color: var(--wv-hair, #e7e2db);
+}
+.err2-btn-ghost:hover {
+  border-color: var(--wv-ink, #1c1714);
+}
+
 /* ──────────────────────────────────────────────────────────────
    Variant 2 "White" — scoped helpers (wv- prefix). Used only on the
    /white showcase route; namespaced so they never touch the gradient site.
@@ -1644,28 +2008,47 @@ h2.font-display:not(.wv-root *),
 .wv-delay-3 { animation-delay: 0.24s; }
 
 .wv-btn {
-  background: #1c1714;
-  color: #fff;
-  border: 1px solid #1c1714;
-  border-radius: 999px;
-  transition: background 0.4s cubic-bezier(0.4, 0, 0, 1), color 0.4s cubic-bezier(0.4, 0, 0, 1), opacity 0.18s ease;
+  --wv-button-fill: var(--wv-btn-fill, #1c1714);
+  --wv-button-hover: var(--wv-btn-hover, #514035);
+  --wv-button-pressed: var(--wv-btn-pressed, #3d2d22);
+  --wv-button-transition: background-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  background: var(--wv-button-fill) linear-gradient(var(--wv-button-hover), var(--wv-button-hover)) left center / 0% 100% no-repeat;
+  color: var(--wv-btn-text, #fff);
+  border: 1px solid var(--wv-button-fill);
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: normal;
+  cursor: pointer;
+  transition: var(--wv-button-transition);
 }
-/* Hover only on hover-capable devices — otherwise iOS sticky-hover leaves the
-   invert stuck on the (non-navigating) add-to-bag button after a tap. */
+/* Keep both fills opaque so labels stay legible over photography. */
+.wv-btn--light {
+  --wv-button-fill: #f8f3e8;
+  --wv-button-hover: #e2cfb5;
+  --wv-button-pressed: #d6bc9a;
+  color: #1c1714;
+}
+
+.wv-btn:focus-visible:not(:disabled) { background-size: 100% 100%; }
+
+/* Pointer hover stays off on touch screens, including after iOS taps. */
 @media (hover: hover) {
-  .wv-btn:hover {
-    background: transparent;
-    color: #1c1714;
-  }
-  .wv-btn:disabled:hover {
-    background: #1c1714;
-    color: #fff;
-  }
+  .wv-btn:hover:not(:disabled) { background-size: 100% 100%; }
 }
-/* Touch/press feedback — phones have no hover, so respond to :active.
-   Opacity (not transform) keeps it reduced-motion-safe. */
+
 .wv-btn:active:not(:disabled) {
-  opacity: 0.8;
+  background-color: var(--wv-button-pressed);
+  background-size: 0% 100%;
 }
 /* Size-gated CTA: dimmed + non-actionable until a size is chosen. */
 .wv-btn:disabled {
@@ -1673,19 +2056,73 @@ h2.font-display:not(.wv-root *),
   cursor: not-allowed;
 }
 
-/* Та же кнопка, но прямыми углами. Пилюля читается кнопкой, пока она короткая
-   («В корзину», «В магазин», «Хорошо»); растянутая на всю ширину формы она
-   превращается в капсулу, а витрина везде держит прямой угол и волосяную
-   линию. Правило стоит после .wv-btn и поэтому перебивает его радиус без
-   !important. */
-.wv-btn-flat {
-  border-radius: 0;
+.wv-btn-secondary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--wv-hair, #e7e2db);
+  border-radius: 4px;
+  background: var(--wv-bg, #fff);
+  color: var(--wv-ink, #1c1714);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+@media (hover: hover) {
+  .wv-btn-secondary:hover:not(:disabled) {
+    background: var(--wv-surface-alt, #f5f2ed);
+    border-color: var(--wv-ink, #1c1714);
+  }
+}
+.wv-btn-secondary:active:not(:disabled) {
+  background: var(--wv-surface-active, #e9e2d7);
+}
+.wv-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wv-size-chip {
+  border: 1px solid var(--wv-hair, #e7e2db);
+  color: var(--wv-ink, #1c1714);
+  background: transparent;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+@media (hover: hover) {
+  .wv-size-chip:hover {
+    border-color: var(--wv-ink, #1c1714);
+    background: var(--wv-btn-fill, #1c1714);
+    color: var(--wv-btn-text, #fff);
+  }
+}
+
+.wv-root select option {
+  background: var(--wv-surface, #faf8f4);
+  color: var(--wv-ink, #1c1714);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wv-btn,
+  .wv-btn-secondary,
+  .wv-size-chip { transition: none; }
 }
 
 .wv-quickadd {
   transform: translateY(100%);
   opacity: 0;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+.wv-quickadd:where(.wv-btn) {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease,
+    var(--wv-button-transition);
 }
 /* Reveal Quick Add on hover, or when keyboard focus lands anywhere inside the
    card (the trigger lives inside .wv-card, so :focus-within — not
@@ -1720,7 +2157,7 @@ h2.font-display:not(.wv-root *),
 .wv-root [role="button"]:focus-visible,
 .wv-root summary:focus-visible,
 .wv-root [tabindex]:focus-visible {
-  outline: 2px solid #1c1714;
+  outline: 2px solid var(--wv-ink, #1c1714);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -1748,6 +2185,17 @@ h2.font-display:not(.wv-root *),
   opacity: 1;
   transform: translateY(0);
 }
+/* Closed mobile search must also leave the keyboard and accessibility tree.
+   The same field stays visible at sm and above, independently of mobile state. */
+.wv-shop-search > * { visibility: hidden; }
+.wv-shop-search[data-open='true'] > * { visibility: visible; }
+@media (min-width: 640px) {
+  .wv-shop-search > * {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .wv-reveal,
   .wv-reveal > * { transition: none; }
@@ -1759,7 +2207,7 @@ h2.font-display:not(.wv-root *),
    caret. */
 input,
 textarea {
-  caret-color: #1c1714;
+  caret-color: var(--wv-ink, #1c1714);
 }
 
 /* Whatever wraps a field and draws its rule — the newsletter row, a search
@@ -1768,7 +2216,7 @@ textarea {
   transition: border-color 0.25s ease;
 }
 .wv-fieldline:focus-within {
-  border-color: #1c1714 !important;
+  border-color: var(--wv-ink, #1c1714) !important;
 }
 /* A field you have clicked into shows a caret, and its container already draws
    a rule beneath it — a second, darker line stacked on that one read as a
@@ -1797,7 +2245,7 @@ textarea {
    image slot reads the same; swap these .wv-ph blocks for <Image> once the
    Higgsfield model-on-white shots land. */
 .wv-ph {
-  background: linear-gradient(160deg, #f5f2ed, #e8e2d9);
+  background: linear-gradient(160deg, var(--wv-ph-from, #f5f2ed), var(--wv-ph-to, #e8e2d9));
 }
 
 /* White reads sans-serif: inside the wv-root the display face re-points at the
@@ -1915,11 +2363,11 @@ textarea {
 }
 @media (hover: hover) {
   .wv-tap:hover {
-    background-color: #f1ece4;
+    background-color: var(--wv-surface-hover, #f1ece4);
   }
 }
 .wv-tap:active {
-  background-color: #e9e2d7;
+  background-color: var(--wv-surface-active, #e9e2d7);
 }
 
 /* Bar icons: the same wash, drawn smaller — a 34px disc centred inside the
@@ -1943,11 +2391,11 @@ textarea {
 }
 @media (hover: hover) {
   .wv-tap-sm:hover::after {
-    background-color: #f1ece4;
+    background-color: var(--wv-surface-hover, #f1ece4);
   }
 }
 .wv-tap-sm:active::after {
-  background-color: #e9e2d7;
+  background-color: var(--wv-surface-active, #e9e2d7);
 }
 
 /* Opt-in scroll-driven entrance (add wv-scrub next to wv-rise): the block
@@ -1984,7 +2432,7 @@ textarea {
   pointer-events: none;
 }
 .wv-tiles span {
-  background: linear-gradient(160deg, #f5f2ed, #e8e2d9);
+  background: linear-gradient(160deg, var(--wv-ph-from, #f5f2ed), var(--wv-ph-to, #e8e2d9));
   animation: wv-tile-out 0.5s ease-out forwards;
 }
 .wv-tiles span:nth-child(even) {
@@ -2007,10 +2455,11 @@ textarea {
    X unfolds back into lines over the whole ride home, not in a blink. */
 .wv-twin .hamburger-close .hamburger-top,
 .wv-twin .hamburger-close .hamburger-bottom {
-  animation-duration: 560ms;
+  animation-duration: 250ms;
 }
 .wv-twin .hamburger-close .hamburger-middle {
-  animation-duration: 360ms;
+  animation-duration: 170ms;
+  animation-delay: 80ms;
 }
 
 /* The dialog container takes focus on open (instead of its first link) —
@@ -2058,20 +2507,20 @@ textarea {
   content: '';
   position: absolute;
   inset: 0;
-  background: #1c1714;
+  background: var(--wv-btn-fill, #1c1714);
   transform: translateY(101%);
   transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (hover: hover) {
   .wv-cta:hover {
-    color: #fff !important;
+    color: var(--wv-btn-text, #fff) !important;
   }
   .wv-cta:hover::after {
     transform: translateY(0);
   }
 }
 .wv-cta:focus-visible {
-  color: #fff !important;
+  color: var(--wv-btn-text, #fff) !important;
 }
 .wv-cta:focus-visible::after {
   transform: translateY(0);
@@ -2080,7 +2529,7 @@ textarea {
   transform: translateY(0);
 }
 .wv-cta:active {
-  color: #fff !important;
+  color: var(--wv-btn-text, #fff) !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .wv-cta,
@@ -2174,7 +2623,7 @@ textarea {
 }
 .wv-menu-item {
   opacity: 0;
-  animation: wv-menu-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: wv-menu-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2328,33 +2777,13 @@ textarea {
   }
 }
 
-/* Плавающие линии на странице входа (блок auth-5, WhiteFloatingPaths.tsx).
-   У Efferd ими занимается motion/react: 72 пути, каждый со своей покадровой
-   анимацией pathLength/pathOffset. Здесь ровно тот же эффект без библиотеки —
-   атрибут pathLength="1" на <path> нормирует длину любой кривой к единице,
-   поэтому один и тот же штрих с разрывом гоняется по всем путям сразу;
-   длительность и сдвиг фазы приходят инлайном. Ключевые кадры непрозрачности
-   взяты из блока дословно (0.3 → 0.6 → 0.3). */
-@keyframes wv-paths {
-  0%   { stroke-dashoffset: 0; opacity: 0.3; }
-  50%  { stroke-dashoffset: -0.5; opacity: 0.6; }
-  100% { stroke-dashoffset: -1; opacity: 0.3; }
-}
+/* Декоративные линии на странице входа (блок auth-5, WhiteFloatingPaths.tsx).
+   Статичные волосяные кривые без покадровой анимации stroke-dashoffset + opacity:
+   в Chromium/Chrome на macOS (Skia Graphite/Metal) одновременная анимация
+   72 .wv-path срывала тайлы композитора всей страницы. Непрозрачность 0.5
+   совпадает с прежним состоянием prefers-reduced-motion. */
 .wv-path {
-  /* 0.8 нарисовано, 0.2 разрыв: разрыв едет по кривой и читается как движение,
-     но линия при этом всё время на месте. Поставить разрыв в целую единицу
-     (буквально «1 1») — и половину цикла кривой не видно вовсе; на светлом
-     фоне панель от этого пустеет. */
-  stroke-dasharray: 0.8 0.2;
-  animation: wv-paths 24s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  /* Линии остаются — стоит только движение. */
-  .wv-path {
-    animation: none;
-    stroke-dasharray: none;
-    opacity: 0.5;
-  }
+  opacity: 0.5;
 }
 
 /* Бегущая строка на главной (WhiteTicker.tsx, storefront_sections
@@ -2513,6 +2942,168 @@ body:has([data-edit-bar='full']) [data-edit-bar='intent'] {
    не заливает ничего, и в этом вся разница. */
 .page-enter {
   animation: pageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.wv-owner-link {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.wv-owner-link::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: currentColor;
+  opacity: 0.06;
+  transform: translateX(-101%);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wv-owner-link:focus-visible::before { transform: none; }
+.wv-owner-link:active:not(:disabled) { opacity: 0.75; }
+
+.wv-dynamic-width {
+  display: inline-block;
+  vertical-align: middle;
+  transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wv-dynamic-content {
+  display: inline-block;
+  width: max-content;
+  animation: wv-action-enter 180ms ease-out;
+}
+@keyframes wv-action-enter {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.wv-scroll-fade {
+  --wv-fade-top: 0px;
+  --wv-fade-bottom: 0px;
+  scroll-padding-block: 6px;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--wv-fade-top), #000 calc(100% - var(--wv-fade-bottom)), transparent);
+}
+/* Keep keyboard targets and their focus rings fully visible. */
+.wv-scroll-fade:focus-within { mask-image: none; }
+
+.wv-telegram-card {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--wv-hair, #e7e2db);
+  border-radius: 6px;
+  background: var(--wv-surface, #faf8f4);
+  color: var(--wv-ink, #1c1714);
+}
+.wv-telegram-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.wv-telegram-card:is([data-state="linked"], [data-state="verified"]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  margin-top: 16px;
+  padding: 14px 0;
+  border-width: 0 0 1px;
+  background: transparent;
+}
+.wv-telegram-card:is([data-state="linked"], [data-state="verified"]) .wv-telegram-heading {
+  gap: 8px;
+  font-size: 14px;
+}
+.wv-telegram-card:is([data-state="linked"], [data-state="verified"]) .wv-telegram-state {
+  min-height: 0;
+  margin-top: 0;
+  color: var(--wv-muted, #776e64);
+  font-size: 12px;
+}
+.wv-telegram-icon {
+  flex-shrink: 0;
+}
+.wv-telegram-progress {
+  animation: wv-telegram-spin 900ms linear infinite;
+}
+@keyframes wv-telegram-spin {
+  to { transform: rotate(360deg); }
+}
+.wv-telegram-copy {
+  margin-top: 10px;
+  color: var(--wv-muted, #776e64);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.wv-telegram-hint {
+  margin-top: 8px;
+  color: var(--wv-muted, #776e64);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.wv-telegram-hint summary {
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+}
+.wv-telegram-state {
+  min-height: 42px;
+  margin-top: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.wv-account-enter,
+.wv-telegram-state {
+  animation: wv-account-state 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.wv-telegram-action {
+  width: 100%;
+  margin-top: 16px;
+  gap: 12px;
+}
+.wv-telegram-open {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid currentColor;
+  text-underline-offset: 4px;
+}
+@keyframes wv-account-state {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (hover: hover) {
+  .wv-owner-link:hover:not(:disabled)::before { transform: none; }
+}
+@media (min-width: 1024px) and (hover: hover) {
+  .wv-owner-link::before {
+    background: hsl(var(--sh-foreground));
+    opacity: 1;
+    transform: translateY(101%);
+  }
+  .wv-owner-link > span {
+    color: inherit;
+    transition: color 180ms ease, width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .wv-owner-link:is(:hover, :focus-visible):not(:disabled) > span {
+    color: hsl(var(--sh-background));
+  }
+}
+@media (max-width: 480px) {
+  .wv-telegram-card { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wv-owner-link::before,
+  .wv-owner-link > span,
+  .wv-dynamic-width { transition: none; }
+  .wv-account-enter,
+  .wv-dynamic-content,
+  .wv-telegram-state,
+  .wv-telegram-progress { animation: none; }
 }
 
 /* Двадцать четвёртое место, где сайт слушает эту настройку. Анимация здесь

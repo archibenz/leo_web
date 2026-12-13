@@ -87,7 +87,7 @@ export type WhiteProduct = {
   // PDP shows the single `image` — never other products' shots dressed up as views.
   gallery?: string[];
   // The product's Wildberries article — powers the "buy on Wildberries" links.
-  nm: number;
+  nm?: number;
   // Which drop the piece belongs to. Absent means the collection currently in
   // store; 'aw26' is the autumn-winter drop, which is on neither marketplace yet
   // — those pieces reach the site ahead of the warehouse and read as pre-order

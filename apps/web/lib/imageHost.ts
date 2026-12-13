@@ -6,14 +6,13 @@
 // PDP rather than degrade. These helpers let each image resolver drop a src
 // next/image can't render, so the card falls back to its gradient/placeholder.
 //
-// Keep ALLOWED_IMAGE_HOSTS in sync with next.config.mjs → images.remotePatterns
-// (same protocol + hostname pairs).
+// Keep ALLOWED_IMAGE_HOSTS in sync with next.config.mjs → production
+// images.remotePatterns (http://localhost is restricted to development uploads).
 
 type ImageHostPattern = {protocol: 'http' | 'https'; hostname: string};
 
 export const ALLOWED_IMAGE_HOSTS: readonly ImageHostPattern[] = [
   {protocol: 'https', hostname: 'images.unsplash.com'},
-  {protocol: 'http', hostname: 'localhost'},
   {protocol: 'https', hostname: 'reinasleo.com'},
   {protocol: 'https', hostname: 'www.reinasleo.com'},
 ];

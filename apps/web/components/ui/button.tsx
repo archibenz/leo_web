@@ -27,17 +27,15 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost: "hover:bg-ui-accent hover:text-ui-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        owner: "wv-owner-link gap-4 rounded-[2px] border border-current bg-transparent text-current text-[13px] font-normal uppercase tracking-[0.12em] shadow-none",
         // Кнопка витрины. Заведена потому, что `accent` в теме — золото
         // градиентной админки: любой блок Efferd с `ghost`/`outline` из
         // коробки подсвечивается золотом на ховере, и каждый раз это
         // перебивали руками. Внешний вид не дублируется — вариант просто
         // надевает .wv-btn (globals.css), единственный источник правды для
-        // CTA White: чернильный прямоугольник, который на ховере
-        // выворачивается. .wv-btn-flat снимает радиус: пилюля хороша на
-        // коротком CTA, но растянутая во всю ширину формы читается капсулой,
-        // которой на витрине нет нигде. rounded-none — для twMerge, чтобы он
-        // выбросил базовый rounded-md из класса.
-        white: "wv-btn wv-btn-flat rounded-none",
+        // CTA White: чернильный прямоугольник с плавной инверсией при
+        // наведении. rounded-none снимает базовое скругление через twMerge.
+        white: "wv-btn rounded-none",
       },
       size: {
         default: "h-9 px-4 py-2",
@@ -45,6 +43,7 @@ const buttonVariants = cva(
         lg: "h-10 rounded-md px-8",
         icon: "h-9 w-9",
         white: "min-h-[52px] px-9 py-4",
+        owner: "min-h-12 px-4 py-3",
       },
     },
     defaultVariants: {

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from '@/components/loading/LoadingLink';
 import {Fragment, useEffect, useRef} from 'react';
 import {useTranslations} from 'next-intl';
 import {useWhiteBag} from '../../hooks/useWhiteBag';
@@ -9,10 +10,11 @@ import WhiteHeaderActions from './WhiteHeaderActions';
 import WhiteFooter from './WhiteFooter';
 import WhiteProductCard from './WhiteProductCard';
 import WhiteTicker from './WhiteTicker';
+import WhiteHeroVideo from './WhiteHeroVideo';
 import {INK, MUTED, HAIR} from './wv-palette';
 import {WhiteArrow} from './wv-icons';
 import EditableSection from '../../components/editor/EditableSection';
-import {safeJsonLd} from '../../lib/jsonLd';
+import {useVisibleVideo} from '../../lib/useVisibleVideo';
 import type {StorefrontSection, WhiteProduct} from '../../lib/catalogue/types';
 
 // Variant 2 "White" showcase. Rendered through a portal to document.body so the
@@ -27,8 +29,12 @@ import type {StorefrontSection, WhiteProduct} from '../../lib/catalogue/types';
 
 // Today's files, kept as the fallback for a storefront with no sections yet.
 const HERO_POSTER = '/images/white/hero-mark2.jpg';
+const HERO_POSTER_AVIF = '/images/white/hero-mark2.avif';
+const HERO_POSTER_WEBP = '/images/white/hero-mark2.webp';
 const HERO_VIDEO = '/videos/white/hero-mark2.mp4';
 const HERO_POSTER_DESKTOP = '/images/white/hero-desktop.jpg';
+const HERO_POSTER_DESKTOP_AVIF = '/images/white/hero-desktop.avif';
+const HERO_POSTER_DESKTOP_WEBP = '/images/white/hero-desktop.webp';
 const HERO_VIDEO_DESKTOP = '/videos/white/hero-desktop.mp4';
 const SETS_POSTER = '/images/white/sets-static.jpg';
 const SETS_VIDEO = '/videos/white/sets-static.mp4';
@@ -42,7 +48,6 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
   /** Тот же поразовый nonce, которым подписаны JSON-LD на этой странице. */
   nonce?: string;
 }) {
-  const heroVideoRef = useRef<HTMLVideoElement>(null);
   const setsVideoRef = useRef<HTMLVideoElement>(null);
   const {count} = useWhiteBag();
   const {count: favCount} = useWhiteFavourites();
@@ -84,97 +89,8 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
     return () => window.removeEventListener('hashchange', toHash);
   }, []);
 
-  // РОЛИК СЕТОВ НЕ ЗАБИРАЕТ КАНАЛ У ГЕРОЯ.
-  //
-  // Он лежит ниже сгиба, но стоял с autoPlay — а autoPlay заставляет браузер
-  // качать файл НЕЗАВИСИМО от preload="none": чтобы играть, надо скачать.
-  // Адрес при этом виден сканеру предзагрузки прямо в разметке, тогда как у
-  // героя адреса в разметке нет вовсе (он появляется после гидратации, см.
-  // объяснение ниже). Итог измерен 21.09 на телефонном профиле:
-  //
-  //   sets-static.mp4 (не виден)  @1813 мс
-  //   hero-mark2.mp4  (на экране) @4729 мс
-  //
-  // Ролик, которого человек не видит, начинал грузиться на 2,9 секунды раньше
-  // того, на который он смотрит, и на узком канале это прямо отодвигает первый
-  // кадр героя.
-  //
-  // Лечение: играть, когда подходит к экрану, а не при загрузке страницы.
-  // rootMargin в пол-экрана — чтобы к моменту, когда блок доехал до глаз, файл
-  // уже был. Наблюдателя нет (старый движок) — играем сразу, как раньше: без
-  // ролика блок теряет смысл, а постер у него и так стоит.
-  useEffect(() => {
-    const v = setsVideoRef.current;
-    if (!v) return;
-    // И КАРТИНКА ТОЖЕ, а не только ролик. Атрибут `poster` не слушает
-    // preload="none": браузер тянет его всегда, и 161 КБ блока НИЖЕ СГИБА
-    // стояли в очереди первого экрана рядом с постером героя. Замерено 21.09:
-    // sets-static.jpg стартовал на 370 мс и делил канал с тем, на что человек
-    // в этот момент смотрит.
-    //
-    // Днём мы убрали отсюда autoPlay и решили, что случай закрыт. Он был
-    // закрыт наполовину: ролик перестал грузиться, его картинка — нет.
-    const пуск = () => {
-      const картинка = v.getAttribute('data-poster');
-      if (картинка && !v.getAttribute('poster')) v.setAttribute('poster', картинка);
-      void v.play()?.catch(() => {});
-    };
-    if (typeof IntersectionObserver === 'undefined') {
-      пуск();
-      return;
-    }
-    const наблюдатель = new IntersectionObserver(
-      (записи) => {
-        if (!записи.some((з) => з.isIntersecting)) return;
-        пуск();
-        наблюдатель.disconnect();
-      },
-      {rootMargin: '50% 0px'},
-    );
-    наблюдатель.observe(v);
-    return () => наблюдатель.disconnect();
-  }, []);
-
-  // Two single-source <video> elements (one per breakpoint, toggled by CSS)
-  // were also tried and measured: a `display:none` container does not stop
-  // either engine from fetching its <video>, so that layout traded the
-  // flicker for doubled traffic and was dropped (see the report).
-  //
-  // What's here instead: the video ships with no <source> at all, and JS is
-  // the only thing that ever picks one, on every engine. `media` on
-  // <video><source> looked like a safe native alternative and is not one —
-  // measured, Safari does not evaluate it and settles on whichever source
-  // lacks a `media` condition, while parsing the initial HTML, before
-  // hydration can run. A wide Safari session opened the portrait file
-  // regardless of JS, and the fix that used to live here (forcing `v.src`
-  // after the fact) corrected playback but not that first, already-wasted
-  // request. Removing the native `<source>` removes the request.
-  //
-  // Cost, stated plainly: motion now starts after hydration on every engine,
-  // where Chrome used to start it natively from the parsed HTML. The
-  // <picture> layer above is what makes that an acceptable trade — the frame
-  // on screen for the entire gap before this effect runs is already the
-  // correct one, not a placeholder standing in for it.
-  useEffect(() => {
-    const v = heroVideoRef.current;
-    if (!v) return;
-    // Reduced motion leaves the poster as the whole banner — no source is
-    // ever set, so there is nothing to later pause.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Источник мог уже поставить встроенный скрипт при разборе HTML. Тогда
-    // трогать его нельзя: повторное присваивание начинает загрузку заново и
-    // съедает ровно тот выигрыш, ради которого скрипт и добавлен.
-    if (!v.getAttribute('src')) {
-      v.src = window.matchMedia('(min-width: 1024px)').matches ? heroVideoDesktop : heroVideo;
-      v.load();
-    }
-    // Optional chaining, not just the catch: jsdom's HTMLMediaElement.play()
-    // returns undefined instead of a Promise, and a real browser is not
-    // guaranteed to differ in every embedding (e.g. some WebViews).
-    void v.play()?.catch(() => {});
-  }, [heroVideo, heroVideoDesktop]);
-
-
+  // Preload near the viewport; playback waits until the film is on screen.
+  useVisibleVideo(setsVideoRef, setsVideo, setsPoster);
 
   return (
     <>
@@ -195,7 +111,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
         {/* The season banner is a quiet fashion-film loop; the still frame
             below (the <picture>) is the poster, so slow networks and
             reduced-motion see the photo — and it's what's on screen for the
-            entire gap before the effect above picks a video file.
+            entire gap before the first video frame is ready.
 
             Two cuts of the film, because the band is a different shape on each.
             A phone gets the 3:4 portrait; a desktop is a ~2:1 letterbox, and
@@ -216,25 +132,21 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
             equivalent — this is the one deliberate exception to the
             project's "raster goes through next/image" rule. */}
         <picture aria-hidden="true">
+          {heroPosterDesktop === HERO_POSTER_DESKTOP && (
+            <>
+              <source media="(min-width: 1024px)" srcSet={HERO_POSTER_DESKTOP_AVIF} type="image/avif" />
+              <source media="(min-width: 1024px)" srcSet={HERO_POSTER_DESKTOP_WEBP} type="image/webp" />
+            </>
+          )}
           <source media="(min-width: 1024px)" srcSet={heroPosterDesktop} />
-          {/* fetchPriority="high" — это самое крупное изображение первого
-              экрана и то единственное, что человек видит, пока ролик едет.
-              Замер 21.09 на телефонном профиле: постер стартует рано (361 мс),
-              но доезжает только к 4000 — потому что делит канал с 17 скриптами
-              на 1065 КБ и семью шрифтами. Подсказка не ускоряет сеть, она
-              меняет ОЧЕРЕДЬ: браузер ставит эту картинку впереди сценариев,
-              которые всё равно понадобятся позже.
-
-              Отдельного выигрыша она сейчас НЕ ДАЛА: 3575 против 3645 мс —
-              это разброс. Оставлена сознательно, и вот разница с `<link
-              rel=preload as="video">`, который мы отсюда выбросили. Тот
-              браузеру НЕИЗВЕСТЕН: он пишет в консоль «unsupported as value»
-              и не делает ничего — запись врала. Эту он понимает и исполняет,
-              просто двигать картинку внутри очереди на мегабайт сценариев
-              почти некуда. Механизм работает, следствие заглушено.
-              Уберём 502 КБ заглушек размытия из products-lqip.ts — и мерить
-              надо будет заново, здесь ожидается прибавка.
-              Стоит ноль байт. */}
+          {heroPoster === HERO_POSTER && (
+            <>
+              <source srcSet={HERO_POSTER_AVIF} type="image/avif" />
+              <source srcSet={HERO_POSTER_WEBP} type="image/webp" />
+            </>
+          )}
+          {/* fetchPriority="high" — приоритетный постер первого экрана,
+              загружаемый до отложенных сценариев, пока подгружается видео. */}
           <img
             src={heroPoster}
             alt=""
@@ -242,64 +154,9 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
             className="absolute inset-0 h-full w-full object-cover object-[50%_22%]"
           />
         </picture>
-        {/* No <source>, no autoPlay: the effect above is the only thing that
-            ever sets a src, on every engine — see it for why. */}
-        <video
-          id="wv-hero-video"
-          ref={heroVideoRef}
-          // Скрипт ниже ставит src ДО оживления — значит на сервере атрибута
-          // нет, а в разметке он уже есть. React считает это несовпадением и
-          // пишет «some attributes … didn't match. This won't be patched up»;
-          // в dev это поднимает оверлей ошибок Next, а тот ПЕРЕХВАТЫВАЕТ
-          // КЛИКИ — три спека про интерактив падали именно на этом, а не на
-          // сломанной гидратации (она цела: меню открывается, ошибок в бою
-          // нет).
-          //
-          // Расхождение здесь НАМЕРЕННОЕ и ровно то, для чего этот флаг и
-          // существует. Он гасит предупреждение только про атрибуты самого
-          // элемента, на детей не распространяется. Тем же приёмом и по тому
-          // же поводу подписаны JSON-LD в layout.tsx — там расходится nonce.
-          suppressHydrationWarning
-          muted
-          loop
-          playsInline
-          preload="none"
-          className="absolute inset-0 h-full w-full object-cover object-[50%_22%]"
-        />
-        {/* ИСТОЧНИК СТАВИТСЯ ПРИ РАЗБОРЕ HTML, А НЕ ПОСЛЕ ГИДРАТАЦИИ.
-            Выбор по-прежнему делает JS — значит ловушка, из-за которой убрали
-            <source>, не возвращается: Safari не вычисляет `media` на <source>,
-            а matchMedia вычисляют все.
-
-            Цена прежнего устройства измерена 21.09 на телефонном профиле
-            (1,5 Мбит/с, процессор ×4): источник появлялся на 4,3 с, первый кадр
-            на 5,7 с. Всё это время канал простаивал, потому что браузер не знал
-            адреса.
-
-            <link rel="preload" as="video"> пробовал первым — НЕ РАБОТАЕТ:
-            Chromium пишет в консоль «uses an unsupported `as` value» и
-            игнорирует подсказку целиком. Замер это и показал: ни одного
-            лишнего запроса, ни одной выигранной миллисекунды.
-
-            Адреса приходят из админки (hero.videoUrl), поэтому экранируются тем
-            же safeJsonLd, что и JSON-LD на этой странице: `</script>` в поле
-            иначе закрыл бы скрипт. nonce — тот же поразовый, что у JSON-LD;
-            без него CSP отобьёт встроенный скрипт, и тогда сработает запасной
-            путь в эффекте ниже. */}
-        <script
-          nonce={nonce}
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{
-            __html:
-              '(function(){var a=' +
-              safeJsonLd([heroVideo, heroVideoDesktop]) +
-              ',v=document.getElementById("wv-hero-video");' +
-              'if(!v||!window.matchMedia)return;' +
-              'if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;' +
-              'v.src=matchMedia("(min-width: 1024px)").matches?a[1]:a[0];' +
-              'v.load();var p=v.play();if(p&&p.catch)p.catch(function(){});})();',
-          }}
-        />
+        {/* JS selects one source: Safari ignores media on video/source. The
+            colocated controller survives editor wrapper remounts. */}
+        <WhiteHeroVideo source={heroVideo} desktopSource={heroVideoDesktop} nonce={nonce} />
         {/* The scrim carries the text contrast on its own so any Higgsfield shot
             (however light in its lower third) keeps the white type AA-legible —
             it ramps to a firm base across the bottom band where the text sits,
@@ -319,7 +176,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
             the same destination as the button below, and announcing "shop the
             collection" twice is worse than not announcing this layer at all.
             Keyboard and screen-reader users get there through the CTA. */}
-        <a
+        <Link
           href={`/${locale}/shop`}
           aria-hidden="true"
           tabIndex={-1}
@@ -337,13 +194,13 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
           </h1>
           {/* pointer-events return here: the wrapper above releases them so the
               banner-wide link underneath stays reachable across the whole scrim. */}
-          <a
+          <Link
             href={`/${locale}/shop`}
-            className="wv-hero-cta wv-arrow-link pointer-events-auto mt-8 inline-flex items-center justify-center gap-3 border border-white/80 px-9 py-4 text-[12px] uppercase tracking-[0.2em] text-white transition-colors [text-shadow:none] hover:bg-white hover:text-[#1c1714]"
+            className="wv-btn wv-btn--light wv-hero-cta wv-arrow-link pointer-events-auto mt-8 gap-3 px-9 py-4 [text-shadow:none]"
           >
             {t('shopCollection')}
             <WhiteArrow />
-          </a>
+          </Link>
         </div>
       </section>
       </EditableSection>
@@ -361,7 +218,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
       <section className="mx-auto max-w-[1400px] pb-24 sm:px-10">
         <div className="grid grid-cols-1 gap-y-10 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-14 lg:grid-cols-3 lg:gap-x-10 lg:gap-y-16">
           {featured.map((p, i) => (
-            <WhiteProductCard key={p.key} locale={locale} product={p} index={i} rise bleed />
+            <WhiteProductCard key={p.key} locale={locale} product={p} index={i} rise bleed imageSizes="(min-width: 1400px) 413px, (min-width: 1024px) calc(33.334vw - 54px), (min-width: 640px) calc(50vw - 56px), 100vw" />
           ))}
         </div>
       </section>
@@ -390,10 +247,9 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
               Capped at 560px on a desktop: at half of a wide viewport the film
               stood 960px tall, and beside something that size the copy next to
               it read as fine print. */}
-          <div className="wv-rise wv-scrub relative mx-auto aspect-[3/4] w-full overflow-hidden lg:max-w-[560px]">
-            {/* Без autoPlay: он тянет файл независимо от preload="none" и
-                отодвигал первый кадр героя (эффект выше, там числа).
-                Пуск даёт наблюдатель, когда блок подходит к экрану. */}
+          <div className="relative mx-auto aspect-[3/4] w-full overflow-hidden lg:max-w-[560px]">
+            {/* Keep the media opaque: a scroll reveal can hide advancing frames.
+                Loading nearby and playing on screen have separate observers. */}
             <video
               ref={setsVideoRef}
               muted
@@ -409,7 +265,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
             {/* The film opens the sets too. Nothing interactive sits inside this
                 cell, so a plain overlay link is enough — no nesting to work
                 around like the hero. */}
-            <a
+            <Link
               href={`/${locale}/sets`}
               aria-hidden="true"
               tabIndex={-1}
@@ -429,10 +285,10 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
             <p className="mt-8 max-w-md text-[15px] leading-relaxed" style={{color: MUTED}}>
               {setsBody}
             </p>
-            <a href={`/${locale}/sets`} className="wv-btn wv-arrow-link mt-10 inline-flex items-center justify-center gap-3 self-start px-9 py-4 text-[12px] uppercase tracking-[0.2em]">
+            <Link href={`/${locale}/sets`} className="wv-btn wv-arrow-link mt-10 inline-flex items-center justify-center gap-3 self-start px-9 py-4 text-[12px] uppercase tracking-[0.2em]">
               {ts('explore')}
               <WhiteArrow />
-            </a>
+            </Link>
           </div>
         </div>
       </section>

@@ -4,7 +4,7 @@ import WhiteShopShowcase from './WhiteShopShowcase';
 export const revalidate = 600;
 import {getStockSnapshot, wbHasStock} from '../../../../lib/stock';
 import {getStorefront} from '../../../../lib/catalogue/fetch';
-import {normalizeWhiteCat, whiteCatLabel, whiteProductHref} from '../../../../lib/catalogue/select';
+import {normalizeWhiteCat, toCardProduct, whiteCatLabel, whiteProductHref} from '../../../../lib/catalogue/select';
 import {brandMeta} from '../../../../lib/openGraph';
 import {safeJsonLd, buildBreadcrumbJsonLd} from '../../../../lib/jsonLd';
 import {SITE_URL} from '../../../../lib/siteUrl';
@@ -88,7 +88,7 @@ export default async function WhiteShopPage({params, searchParams}: Props) {
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: safeJsonLd(breadcrumbJsonLd)}} />
       <WhiteShopShowcase
         locale={locale}
-        products={products}
+        products={products.map(toCardProduct)}
         soldOutKeys={soldOutKeys}
         initialCat={normalizeWhiteCat(cat)}
         initialQuery={typeof q === 'string' ? q : ''}

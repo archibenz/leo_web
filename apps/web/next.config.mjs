@@ -30,7 +30,9 @@ const nextConfig = {
     // list and drop off-list hosts to a placeholder instead of crashing.
     remotePatterns: [
       {protocol: 'https', hostname: 'images.unsplash.com'},
-      {protocol: 'http', hostname: 'localhost'},
+      ...(process.env.NODE_ENV === 'development'
+        ? [{protocol: 'http', hostname: 'localhost', port: '8080', pathname: '/uploads/**'}]
+        : []),
       {protocol: 'https', hostname: 'reinasleo.com'},
       {protocol: 'https', hostname: 'www.reinasleo.com'},
     ],
@@ -43,6 +45,13 @@ const nextConfig = {
   // before next-intl middleware (localePrefix: 'always'), so /white-version is
   // sent to the locale-prefixed showcase before the matcher ever sees it.
   // Temporary (307) on purpose — White is a prototype; the entry may move/retire.
+  async headers() {
+    const cacheHeader = [{key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800'}];
+    return ['/images/:path*', '/videos/:path*', '/logos/:path*'].map((source) => ({
+      source,
+      headers: cacheHeader,
+    }));
+  },
   async redirects() {
     return [
       {source: '/white-version', destination: '/ru/white', permanent: false},

@@ -7,7 +7,7 @@ import {useWhiteFavourites} from '../../hooks/useWhiteFavourites';
 import WhiteHeader from './WhiteHeader';
 import WhiteHeaderActions from './WhiteHeaderActions';
 import WhiteFooter from './WhiteFooter';
-import {INK} from './wv-palette';
+import {BG, INK} from './wv-palette';
 import type {SocialLink} from '../../lib/site/socials';
 
 // The storefront chrome lives in the layout: one header and one footer that
@@ -24,7 +24,7 @@ export default function WhiteChrome({locale, socials, children}: {locale: string
   const activeCat = onShop ? (searchParams.get('cat') ?? 'all') : null;
 
   return (
-    <div className="wv-root relative flex min-h-screen flex-col bg-white font-sans antialiased" style={{color: INK}}>
+    <div className="wv-root relative flex min-h-screen flex-col font-sans antialiased" style={{background: BG, color: INK}}>
       <WhiteHeader
         locale={locale}
         activeCat={activeCat ?? undefined}

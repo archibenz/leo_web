@@ -1,5 +1,6 @@
 'use client';
 
+import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
 import {useState, useEffect, useRef} from 'react';
 import {useTranslations} from 'next-intl';
@@ -10,16 +11,14 @@ import WhiteHeader from '../../WhiteHeader';
 import WhiteHeaderActions from '../../WhiteHeaderActions';
 import WhiteFooter from '../../WhiteFooter';
 import WhiteProductCard from '../../WhiteProductCard';
-import WildberriesButton from '../../../../components/WildberriesButton';
 import WhitePreorder from './WhitePreorder';
 import PdpMeasurements from './PdpMeasurements';
-import {ozonProductUrl} from '../../../../lib/ozon';
+import {hasOzonVariants, isMultiMarketplaceOnly, isOzonOnly, ozonDefaultSize, ozonProductUrl} from '../../../../lib/ozon';
 import {trackSiteEvent} from '../../../../lib/siteEvents';
-import {INK, MUTED, HAIR, SIGNAL} from '../../wv-palette';
+import {INK, INK_INV, MUTED, HAIR, SIGNAL} from '../../wv-palette';
 import {WhiteFavHeart, WhiteArrow} from '../../wv-icons';
 import {WHITE_SIZES, findProductByKey, whiteInStock, whiteAvailability, whitePrice} from '../../../../lib/catalogue/select';
 import type {WhiteProduct, WhiteSet} from '../../../../lib/catalogue/types';
-import {WHITE_LQIP} from '../../products-lqip';
 import EditableBlock from '../../../../components/editor/EditableBlock';
 
 // Variant 2 "White" — product detail (PDP) showcase. Same portal technique as
@@ -31,6 +30,12 @@ import EditableBlock from '../../../../components/editor/EditableBlock';
 // and the chips come from that — offering a size the warehouse cannot ship
 // costs a return and a customer.
 const SIZES = WHITE_SIZES;
+
+// WB colourways for model 3 have different extended runs. Keep the model's
+// published size list authoritative and filter only these verified extensions.
+function supportsModel3Size(productKey: number, color: string, size: string): boolean {
+  return productKey !== 3 || !['2XL', '3XL'].includes(size) || ['black', 'brown', 'grey'].includes(color);
+}
 // Gallery is built per-product below: the product's own photo, plus any extra
 // views it carries — never other products' shots.
 
@@ -77,6 +82,7 @@ export default function WhitePdpShowcase({
   // once instead of hunting for what changed. If they're already looking at the
   // gallery, leave the scroll where it is.
   const pickColour = (key: string) => {
+    if (size && !supportsModel3Size(product.key, key, size)) setSize(null);
     setColor(key);
     setActiveImg(0);
     const el = galleryRef.current;
@@ -104,6 +110,7 @@ export default function WhitePdpShowcase({
   const ru = locale === 'ru';
   const t = useTranslations('white.pdp');
   const selectedColor = productColors.find((c) => c.key === color) ?? productColors[0]!;
+  const visibleSizes = (product.sizes ?? SIZES).filter((s) => supportsModel3Size(product.key, selectedColor.key, s));
   const bagProduct = product;
   const inStock = whiteInStock(product);
   // The product's own photo, plus any extra views it carries. No cross-product
@@ -118,7 +125,8 @@ export default function WhitePdpShowcase({
   const favourited = isFavourite(bagProduct.key);
   // Pricing follows the swatch, the way the buy link already does: the red
   // balloon skirt is half the ivory one.
-  const shownPrice = whitePrice(bagProduct, selectedColor);
+  const isUnpricedBrownLongSkirt = product.key === 23 && selectedColor.key === 'brown';
+  const shownPrice = isUnpricedBrownLongSkirt ? {price: undefined, sale: undefined} : whitePrice(bagProduct, selectedColor);
   const handleAdd = () => {
     if (!size) return;
     // Charge the effective (sale) price the PDP shows — not the struck regular.
@@ -172,11 +180,16 @@ export default function WhitePdpShowcase({
   // follows the swatch the customer picked. Falling back to the product's own
   // article sends them to whichever colour happens to be the default — which is
   // how the sand harem trousers were linking to the white ones.
-  const wbUrl = `https://www.wildberries.ru/catalog/${selectedColor.nm ?? bagProduct.nm}/detail.aspx`;
-  const ozonUrl = ozonProductUrl(bagProduct);
-  const availability = whiteAvailability(bagProduct, {onOzon: Boolean(ozonUrl), onWb: onWildberries});
+  const multiMarketplaceOnly = isMultiMarketplaceOnly(product.key) || isUnpricedBrownLongSkirt;
+  const wbNm = multiMarketplaceOnly ? selectedColor.nm : selectedColor.nm ?? bagProduct.nm;
+  const wbUrl = wbNm ? `https://www.wildberries.ru/catalog/${wbNm}/detail.aspx` : null;
+  const ozonOnly = isOzonOnly(product.key);
+  const marketplaceOnly = ozonOnly || multiMarketplaceOnly;
+  const defaultOzonSize = size == null ? ozonDefaultSize(product.key, selectedColor.key) : undefined;
+  const ozonUrl = ozonProductUrl(bagProduct, selectedColor.key, size ?? defaultOzonSize);
+  const availability = whiteAvailability(bagProduct, {onOzon: Boolean(ozonUrl), onWb: onWildberries && Boolean(wbUrl), allowOzonWithoutPrice: marketplaceOnly});
   // Priceless preorder pieces label the sticky bar instead of pricing it.
-  const stickyPrice = shownPrice.price == null ? t('preorderNoPrice') : `${(shownPrice.sale ?? shownPrice.price).toLocaleString('ru-RU')} ₽`;
+  const stickyPrice = shownPrice.price == null ? t(ozonOnly ? 'priceOnOzon' : marketplaceOnly ? 'priceOnMarketplaces' : 'preorderNoPrice') : `${(shownPrice.sale ?? shownPrice.price).toLocaleString('ru-RU')} ₽`;
 
 
   // Lightbox: same live-drag track as the main gallery (consistency), attached
@@ -277,7 +290,7 @@ export default function WhitePdpShowcase({
     };
   }, [zoomed, gallery.length]);
   const name = ru ? product.ru : product.en;
-  const priceStr = shownPrice.price == null ? t('preorderNoPrice') : `${shownPrice.price.toLocaleString('ru-RU')} ₽`;
+  const priceStr = shownPrice.price == null ? t(ozonOnly ? 'priceOnOzon' : marketplaceOnly ? 'priceOnMarketplaces' : 'preorderNoPrice') : `${shownPrice.price.toLocaleString('ru-RU')} ₽`;
   const desc = ru ? product.descRu : product.descEn;
   const story = ru ? product.storyRu : product.storyEn;
   // Every album frame gets a real alt naming the garment and its colourway.
@@ -316,14 +329,14 @@ export default function WhitePdpShowcase({
             same line. The box stays exactly text-height; only the touch target
             is larger. */}
         <nav className="py-2 text-[11px] uppercase tracking-[0.18em] sm:py-5" style={{color: MUTED}} aria-label={t('breadcrumb')}>
-          <a href={`/${locale}`} className="wv-tap relative transition-opacity hover:opacity-60">REINASLEO</a>
+          <Link href={`/${locale}`} className="wv-tap relative transition-opacity hover:opacity-60">REINASLEO</Link>
           <span className="mx-2">/</span>
           {/* size 11 matches the type: the default 13 drew a head taller than the
               caps beside it. Alignment is in globals.css — see .wv-crumb-arrow. */}
-          <a href={`/${locale}/shop`} className="wv-arrow-link wv-crumb-arrow wv-tap relative whitespace-nowrap transition-opacity hover:opacity-60">
+          <Link href={`/${locale}/shop`} className="wv-arrow-link wv-crumb-arrow wv-tap relative whitespace-nowrap transition-opacity hover:opacity-60">
             <WhiteArrow back size={11} />
             <span className="ml-2">{t('shop')}</span>
-          </a>
+          </Link>
           <span className="mx-2">/</span>
           <span style={{color: INK}} aria-current="page">{name}</span>
         </nav>
@@ -353,8 +366,6 @@ export default function WhitePdpShowcase({
                   alt={frameAlt(i)}
                   fill
                   {...(i === 0 ? {priority: true} : {loading: 'lazy' as const})}
-                  placeholder={WHITE_LQIP[src] ? 'blur' : 'empty'}
-                  blurDataURL={WHITE_LQIP[src]}
                   quality={90}
                   sizes="(max-width: 1024px) 100vw, 560px"
                   className="object-cover"
@@ -452,32 +463,34 @@ export default function WhitePdpShowcase({
                   без таблицы. Решение 24.09; вернётся с мерками модели. */}
               <p className="mb-3 text-[11px] uppercase tracking-[0.2em]" style={{color: MUTED}}>{t('size')}</p>
               <div className="flex flex-wrap gap-2.5">
-                {(product.sizes ?? SIZES).map((s) => (
+                {visibleSizes.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setSize(s)}
-                    disabled={!inStock}
+                    disabled={!inStock && !hasOzonVariants(product.key)}
                     aria-pressed={size === s}
                     className="wv-tap h-11 min-w-11 rounded-full px-4 text-[13px] tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-45"
                     style={{
                       border: `1px solid ${size === s ? INK : HAIR}`,
                       background: size === s ? INK : 'transparent',
-                      color: size === s ? '#fff' : MUTED,
+                      color: size === s ? INK_INV : MUTED,
                     }}
                   >
-                    {s}
+                    {s === 'OS' ? t('oneSize') : s}
                   </button>
                 ))}
               </div>
-              <PdpMeasurements sizes={product.sizes ?? SIZES} measurements={product.measurements} />
+              <PdpMeasurements sizes={visibleSizes} measurements={product.measurements} />
             </div>
 
             {/* Add to bag — or, where there is no bag to add to, whichever route
                 is honest: the marketplaces if they still hold it, a pre-order if
                 nobody does. */}
             <div className="mt-9 flex gap-3">
-              {availability === 'none' ? (
+              {marketplaceOnly ? (
+                !ozonUrl && <p className="flex-1 text-[13px]" style={{color: MUTED}}>{t(multiMarketplaceOnly && size == null && hasOzonVariants(product.key, selectedColor.key) ? 'selectSize' : 'ozonVariantUnavailable')}</p>
+              ) : availability === 'none' ? (
                 <div className="flex-1">
                   {/* A priceless piece already says "Предзаказ" where the price
                       would be — repeating it right above the preorder button
@@ -502,38 +515,29 @@ export default function WhitePdpShowcase({
                 }}
                 aria-pressed={favourited}
                 aria-label={favourited ? t('removeFav') : t('addFav')}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#f5f2ed] sm:h-[52px] sm:w-[52px]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--wv-surface-hover)] sm:h-[52px] sm:w-[52px]"
                 style={{border: `1px solid ${favourited ? SIGNAL : HAIR}`}}
               >
                 <WhiteFavHeart filled={favourited} size={18} />
               </button>
             </div>
 
-            {/* The same piece on Wildberries — the brand's primary sales channel.
-                The gradient's wave-fill button, recoloured for the white ground:
-                violet outline at rest, the WB-violet ripple floods it on hover
-                and the label flips to white.
-
-                Hidden once the marketplace snapshot says the article has no
-                stock. A button that opens a sold-out card is worse than no
-                button: it costs a tap to learn what the page could have said. */}
-            {availability !== 'none' && onWildberries && (
+            {/* Hide a marketplace link when its snapshot reports no stock. */}
+            {!ozonOnly && wbUrl && (multiMarketplaceOnly || (availability !== 'none' && onWildberries)) && (
             <div className="mt-4 sm:mt-5">
-              <WildberriesButton
+              <a
                 href={wbUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => trackSiteEvent('marketplace_click', {productId: selectedColor.id, marketplace: 'wildberries'})}
-                className="relative flex h-11 w-full items-center justify-center gap-2.5 overflow-hidden rounded-full border border-[#CB11AB] bg-[#CB11AB]/[0.06] text-[11px] font-medium uppercase tracking-[0.18em] text-[#CB11AB] transition-colors duration-300 hover:text-white active:scale-[0.98] motion-reduce:active:scale-100 sm:h-14 sm:border-2 sm:text-[13px]"
+                className="wv-btn min-h-11 w-full px-6 py-3 sm:min-h-14"
               >
-                {t('buyOnWb')}
-              </WildberriesButton>
+                {t(multiMarketplaceOnly ? 'viewOnWb' : 'buyOnWb')}
+              </a>
             </div>
             )}
 
-            {/* Ozon carries only the pieces shipped from our own warehouse, so
-                this appears on those cards alone. Deliberately quieter than the
-                Wildberries button above — same capsule, Ozon blue, a plain fill
-                on hover rather than the ripple. Two floods stacked would compete
-                for the same attention and hide which channel is the main one. */}
+            {/* Ozon carries only the pieces shipped from our own warehouse. */}
             {ozonUrl && (
               <div className="mt-2.5 sm:mt-3">
                 <a
@@ -541,9 +545,9 @@ export default function WhitePdpShowcase({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => trackSiteEvent('marketplace_click', {productId: selectedColor.id, marketplace: 'ozon'})}
-                  className="flex h-11 w-full items-center justify-center rounded-full border border-[#005BFF] bg-[#005BFF]/[0.04] text-[11px] font-medium uppercase tracking-[0.18em] text-[#005BFF] transition-colors duration-300 hover:bg-[#005BFF] hover:text-white active:scale-[0.98] motion-reduce:active:scale-100 sm:h-14 sm:border-2 sm:text-[13px]"
+                  className="wv-btn min-h-11 w-full px-6 py-3 sm:min-h-14"
                 >
-                  {t('buyOnOzon')}
+                  {defaultOzonSize && defaultOzonSize !== 'OS' ? t('openOzonSize', {size: defaultOzonSize}) : t(multiMarketplaceOnly ? 'viewOnOzon' : 'buyOnOzon')}
                 </a>
               </div>
             )}
@@ -582,9 +586,9 @@ export default function WhitePdpShowcase({
         <section className="mx-auto w-full max-w-[1400px] border-t px-6 pb-4 pt-14 sm:px-10" style={{borderColor: HAIR}}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 className="font-display text-[24px] font-light tracking-tight sm:text-[30px]">{t('completeLook')}</h2>
-            <a href={`/${locale}/sets`} className="wv-link wv-tap relative text-[12px] uppercase tracking-[0.18em]" style={{color: MUTED}}>
+            <Link href={`/${locale}/sets`} className="wv-link wv-tap relative text-[12px] uppercase tracking-[0.18em]" style={{color: MUTED}}>
               <span className="wv-link-ink">{ru ? look.ru : look.en}</span> →
-            </a>
+            </Link>
           </div>
           <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 pb-10 sm:gap-x-6 lg:grid-cols-4">
             {lookItems.map((pr, i) => (
@@ -623,7 +627,7 @@ export default function WhitePdpShowcase({
           tabIndex={-1}
           onClick={() => setZoomed(false)}
           className="fixed inset-0 z-[1100] flex items-center justify-center overscroll-contain outline-none"
-          style={{backgroundColor: `rgba(255,255,255,${(1 - Math.min(Math.abs(lbDismissY) / 350, 0.55)).toFixed(3)})`}}
+          style={{backgroundColor: `rgba(var(--wv-overlay-rgb, 255, 255, 255),${(1 - Math.min(Math.abs(lbDismissY) / 350, 0.55)).toFixed(3)})`}}
         >
           <button
             type="button"
@@ -652,11 +656,22 @@ export default function WhitePdpShowcase({
               }`}
               style={{transform: `translate3d(calc(${-activeImg * 100}% + ${lbDragDelta ?? 0}px), 0, 0)`, willChange: 'transform'}}
             >
-              {gallery.map((src, i) => (
-                <div key={i} className="relative h-full w-full flex-shrink-0">
-                  <Image src={src ?? gallery[0]!} alt={frameAlt(i)} fill sizes="100vw" className="object-contain" />
-                </div>
-              ))}
+              {gallery.map((src, i) => {
+                const imgSrc = src ?? gallery[0]!;
+                return (
+                  <div key={i} className="relative h-full w-full flex-shrink-0">
+                    <Image
+                      src={imgSrc}
+                      alt={frameAlt(i)}
+                      fill
+                      {...(i === activeImg ? {priority: true} : Math.abs(i - activeImg) === 1 ? {loading: 'eager' as const} : {loading: 'lazy' as const})}
+                      quality={90}
+                      sizes="(max-width: 1024px) 100vw, 560px"
+                      className="object-contain"
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
           {gallery.length > 1 && (
@@ -683,12 +698,13 @@ export default function WhitePdpShowcase({
           the bar is already up by then — moving its `bottom` jumped it ~70px
           and measured as a layout shift (CLS 0,087 on a phone, 26.09). As a
           transform it glides with the same 300ms as the slide-in. */}
-      <div
+      {!marketplaceOnly && <div
         aria-hidden={!showSticky}
-        className={`fixed inset-x-0 bottom-0 z-[60] border-t bg-white/95 px-6 pt-3 backdrop-blur-sm transition-transform duration-300 ease-out lg:hidden motion-reduce:transition-none ${
+        className={`fixed inset-x-0 bottom-0 z-[60] border-t px-6 pt-3 backdrop-blur-sm transition-transform duration-300 ease-out lg:hidden motion-reduce:transition-none ${
           showSticky ? '' : 'pointer-events-none'
         }`}
         style={{
+          background: 'var(--wv-overlay-bg, rgba(255,255,255,0.95))',
           borderColor: HAIR,
           transform: showSticky ? 'translateY(calc(-1 * var(--wv-cookie-h, 0px)))' : 'translateY(100%)',
           paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
@@ -717,7 +733,7 @@ export default function WhitePdpShowcase({
                     : t('selectSize')}
           </button>
         </div>
-      </div>
+      </div>}
     </>
   );
 }

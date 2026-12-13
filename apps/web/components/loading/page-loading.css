@@ -1,0 +1,86 @@
+.page-loading {
+  position: fixed;
+  top: max(4.5rem, env(safe-area-inset-top));
+  left: 50%;
+  right: auto;
+  height: auto;
+  overflow: visible;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--wv-hair, rgba(255, 255, 255, 0.55));
+  border-radius: 999px;
+  background: var(--wv-overlay-bg, rgba(255, 255, 255, 0.84));
+  box-shadow: 0 4px 18px var(--wv-shadow, rgba(28, 23, 20, 0.12));
+  color: var(--wv-ink, #302a26);
+  font: 500 0.75rem/1.2 var(--font-body), system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+  transition: opacity 150ms ease;
+}
+
+.page-loading__spinner {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+  border: 1.5px solid hsl(var(--sh-foreground, 22 17% 9%) / 0.22);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: page-loading-spin 800ms linear infinite;
+}
+
+.page-loading[data-state="complete"],
+.page-loading[data-state="aborted"] { opacity: 0; }
+
+@keyframes page-loading-spin { to { transform: rotate(360deg); } }
+
+/* Keep the live announcement while placing the visible progress at the actual
+   storefront header edge, including when its height or position changes. */
+body:has([data-white-header]) .page-loading {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+body:has([data-white-header]) .page-loading__spinner { display: none; }
+
+body:has(.page-loading[data-state="loading"]) [data-white-header]::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(174, 143, 112, .72) 50%, transparent 100%);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: page-loading-sweep 1.4s ease-in-out infinite;
+}
+
+/* The sticky header is translated by its full height when scrolling down. */
+body:has(.page-loading[data-state="loading"]) [data-white-header][data-header-hidden="true"]::after {
+  bottom: -3px;
+}
+
+@keyframes page-loading-sweep {
+  from { background-position: -66.67% 0; }
+  to { background-position: 166.67% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loading { transition: none; }
+  .page-loading__spinner { animation: none; }
+  body:has(.page-loading[data-state="loading"]) [data-white-header]::after {
+    animation: none;
+    background-position: center;
+  }
+}

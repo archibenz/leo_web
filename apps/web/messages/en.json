@@ -631,11 +631,27 @@
     "clearConfirmMessage": "All items will be removed from your cart. This cannot be undone."
   },
   "auth": {
+    "errors": {
+      "sessionExpired": "Your session has expired. Please sign in again.",
+      "verificationUnavailable": "We could not verify your session. Please try again.",
+      "logoutFailed": "Server sign-out could not be completed. Please try again."
+    },
+    "retryVerification": "Check session again",
+    "retryLogout": "Complete sign-out",
+    "loggingOut": "Signing out…",
+    "checkingSession": "Checking your session…",
     "tg": {
       "expired": {
         "title": "Link expired",
         "description": "This sign-in link is no longer valid. Return to the sign-in page and try again.",
         "cta": "Go back"
+      },
+      "unavailable": {
+        "title": "Sign-in is not confirmed yet",
+        "description": "We could not verify your session. Check again or return to the sign-in page.",
+        "retry": "Check sign-in",
+        "retryExchange": "Retry sign-in",
+        "cta": "Return to account"
       }
     }
   },
@@ -974,6 +990,26 @@
       }
     ]
   },
+  "cookies": {
+    "tag": "Legal information",
+    "title": "Cookies",
+    "sections": [
+      {
+        "heading": "Cookies and browser storage",
+        "body": "The site uses cookies and browser storage to support features and remember some settings. You can view and delete stored data and restrict cookies in your browser."
+      },
+      {
+        "heading": "Yandex Metrica",
+        "body": "This site uses Yandex Metrica: the counter loads when you visit and helps analyse visits and interactions with the site. Selecting “OK” on the notice does not control whether the counter loads.",
+        "href": "https://yandex.ru/support/metrica/en/general/cookie-usage",
+        "linkLabel": "Yandex Metrica help"
+      },
+      {
+        "heading": "Site events",
+        "body": "The site may send technical events about visits and interactions. After you select “OK”, it may use a browser-session identifier for these events."
+      }
+    ]
+  },
   "privacy": {
     "tag": "Legal",
     "title": "Personal Data Processing Policy",
@@ -1091,6 +1127,17 @@
     }
   },
   "admin": {
+    "ui": {
+      "retry": "Retry",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the data. Please try again.",
+      "saveFailed": "Could not save changes. Please try again.",
+      "deleteFailed": "Could not delete “{name}”. Please try again.",
+      "stockFailed": "Could not save stock. Please try again.",
+      "stockLabel": "Stock: {name}",
+      "acknowledgeFailed": "Could not acknowledge the alert. Please try again.",
+      "collectionsLoadFailed": "Could not load collections. Your saved selection will be kept."
+    },
     "title": "Admin Panel",
     "dashboard": "Visits",
     "products": "Products",
@@ -1312,6 +1359,7 @@
       "showOnSite": "Show {network} on the site",
       "save": "Save",
       "saving": "Saving…",
+      "savedAction": "Saved",
       "saved": "Saved. The site updates within a minute.",
       "saveFailed": "Could not save.",
       "loadFailed": "Could not load social links. Refresh the page."
@@ -1337,6 +1385,59 @@
     "textsNav": "Site texts"
   },
   "editor": {
+    "workspace": {
+      "title": "Website editor",
+      "entry": "Edit website",
+      "entryHint": "Edit text, photos and video on the page",
+      "blocks": "Blocks",
+      "properties": "Properties",
+      "changes": "Changes",
+      "intro": "Select a block on the page or from the list.",
+      "empty": "This page has no editable blocks yet.",
+      "preview": "Draft preview",
+      "previewHint": "Save to preview the change on the page. Visitors will see it after publication.",
+      "clean": "No unsaved changes",
+      "dirty": "Unsaved changes",
+      "busy": "Saving or uploading a file…",
+      "discardLocal": "Discard unsaved changes",
+      "discardLocalConfirm": "Discard unsaved changes? The saved draft will remain.",
+      "leaveConfirm": "You have unsaved changes. Discard them and continue?",
+      "busyHint": "Wait for the save or upload to finish.",
+      "refreshPending": "Refreshing the preview after deleting the draft. Select the block again in a few seconds.",
+      "finishLocalFirst": "Save or discard your unsaved changes in Properties first.",
+      "finish": "Finish editing",
+      "choose": "Select block",
+      "savedDrafts": "Saved drafts",
+      "savedDraftsHint": "Publish each block separately when it is ready.",
+      "discardSaved": "Delete saved draft",
+      "discardSavedConfirm": "Delete this block’s saved draft? The published version will remain on the website.",
+      "fieldNames": {
+        "headlineRu": "Heading · ru",
+        "headlineEn": "Heading · en",
+        "eyebrowRu": "Eyebrow · ru",
+        "eyebrowEn": "Eyebrow · en",
+        "bodyRu": "Text · ru",
+        "bodyEn": "Text · en",
+        "posterUrl": "Poster · phone",
+        "posterDesktopUrl": "Poster · desktop",
+        "videoUrl": "Video · phone",
+        "videoDesktopUrl": "Video · desktop",
+        "nameRu": "Name · ru",
+        "nameEn": "Name · en",
+        "descRu": "Description · ru",
+        "descEn": "Description · en",
+        "storyRu": "Story · ru",
+        "storyEn": "Story · en",
+        "compositionRu": "Composition · ru",
+        "compositionEn": "Composition · en",
+        "careRu": "Care · ru",
+        "careEn": "Care · en",
+        "sizes": "Sizes",
+        "measurements": "Measurements",
+        "items": "Lines",
+        "variants": "Product variants"
+      }
+    },
     "ticker": {
       "destinationLabel": "Links to",
       "destinationNone": "No link",
@@ -1420,6 +1521,21 @@
     }
   },
   "white": {
+    "giveaway": {
+      "title": "Holiday giveaway",
+      "close": "Close giveaway",
+      "description": "We're giving away any piece from the holiday collection. Find the details and conditions in our Instagram post.",
+      "date": "Results date — 7 December 2026",
+      "action": "View giveaway conditions",
+      "terms": "Giveaway conditions",
+      "rules": "Follow @reinasleo on Instagram, like the giveaway post and tag your friends in the comments. There is no limit on comments: the more comments, the higher the chance.",
+      "eligibility": "When the results are announced in @reinasleo Instagram stories on 7 December 2026, the winner’s account must be public and all three conditions must still be met. Unfollowing or deleting the like or comment cancels participation.",
+      "pause": "Pause animation",
+      "play": "Play animation",
+      "descriptionNeutral": "Find the holiday giveaway details and conditions in our Instagram post.",
+      "actionNeutral": "View giveaway conditions",
+      "rulesNeutral": "Entry conditions: follow @reinasleo on Instagram, like the post and tag friends in the comments. There is no limit on comments: the more comments, the higher the chance."
+    },
     "header": {
       "search": "Search",
       "searchCollection": "Search the collection",
@@ -1469,7 +1585,7 @@
       "removeFavourite": "Remove {name} from favourites",
       "addFavourite": "Add {name} to favourites",
       "quickAddNamed": "Quick add {name}",
-      "added": "Added ✓",
+      "added": "Added",
       "quickAdd": "Quick add",
       "selectSizeFor": "Select a size for {name}",
       "close": "Close",
@@ -1480,6 +1596,8 @@
       "onlyOnWb": "Only on Wildberries",
       "onlyOnMarketplaces": "Only on marketplaces",
       "outOfStock": "Out of stock",
+      "priceOnOzon": "Price on Ozon",
+      "priceOnMarketplaces": "Prices on marketplaces",
       "addedTitle": "Added to bag",
       "goToBag": "Go to the bag",
       "preorder": "Pre-order",
@@ -1551,15 +1669,17 @@
       "lookbook": "Lookbook",
       "contact": "Contact",
       "delivery": "Delivery & returns",
-      "faq": "FAQ",
+      "faq": "Frequently asked questions",
       "care": "Care",
       "sets": "Sets",
       "privacy": "Privacy",
       "offer": "Offer",
       "terms": "Terms",
-      "cookieText": "We use cookies and Yandex Metrica to run the site and make it better.",
+      "cookies": "Cookies",
+      "cookieTitle": "Cookies",
+      "cookieText": "We use cookies to operate this site.",
       "cookieMore": "Learn more",
-      "cookieOk": "Okay",
+      "cookieOk": "OK",
       "newsletterConsent": "By pressing “→” you consent to the processing of your personal data and to receiving the newsletter — <policy>privacy policy</policy>."
     },
     "pdp": {
@@ -1580,7 +1700,7 @@
       "care": "Care",
       "careFallback": "Dry clean only",
       "delivery": "Delivery",
-      "deliveryValue": "2–5 business days",
+      "deliveryValue": "Website delivery is not yet available",
       "relatedHeading": "You may also like",
       "viewImage": "View image {n}",
       "zoomImage": "Zoom image",
@@ -1588,6 +1708,9 @@
       "completeLook": "Complete the look",
       "buyOnWb": "Buy on Wildberries",
       "buyOnOzon": "Buy on Ozon",
+      "viewOnWb": "View on Wildberries",
+      "viewOnOzon": "View on Ozon",
+      "openOzonSize": "View size {size} on Ozon",
       "onlyOnWb": "Only on Wildberries",
       "onlyOnMarketplaces": "Only on marketplaces",
       "preorder": "Pre-order",
@@ -1603,6 +1726,10 @@
       "preorderInvalid": "Please check the email address.",
       "outOfStock": "Out of stock for now",
       "preorderNoPrice": "Pre-order",
+      "priceOnOzon": "Price on Ozon",
+      "priceOnMarketplaces": "Prices on marketplaces",
+      "oneSize": "One size",
+      "ozonVariantUnavailable": "A link for the selected variant is not available yet",
       "measurements": "Garment measurements",
       "measurementsCaption": "Garment measurements, cm",
       "measurementKinds": {
@@ -1642,7 +1769,7 @@
       "eyebrow": "Contact",
       "title": "Get in touch",
       "intro": "For orders, sizing, collaboration or anything else — write to us directly.",
-      "responseTime": "We reply within one business day.",
+      "writeEmail": "Email us",
       "requisites": "Requisites"
     },
     "notFound": {
@@ -1659,46 +1786,38 @@
       "delivery": {
         "eyebrow": "Service",
         "title": "Delivery & returns",
-        "intro": "We ship across Russia and pack every piece with care.",
+        "intro": "Delivery through the website is not yet available. The terms are being finalised.",
         "sections": [
           {
-            "h": "Timing",
-            "b": "Dispatched within 1–2 working days. Moscow and St Petersburg — 1–3 days, regions — 2–7 days."
-          },
-          {
-            "h": "Delivery options",
-            "b": "CDEK courier to the door, CDEK pickup points and Russian Post. The cost is calculated at checkout."
-          },
-          {
-            "h": "Returns",
-            "b": "14 days from delivery. The piece unworn, tags in place. Return through any CDEK point."
-          },
-          {
-            "h": "Exchanges",
-            "b": "The fastest way is a return plus a new order. Write to us — we'll help with sizing."
+            "h": "Marketplace orders",
+            "b": "For delivery and return terms, check your order on the marketplace where you made your purchase."
           }
         ]
       },
       "faq": {
         "eyebrow": "Questions",
-        "title": "FAQ",
+        "title": "Frequently asked questions",
         "intro": "Short answers to what we're asked most.",
         "sections": [
           {
-            "h": "How do I find my size?",
-            "b": "Send us your measurements and we'll suggest the size and fit."
+            "h": "Where can I buy REINASLEO?",
+            "b": "Pieces are available from the official REINASLEO stores on Ozon and Wildberries. The selection may vary.",
+            "link": "Explore the collection"
           },
           {
-            "h": "Can I try before buying?",
-            "b": "We're online-only. Fitting is available at pickup points with fitting rooms."
+            "h": "Where can I find delivery and return details?",
+            "b": "For marketplace purchases, check delivery times and return terms in your order on the marketplace.",
+            "link": "Delivery and returns"
           },
           {
-            "h": "Where else can I buy?",
-            "b": "On Wildberries and Ozon, in our official stores. The range there may differ from the site."
+            "h": "Where can I find sizing and care information?",
+            "b": "Check sizing on the product page and care instructions on the garment label and care page.",
+            "link": "Garment care"
           },
           {
-            "h": "How do I care for the pieces?",
-            "b": "See the Care page and the garment label — fabric composition and advice for each material."
+            "h": "How can I contact the team?",
+            "b": "Write to us through any channel on our contact page.",
+            "link": "Contact"
           }
         ]
       },
@@ -1742,7 +1861,7 @@
     },
     "account": {
       "title": "Account",
-      "eyebrow": "Account",
+      "eyebrow": "Personal",
       "signIn": "Sign in",
       "signUp": "Sign up",
       "email": "Email",
@@ -1766,14 +1885,60 @@
       "errRegister": "Couldn't create the account. Check the code and details.",
       "errPassword": "Password: at least 8 characters, letters and digits.",
       "errName": "Enter a name (2–40 characters).",
-      "intro": "Sign in or create an account — favourites and orders stay with you.",
+      "intro": "Sign in or create an account — favourites, orders and settings stay synced.",
       "consent": "I consent to the processing of my personal data under the <policy>Privacy Policy</policy> and accept the <offer>Offer</offer>.",
       "orDivider": "or",
       "tgSignIn": "Sign in with Telegram",
       "tgWaiting": "Waiting for Telegram…",
-      "tgHint": "We opened our bot — press “Start” there. Sign-in completes here automatically.",
+      "tgHint": "Open Telegram and press “Start” in our bot. Then return here — sign-in completes automatically.",
+      "tgOpenTelegram": "Open Telegram",
+      "tgRestart": "Get a new sign-in link",
+      "tgCheckSession": "Check sign-in",
+      "tgConfirmed": "Telegram confirmed sign-in. We are checking your site session. If the check takes too long, press “Check sign-in”.",
       "tgExpired": "The sign-in link has expired. Press the button again.",
-      "tgError": "Could not reach Telegram. Please try again."
+      "tgError": "Could not reach Telegram. Please try again.",
+      "analyticsAccess": {
+        "title": "Analytics access",
+        "open": "Analytics",
+        "unavailable": "We could not check Analytics access. Please try again.",
+        "retry": "Check access again"
+      },
+      "telegramLink": {
+        "title": "Telegram",
+        "description": "Connect Telegram to this account. Confirm in our bot, then return here.",
+        "loading": "Checking your connection…",
+        "idle": "Your email account and Telegram will stay together.",
+        "starting": "Opening Telegram…",
+        "pending": "Finish in our bot, then return here. We’ll check the connection automatically.",
+        "linked": "Telegram is connected to your account.",
+        "verified": "Telegram is confirmed for your account.",
+        "refresh": "Telegram is connected. Confirm it again to renew your verification.",
+        "expired": "This link has expired. Connect again to get a new one.",
+        "sessionExpired": "Your site session has expired. Sign in again to continue.",
+        "accessRequired": "Your session could not be confirmed. Sign in again to continue.",
+        "conflict": "This Telegram account is already linked to another site account. Contact support to resolve the link.",
+        "rateLimited": "Too many requests. Wait a moment before trying again.",
+        "unavailable": "We couldn’t check the connection. Please try again.",
+        "connect": "Connect Telegram",
+        "refreshAction": "Confirm in Telegram",
+        "openTelegram": "Open Telegram",
+        "working": "One moment…",
+        "wait": "Please wait",
+        "retry": "Try again",
+        "signInAgain": "Sign in again",
+        "helpTitle": "Having trouble connecting?",
+        "help": "Press Start in our bot and follow its message. If it says Telegram belongs to another account, sign in to that account or contact support. We won’t move the connection automatically."
+      },
+      "emailPlaceholder": "name@example.com",
+      "firstNamePlaceholder": "Your first name",
+      "codePlaceholder": "000000",
+      "passwordHint": "At least 8 characters, letters and digits",
+      "showPassword": "Reveal characters",
+      "hidePassword": "Hide characters",
+      "stepEmail": "Step 1 of 2 · Email",
+      "stepComplete": "Step 2 of 2 · Code & password",
+      "changeEmail": "Change",
+      "resendCode": "Resend"
     },
     "editModeSwitch": {
       "label": "Site edit mode",
@@ -1787,6 +1952,22 @@
       "intro": "An error on our side. Try again — we are already looking into it.",
       "retry": "Try again",
       "home": "Home"
+    },
+    "theme": {
+      "label": "Theme",
+      "heading": "Appearance",
+      "light": "Light",
+      "auto": "Auto",
+      "dark": "Dark",
+      "titleLight": "Light theme",
+      "titleAuto": "Auto (device / night)",
+      "titleDark": "Dark theme",
+      "hintLight": "Light",
+      "hintDark": "Dark",
+      "hintSystemLight": "Matches device · currently light",
+      "hintSystemDark": "Matches device · currently dark",
+      "hintTimeLight": "By local time (20:00–07:00) · currently light",
+      "hintTimeDark": "By local time (20:00–07:00) · currently dark"
     }
   }
 }

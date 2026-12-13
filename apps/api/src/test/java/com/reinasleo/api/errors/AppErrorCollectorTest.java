@@ -148,6 +148,15 @@ class AppErrorCollectorTest {
     }
 
     @Test
+    void productionAliasMapsToProd() {
+        AppErrorCollector prodAlias = new AppErrorCollector(JSON,
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1/ingest", "s", "abc", "production");
+        prodAlias.recordThrowable("exception", boom("x"), "GET", "/a", 500);
+        prodAlias.flush();
+        assertThat(sentEvents()).singleElement().satisfies(e -> assertThat(e).containsEntry("env", "prod"));
+    }
+
+    @Test
     void anythingButProdIsDev() {
         AppErrorCollector local = new AppErrorCollector(JSON,
                 "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1/ingest", "s", "abc", "staging");

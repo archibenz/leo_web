@@ -117,6 +117,35 @@ class ClientErrorControllerTest {
     }
 
     @Test
+    void aChunkedOversizedBatchWithoutContentLengthIsRefused() throws Exception {
+        String big = "{\"events\":[" + String.join(",", java.util.Collections.nCopies(20,
+                "{\"kind\":\"window_error\",\"message\":\"" + "a ".repeat(900) + "\"}")) + "]}";
+        byte[] bytes = big.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        mockMvc.perform(post("/api/client-errors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Real-IP", "192.0.2.45")
+                        .with(req -> {
+                            org.springframework.mock.web.MockHttpServletRequest wrapped =
+                                    new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/client-errors") {
+                                        @Override public int getContentLength() { return -1; }
+                                        @Override public long getContentLengthLong() { return -1L; }
+                                    };
+                            wrapped.setContentType("application/json");
+                            wrapped.addHeader("X-Real-IP", "192.0.2.45");
+                            wrapped.setContent(bytes);
+                            return wrapped;
+                        }))
+                .andExpect(status().isPayloadTooLarge());
+        verify(collector, never()).record(any());
+    }
+
+    @Test
+    void aNullItemInsideEventsIsRejectedWithBadRequest() throws Exception {
+        send("{\"events\":[null]}", "192.0.2.46").andExpect(status().isBadRequest());
+        verify(collector, never()).record(any());
+    }
+
+    @Test
     void anOversizedBatchIsRefused() throws Exception {
         String big = "{\"events\":[" + String.join(",", java.util.Collections.nCopies(20,
                 "{\"kind\":\"window_error\",\"message\":\"" + "a ".repeat(900) + "\"}")) + "]}";

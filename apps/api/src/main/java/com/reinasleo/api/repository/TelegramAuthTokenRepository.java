@@ -14,6 +14,31 @@ public interface TelegramAuthTokenRepository extends JpaRepository<TelegramAuthT
 
     Optional<TelegramAuthToken> findByTokenAndUsedFalse(String token);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM TelegramAuthToken t WHERE t.token = :key")
+    Optional<TelegramAuthToken> lockSsoAnchor(@Param("key") String key);
+
+    @Modifying
+    @Query(value = "INSERT INTO telegram_auth_tokens(token,telegram_id,user_id,expires_at,used,created_at) VALUES (:key,:tg,:id,:expiry,false,NOW()) ON CONFLICT(token) DO NOTHING", nativeQuery = true)
+    int ensureSsoAnchor(@Param("key") String key,@Param("tg") long tg,@Param("id") UUID userId,@Param("expiry") Instant expiry);
+
+    @Modifying
+    @Query(value = "INSERT INTO telegram_auth_tokens(token,telegram_id,user_id,expires_at,used,created_at) VALUES (:key,:tg,:id,:expiry,true,NOW()) ON CONFLICT(token) DO UPDATE SET used=true", nativeQuery = true)
+    int revokeSsoAnchor(@Param("key") String key,@Param("tg") long tg,@Param("id") UUID userId,@Param("expiry") Instant expiry);
+
+    @Query(value = """
+            UPDATE telegram_auth_tokens SET used = true
+            WHERE token = :token AND left(token, 4) = 'sc1_'
+              AND used = false AND user_id IS NOT NULL AND expires_at > NOW()
+              AND created_at > NOW() - INTERVAL '60 seconds' AND created_at <= NOW()
+            RETURNING user_id
+            """, nativeQuery = true)
+    Optional<UUID> claimSsoCode(@Param("token") String token);
+
+    @Modifying
+    @Query(value = "UPDATE telegram_auth_tokens SET expires_at = NOW() WHERE user_id = :id AND left(token, 4) = 'sh1_'", nativeQuery = true)
+    int expireSsoHandles(@Param("id") UUID userId);
+
     @Modifying
     @Query("DELETE FROM TelegramAuthToken t WHERE t.expiresAt < :cutoff")
     int deleteExpiredBefore(@Param("cutoff") Instant cutoff);
@@ -34,7 +59,6 @@ public interface TelegramAuthTokenRepository extends JpaRepository<TelegramAuthT
      * Returns empty if the token is already used, expired, or unbound.
      * Native query because JPQL does not support UPDATE ... RETURNING.
      */
-    @Modifying
     @Query(value = """
             UPDATE telegram_auth_tokens
             SET used = true
@@ -52,7 +76,6 @@ public interface TelegramAuthTokenRepository extends JpaRepository<TelegramAuthT
      * Replaces the two-step `findById + deleteIfClaimed` pattern in pollAuth
      * which had a residual TOCTOU window between the read and the delete.
      */
-    @Modifying
     @Query(value = """
             DELETE FROM telegram_auth_tokens
             WHERE token = :token

@@ -4,6 +4,7 @@ import com.reinasleo.api.client.YooKassaAmount;
 import com.reinasleo.api.client.YooKassaApiException;
 import com.reinasleo.api.client.YooKassaClient;
 import com.reinasleo.api.client.YooKassaPaymentResponse;
+import com.reinasleo.api.config.YooKassaProperties;
 import com.reinasleo.api.exception.IllegalStateTransitionException;
 import com.reinasleo.api.model.Order;
 import com.reinasleo.api.model.OrderState;
@@ -19,11 +20,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -47,14 +52,22 @@ class PaymentWebhookServiceTest {
     @Mock private OrderRepository orderRepository;
     @Mock private OrderStateService orderStateService;
 
+    private TransactionTemplate txTemplate;
     private PaymentWebhookService service;
     private Order order;
     private Payment payment;
 
     @BeforeEach
     void setUp() {
+        txTemplate = new TransactionTemplate() {
+            @Override
+            public void executeWithoutResult(Consumer<TransactionStatus> action) {
+                action.accept(new SimpleTransactionStatus());
+            }
+        };
+        YooKassaProperties enabledProps = new YooKassaProperties("shop", "secret", true, "https://reinasleo.com");
         service = new PaymentWebhookService(yooKassaClient, paymentRepository,
-                paymentEventRepository, orderRepository, orderStateService);
+                paymentEventRepository, orderRepository, orderStateService, enabledProps, txTemplate);
 
         User user = new User("buyer@example.com", "Anna", null, "hash", null, false, true);
         order = new Order(user, new BigDecimal("5000.00"));
@@ -72,7 +85,16 @@ class PaymentWebhookServiceTest {
                 new YooKassaAmount("5000.00", "RUB"), null, capturedAt, Map.of());
     }
 
-    // ----- payment.succeeded -----
+    @Test
+    void process_whenCheckoutDisabled_skipsEverything() {
+        PaymentWebhookService disabledService = new PaymentWebhookService(
+                yooKassaClient, paymentRepository, paymentEventRepository, orderRepository, orderStateService,
+                new YooKassaProperties("", "", false, "https://reinasleo.com"), txTemplate);
+
+        disabledService.process("payment.succeeded", PAYMENT_ID);
+
+        verifyNoInteractions(yooKassaClient, paymentRepository, paymentEventRepository, orderStateService);
+    }
 
     @Test
     void process_verifiedSucceeded_marksPaymentAndTransitionsToPaid() {
@@ -107,8 +129,6 @@ class PaymentWebhookServiceTest {
                 .containsEntry("objectId", PAYMENT_ID);
     }
 
-    // ----- payment.canceled -----
-
     @Test
     void process_verifiedCanceled_transitionsToPaymentFailed() {
         when(yooKassaClient.getPayment(PAYMENT_ID)).thenReturn(verified("canceled", null));
@@ -120,8 +140,6 @@ class PaymentWebhookServiceTest {
         verify(orderStateService).transition(order, OrderState.PAYMENT_FAILED);
     }
 
-    // ----- Idempotency -----
-
     @Test
     void process_duplicateEvent_skipsProcessing() {
         when(yooKassaClient.getPayment(PAYMENT_ID))
@@ -132,18 +150,14 @@ class PaymentWebhookServiceTest {
 
         service.process("payment.succeeded", PAYMENT_ID);
 
-        assertThat(payment.getStatus()).isEqualTo("pending"); // untouched
+        assertThat(payment.getStatus()).isEqualTo("pending");
         verify(paymentEventRepository, never()).save(any());
         verify(paymentRepository, never()).save(any());
         verifyNoInteractions(orderStateService);
     }
 
-    // ----- Spoofed body: verify-by-fetch wins -----
-
     @Test
     void process_spoofedSucceededBody_usesVerifiedStatusInstead() {
-        // Тело кричит payment.succeeded, но провайдер говорит pending —
-        // никакого перехода в PAID.
         when(yooKassaClient.getPayment(PAYMENT_ID)).thenReturn(verified("pending", null));
 
         service.process("payment.succeeded", PAYMENT_ID);
@@ -159,33 +173,29 @@ class PaymentWebhookServiceTest {
 
     @Test
     void process_paymentUnknownToProvider_acksQuietly() {
+        when(paymentRepository.findByProviderAndExternalPaymentId("YOOKASSA", "yk-spoofed"))
+                .thenReturn(Optional.of(payment));
         when(yooKassaClient.getPayment("yk-spoofed"))
                 .thenThrow(new YooKassaApiException("YooKassa getPayment failed with status 404", 404));
 
         assertThatCode(() -> service.process("payment.succeeded", "yk-spoofed"))
                 .doesNotThrowAnyException();
 
-        verifyNoInteractions(paymentRepository, paymentEventRepository, orderStateService);
+        verifyNoInteractions(paymentEventRepository, orderStateService);
+        verify(paymentRepository, never()).save(any());
     }
 
-    // ----- Unknown local payment -----
-
     @Test
-    void process_noLocalPaymentRow_acksWithoutStateChange() {
-        when(yooKassaClient.getPayment("yk-foreign")).thenReturn(
-                new YooKassaPaymentResponse("yk-foreign", "succeeded", true,
-                        new YooKassaAmount("100.00", "RUB"), null, null, Map.of()));
+    void process_noLocalPaymentRow_skipsProviderCallAndAcksWithoutStateChange() {
         when(paymentRepository.findByProviderAndExternalPaymentId("YOOKASSA", "yk-foreign"))
                 .thenReturn(Optional.empty());
 
         assertThatCode(() -> service.process("payment.succeeded", "yk-foreign"))
                 .doesNotThrowAnyException();
 
-        verify(paymentEventRepository, never()).save(any());
-        verifyNoInteractions(orderStateService);
+        verifyNoInteractions(yooKassaClient, paymentEventRepository, orderStateService);
+        verify(paymentRepository, never()).save(any());
     }
-
-    // ----- Transient verify failure → rethrow (YooKassa повторит) -----
 
     @Test
     void process_transientVerifyFailure_propagates() {
@@ -195,10 +205,9 @@ class PaymentWebhookServiceTest {
         assertThatThrownBy(() -> service.process("payment.succeeded", PAYMENT_ID))
                 .isInstanceOf(YooKassaApiException.class);
 
-        verifyNoInteractions(paymentRepository, paymentEventRepository, orderStateService);
+        verifyNoInteractions(paymentEventRepository, orderStateService);
+        verify(paymentRepository, never()).save(any());
     }
-
-    // ----- State machine conflict: событие записано, ack, ручная сверка -----
 
     @Test
     void process_illegalOrderTransition_ackedNotRethrown() {
@@ -216,18 +225,15 @@ class PaymentWebhookServiceTest {
         verify(paymentRepository).save(payment);
     }
 
-    // ----- Unexpected verified status -----
-
     @Test
     void process_unexpectedVerifiedStatus_ignored() {
         when(yooKassaClient.getPayment(PAYMENT_ID)).thenReturn(verified("weird_status", null));
 
         service.process("payment.something", PAYMENT_ID);
 
-        verifyNoInteractions(paymentRepository, paymentEventRepository, orderStateService);
+        verifyNoInteractions(paymentEventRepository, orderStateService);
+        verify(paymentRepository, never()).save(any());
     }
-
-    // ----- Не даунгрейдим терминальный статус stale-ответом -----
 
     @Test
     void process_pendingAfterSucceeded_doesNotDowngrade() {

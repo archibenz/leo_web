@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {useTranslations} from 'next-intl';
@@ -10,6 +10,7 @@ import {INK, MUTED, HAIR, SIGNAL, FOOT} from './wv-palette';
 import {WhiteInstagramGlyph, WhiteTelegramGlyph, WhiteVkGlyph} from './wv-icons';
 import {SOCIAL_LABELS, type SocialLink, type SocialNetwork} from '../../lib/site/socials';
 import WhiteLocaleSwitch from './WhiteLocaleSwitch';
+import WhiteThemeSwitch from './WhiteThemeSwitch';
 import WhiteCookieNotice from './WhiteCookieNotice';
 import WhiteBagPopup from './WhiteBagPopup';
 
@@ -35,7 +36,7 @@ const GLYPHS: Record<SocialNetwork, typeof WhiteInstagramGlyph> = {
   vk: WhiteVkGlyph,
 };
 
-const LEGAL = ['privacy', 'offer', 'terms'] as const;
+const LEGAL = ['privacy', 'cookies', 'offer', 'terms'] as const;
 
 export default function WhiteFooter({locale, socials}: {locale: string; socials: readonly SocialLink[]}) {
   const t = useTranslations('white.footer');
@@ -127,7 +128,8 @@ export default function WhiteFooter({locale, socials}: {locale: string; socials:
       <div className="mx-auto max-w-[1400px] px-6 sm:px-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-6 py-7 sm:grid-cols-3 sm:gap-10 sm:py-16 lg:grid-cols-5">
           <div className="col-span-2 sm:col-span-3 lg:col-span-2 lg:pr-12">
-            <Image src="/logos/name-black.svg" alt="REINASLEO" width={1026} height={162} className="h-[14px] w-auto" />
+            <Image src="/logos/name-black.svg" alt="REINASLEO" width={1026} height={162} className="wv-logo-light h-[14px] w-auto" />
+            <Image src="/logos/name-white.svg" alt="" aria-hidden="true" width={1026} height={162} className="wv-logo-dark h-[14px] w-auto" />
             <p className="mt-2 text-[12px] leading-relaxed sm:mt-3 lg:text-[14px]" style={{color: MUTED}}>{t('tagline')}</p>
 
             <p className="mb-2 mt-7 text-[11px] uppercase tracking-[0.2em] sm:mb-4 sm:mt-10 lg:text-[12px]" style={{color: INK}}>{t('newsletter')}</p>
@@ -147,7 +149,7 @@ export default function WhiteFooter({locale, socials}: {locale: string; socials:
                 aria-invalid={status === 'invalid' ? true : undefined}
                 aria-describedby="wv-newsletter-status"
                 placeholder={t('email')}
-                className="min-h-11 w-full bg-transparent py-2.5 text-[13px] outline-none placeholder:text-[#7a7167] disabled:opacity-50 lg:text-[15px]"
+                className="min-h-11 w-full bg-transparent py-2.5 text-[13px] outline-none placeholder:text-[var(--wv-muted)] disabled:opacity-50 lg:text-[15px]"
                 style={{color: INK}}
               />
               <button
@@ -251,15 +253,17 @@ export default function WhiteFooter({locale, socials}: {locale: string; socials:
           <div className="flex flex-wrap items-center justify-center gap-x-2 text-[11px] uppercase tracking-[0.14em]" style={{color: MUTED}}>
             {LEGAL.map((key, i) => (
               <span key={key} className="flex items-center gap-x-2">
-                <Link href={`/${locale}/${key}`} className="wv-link -my-3 inline-flex min-h-11 items-center"><span className="wv-link-ink">{t(key)}</span></Link>
+                <Link href={`/${locale}/${key}`} className="wv-link inline-flex min-h-11 items-center"><span className="wv-link-ink">{t(key)}</span></Link>
                 {i < LEGAL.length - 1 && <span aria-hidden="true" className="h-3 w-px" style={{background: HAIR}} />}
               </span>
             ))}
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-3 text-[11px] uppercase tracking-[0.14em]" style={{color: MUTED}}>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-3 text-[11px] uppercase tracking-[0.14em]" style={{color: MUTED}}>
             <span>© {new Date().getFullYear()} REINASLEO</span>
             <span aria-hidden="true" className="h-3 w-px" style={{background: HAIR}} />
             <WhiteLocaleSwitch locale={locale} />
+            <span aria-hidden="true" className="hidden h-3 w-px sm:inline-block" style={{background: HAIR}} />
+            <WhiteThemeSwitch variant="footer" />
           </div>
           {/* Seller identity — distance-selling rules put it on the site itself. */}
           <p className="text-center text-[10.5px] leading-relaxed" style={{color: MUTED}}>

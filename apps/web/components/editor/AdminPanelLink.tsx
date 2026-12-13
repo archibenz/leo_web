@@ -2,6 +2,7 @@
 
 import {useTranslations} from 'next-intl';
 import {useEditorSession} from './useEditorSession';
+import {Button} from '../ui/button';
 
 // Ссылка на /admin, рядом с выключателем режима правки на странице аккаунта —
 // владелец правил бегущую строку через выключатель тем же днём (isAdmin у
@@ -34,12 +35,12 @@ export default function AdminPanelLink({locale}: {locale: string}) {
   // Рамка и текст — currentColor, не палитра: компонент по-прежнему не должен
   // знать, тёмный вокруг фон или светлый.
   return (
-    <a href={`/${locale}/admin`} className={OWNER_LINK} style={OWNER_LINK_STYLE}>
-      {t('adminLink')}
-    </a>
+    <Button asChild variant="owner" size="owner" className="mt-3 w-full justify-between text-left" style={OWNER_LINK_STYLE}>
+      <a href={`/${locale}/admin`}>
+        <span>{t('adminLink')}</span>
+      </a>
+    </Button>
   );
 }
 
-export const OWNER_LINK =
-  'mt-3 flex min-h-12 w-full items-center justify-center rounded-[2px] px-4 text-center text-[13px] uppercase tracking-[0.12em] transition-opacity hover:opacity-70';
 export const OWNER_LINK_STYLE = {color: 'currentColor', border: '1px solid currentColor'} as const;

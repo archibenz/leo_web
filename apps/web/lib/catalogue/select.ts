@@ -71,12 +71,12 @@ export function whiteAvailability(
   product: Pick<WhiteProduct, 'key' | 'nm' | 'price'>,
   // `onWb` comes from the live marketplace snapshot; it defaults to true so a
   // caller without it keeps the old behaviour of trusting the article number.
-  opts?: {onOzon?: boolean; onWb?: boolean},
+  opts?: {onOzon?: boolean; onWb?: boolean; allowOzonWithoutPrice?: boolean},
 ): WhiteAvailability {
   if (whiteInStock(product)) return 'site';
   // No price anywhere means the WB card is a stub that is not on sale yet —
   // there is nowhere to send a buyer, whatever the article number says.
-  if (product.price == null) return 'none';
+  if (product.price == null && !(opts?.onOzon && opts.allowOzonWithoutPrice)) return 'none';
   if (opts?.onOzon) return 'marketplace';
   const wb = opts?.onWb ?? true;
   if (wb && product.nm && !WHITE_OFF_MARKETPLACES.has(product.key)) return 'marketplace';
@@ -183,4 +183,62 @@ export function selectTickerItems(
   if (!items || items.length === 0) return [];
   const today = moscowDateString(now);
   return items.filter((item) => tickerText(item, locale) !== undefined && tickerIsCurrent(item, today));
+}
+
+/**
+ * Strips PDP-only copy, measurements and colourway albums so card grids and
+ * peer lists serialize minimal payload while preserving all card/price/colour
+ * fields and the primary hover preview photo.
+ */
+export function toCardProduct(product: WhiteProduct): WhiteProduct {
+  const slim: WhiteProduct = {
+    ...product,
+    descEn: '',
+    descRu: '',
+    compositionEn: '',
+    compositionRu: '',
+    careEn: '',
+    careRu: '',
+    gallery: product.gallery?.length ? [product.gallery[0]!] : undefined,
+    colors: product.colors.map((color) => {
+      if (color.gallery === undefined) return color;
+      const next = {...color};
+      delete next.gallery;
+      return next;
+    }),
+  };
+  if (slim.gallery === undefined) delete slim.gallery;
+  delete slim.storyEn;
+  delete slim.storyRu;
+  delete slim.measurements;
+  return slim;
+}
+
+/**
+ * Selects only the peer products needed by a PDP (related cards + set mates)
+ * in the exact order expected by WhitePdpShowcase, mapped through toCardProduct.
+ */
+export function selectPdpPeerProducts(
+  product: Pick<WhiteProduct, 'key' | 'cat'>,
+  products: readonly WhiteProduct[],
+  sets: readonly WhiteSet[],
+): WhiteProduct[] {
+  const pool = products.filter((p) => p.key !== product.key);
+  const sameCat = pool.filter((p) => p.cat === product.cat);
+  const related = [...sameCat, ...pool.filter((p) => p.cat !== product.cat)].slice(0, 4);
+  const look = sets.find((st) => st.items.some((it) => it.productKey === product.key));
+  const lookItems = look
+    ? look.items
+        .filter((it) => it.productKey !== product.key)
+        .map((it) => findProductByKey(products, it.productKey))
+        .filter((pr): pr is WhiteProduct => pr != null)
+    : [];
+  const seen = new Set<number>();
+  const selected: WhiteProduct[] = [];
+  for (const candidate of [...related, ...lookItems]) {
+    if (seen.has(candidate.key)) continue;
+    seen.add(candidate.key);
+    selected.push(toCardProduct(candidate));
+  }
+  return selected;
 }

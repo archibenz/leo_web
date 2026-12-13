@@ -2,6 +2,7 @@ package com.reinasleo.api.service;
 
 import com.reinasleo.api.model.TelegramDeleteChallenge;
 import com.reinasleo.api.repository.TelegramDeleteChallengeRepository;
+import com.reinasleo.api.repository.VerificationCodeRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,7 @@ class DeleteChallengeServiceTest {
     private static final long TG = 123456789L;
 
     @Mock private TelegramDeleteChallengeRepository repository;
+    @Mock private VerificationCodeRepository verificationCodeRepository;
     @Mock private TelegramNotifier telegramNotifier;
 
     private DeleteChallengeService service;
@@ -39,7 +41,8 @@ class DeleteChallengeServiceTest {
     @BeforeEach
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
-        service = new DeleteChallengeService(repository, telegramNotifier, meterRegistry);
+        OtpAttemptRecorder recorder = new OtpAttemptRecorder(verificationCodeRepository, repository);
+        service = new DeleteChallengeService(repository, telegramNotifier, recorder, meterRegistry);
     }
 
     @Test
@@ -76,7 +79,7 @@ class DeleteChallengeServiceTest {
     void consumeCode_wrongCode_incrementsFailedCounter() {
         TelegramDeleteChallenge ch = newChallenge("123456", Instant.now().plus(5, ChronoUnit.MINUTES));
         when(repository.findByTelegramId(TG)).thenReturn(Optional.of(ch));
-        when(repository.save(any(TelegramDeleteChallenge.class)))
+        when(repository.saveAndFlush(any(TelegramDeleteChallenge.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
         boolean ok = service.consumeCode(TG, "000000");
@@ -91,10 +94,9 @@ class DeleteChallengeServiceTest {
     @Test
     void consumeCode_atMaxAttempts_incrementsLockedCounter() {
         TelegramDeleteChallenge ch = newChallenge("123456", Instant.now().plus(5, ChronoUnit.MINUTES));
-        // Drive attempts up to 4 in-memory; the 5th wrong code triggers locked.
         setFailedAttempts(ch, 4);
         when(repository.findByTelegramId(TG)).thenReturn(Optional.of(ch));
-        when(repository.save(any(TelegramDeleteChallenge.class)))
+        when(repository.saveAndFlush(any(TelegramDeleteChallenge.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
         boolean ok = service.consumeCode(TG, "000000");
@@ -103,7 +105,6 @@ class DeleteChallengeServiceTest {
         assertThat(ch.getFailedAttempts()).isEqualTo(5);
         assertThat(meterRegistry.counter("reinasleo.delete_challenge.locked").count())
                 .isEqualTo(1.0);
-        // Locked path must not also tick "failed" — we count one or the other per call.
         assertThat(meterRegistry.counter("reinasleo.delete_challenge.failed", "reason", "wrong_code").count())
                 .isZero();
     }
@@ -112,14 +113,13 @@ class DeleteChallengeServiceTest {
     void consumeCode_onOptimisticLockFailure_returnsFalseWithoutBubbling() {
         TelegramDeleteChallenge ch = newChallenge("123456", Instant.now().plus(5, ChronoUnit.MINUTES));
         when(repository.findByTelegramId(TG)).thenReturn(Optional.of(ch));
-        when(repository.save(any(TelegramDeleteChallenge.class)))
+        when(repository.saveAndFlush(any(TelegramDeleteChallenge.class)))
                 .thenThrow(new ObjectOptimisticLockingFailureException(
                         TelegramDeleteChallenge.class, TG));
 
         boolean ok = service.consumeCode(TG, "000000");
 
         assertThat(ok).isFalse();
-        // Race exit: neither failed nor locked counter ticks — we dropped this attempt.
         assertThat(meterRegistry.counter("reinasleo.delete_challenge.failed", "reason", "wrong_code").count())
                 .isZero();
         assertThat(meterRegistry.counter("reinasleo.delete_challenge.locked").count()).isZero();
@@ -132,7 +132,7 @@ class DeleteChallengeServiceTest {
         boolean ok = service.consumeCode(TG, "000000");
 
         assertThat(ok).isFalse();
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
         assertThat(meterRegistry.counter("reinasleo.delete_challenge.failed", "reason", "wrong_code").count())
                 .isZero();
     }
@@ -146,10 +146,8 @@ class DeleteChallengeServiceTest {
 
         assertThat(ok).isFalse();
         assertThat(ch.getFailedAttempts()).isZero();
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
     }
-
-    // --- helpers -------------------------------------------------------------
 
     private static TelegramDeleteChallenge newChallenge(String plainCode, Instant expiresAt) {
         return new TelegramDeleteChallenge(TG, sha256Hex(plainCode), expiresAt);
@@ -178,5 +176,4 @@ class DeleteChallengeServiceTest {
             throw new IllegalStateException(e);
         }
     }
-
 }

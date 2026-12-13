@@ -38,6 +38,20 @@ describe('WhiteMobileMenu drawer', () => {
     expect(within(dialog).getByRole('link', {name: 'bag'})).toBeInTheDocument();
   });
 
+  it('keeps close inside the dialog and restores trigger focus on keyboard close', async () => {
+    const user = userEvent.setup();
+    render(<WhiteMobileMenu locale="ru" />);
+    const trigger = screen.getByRole('button', {name: 'openMenu'});
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog');
+    const close = within(dialog).getByRole('button', {name: 'close'});
+    await user.tab();
+    expect(close).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), {timeout: 1500});
+    expect(trigger).toHaveFocus();
+  });
+
   it('locks body scroll while open and closes on Escape', async () => {
     const user = userEvent.setup();
     render(<WhiteMobileMenu locale="ru" />);

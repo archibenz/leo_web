@@ -3,6 +3,7 @@ package com.reinasleo.api.service;
 import com.reinasleo.api.client.YooKassaApiException;
 import com.reinasleo.api.client.YooKassaClient;
 import com.reinasleo.api.client.YooKassaPaymentResponse;
+import com.reinasleo.api.config.YooKassaProperties;
 import com.reinasleo.api.exception.IllegalStateTransitionException;
 import com.reinasleo.api.model.Order;
 import com.reinasleo.api.model.OrderState;
@@ -14,7 +15,7 @@ import com.reinasleo.api.repository.PaymentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -22,17 +23,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Обработка YooKassa webhook'ов. Телу webhook'а НЕ доверяем: статус всегда
- * перечитывается через GET /payments/{id} и применяется только verified
- * значение — спуфинг тела (нет подписи у YooKassa webhook'ов) бесполезен.
- *
- * Идемпотентность: synthetic external_event_id = "<paymentId>:<verifiedStatus>"
- * (у YooKassa notification нет собственного id) + UNIQUE(provider,
- * external_event_id) в payment_events. Повторная доставка того же события —
- * no-op с ack 200.
- *
- * raw_payload хранит только event/objectId/verifiedStatus — data minimization
- * 152-ФЗ Art.5(7), карточные данные и PII плательщика не сохраняются.
+ * Обработка YooKassa webhook-уведомлений без удержания БД-транзакции и
+ * соединения пула на время внешнего HTTP-вызова к провайдеру.
  */
 @Service
 public class PaymentWebhookService {
@@ -50,31 +42,46 @@ public class PaymentWebhookService {
     private final PaymentEventRepository paymentEventRepository;
     private final OrderRepository orderRepository;
     private final OrderStateService orderStateService;
+    private final YooKassaProperties yooKassaProperties;
+    private final TransactionTemplate transactionTemplate;
 
     public PaymentWebhookService(YooKassaClient yooKassaClient,
                                  PaymentRepository paymentRepository,
                                  PaymentEventRepository paymentEventRepository,
                                  OrderRepository orderRepository,
-                                 OrderStateService orderStateService) {
+                                 OrderStateService orderStateService,
+                                 YooKassaProperties yooKassaProperties,
+                                 TransactionTemplate transactionTemplate) {
         this.yooKassaClient = yooKassaClient;
         this.paymentRepository = paymentRepository;
         this.paymentEventRepository = paymentEventRepository;
         this.orderRepository = orderRepository;
         this.orderStateService = orderStateService;
+        this.yooKassaProperties = yooKassaProperties;
+        this.transactionTemplate = transactionTemplate;
     }
 
     /**
      * Нормальное завершение = ack 200. Транспортная ошибка verify-запроса
      * пробрасывается (→ 502) — YooKassa повторит доставку позже.
      */
-    @Transactional
     public void process(String claimedEvent, String externalPaymentId) {
+        if (!yooKassaProperties.enabled()) {
+            return;
+        }
+
+        // Reject unknown external payment IDs locally before calling YooKassa API
+        // so spoofed payloads never amplify outbound calls or tie up pool connections.
+        if (paymentRepository.findByProviderAndExternalPaymentId(PROVIDER, externalPaymentId).isEmpty()) {
+            log.warn("Webhook for payment {} has no local payment row; skipping provider verify", externalPaymentId);
+            return;
+        }
+
         YooKassaPaymentResponse verified;
         try {
             verified = yooKassaClient.getPayment(externalPaymentId);
         } catch (YooKassaApiException e) {
             if (e.isNotFound()) {
-                // Провайдер такого платежа не знает — спуфнутое тело. Ack, лог.
                 log.warn("Webhook for payment {} unknown to YooKassa (claimed event {}); ignoring",
                         externalPaymentId, claimedEvent);
                 return;
@@ -89,62 +96,57 @@ public class PaymentWebhookService {
         }
 
         String externalEventId = externalPaymentId + ":" + status;
-        if (paymentEventRepository.findByProviderAndExternalEventId(PROVIDER, externalEventId).isPresent()) {
-            log.info("Webhook event {} already processed; ack", externalEventId);
-            return;
-        }
-
-        Payment payment = paymentRepository
-                .findByProviderAndExternalPaymentId(PROVIDER, externalPaymentId)
-                .orElse(null);
-        if (payment == null) {
-            // Verified платёж есть у провайдера, но локальной строки нет
-            // (создан вне нашей системы?) — ack + лог, ручная сверка.
-            log.error("Webhook for payment {} verified as {} but no local payment row exists; ack",
-                    externalPaymentId, status);
-            return;
-        }
-
-        paymentEventRepository.save(new PaymentEvent(
-                PROVIDER, externalEventId, "payment." + status, payment,
-                Map.of("event", claimedEvent == null ? "" : claimedEvent,
-                       "objectId", externalPaymentId,
-                       "verifiedStatus", status)));
-
-        Order order = payment.getOrder();
-        switch (status) {
-            case "succeeded" -> {
-                payment.setStatus("succeeded");
-                payment.setCapturedAt(parseInstant(verified.capturedAt()));
-                order.setPaymentStatus("succeeded");
-                transitionSafely(order, OrderState.PAID, externalPaymentId);
+        transactionTemplate.executeWithoutResult(tx -> {
+            if (paymentEventRepository.findByProviderAndExternalEventId(PROVIDER, externalEventId).isPresent()) {
+                log.info("Webhook event {} already processed; ack", externalEventId);
+                return;
             }
-            case "canceled" -> {
-                payment.setStatus("canceled");
-                order.setPaymentStatus("canceled");
-                transitionSafely(order, OrderState.PAYMENT_FAILED, externalPaymentId);
+
+            Payment payment = paymentRepository
+                    .findByProviderAndExternalPaymentId(PROVIDER, externalPaymentId)
+                    .orElse(null);
+            if (payment == null) {
+                log.error("Webhook for payment {} verified as {} but local row disappeared; ack",
+                        externalPaymentId, status);
+                return;
             }
-            default -> {
-                // pending / waiting_for_capture: терминальный локальный статус
-                // не даунгрейдим (защита от гонки со stale verify-ответом).
-                if (!TERMINAL_PAYMENT_STATUSES.contains(payment.getStatus())) {
-                    payment.setStatus(status);
-                    order.setPaymentStatus(status);
+
+            paymentEventRepository.save(new PaymentEvent(
+                    PROVIDER, externalEventId, "payment." + status, payment,
+                    Map.of("event", claimedEvent == null ? "" : claimedEvent,
+                           "objectId", externalPaymentId,
+                           "verifiedStatus", status)));
+
+            Order order = payment.getOrder();
+            switch (status) {
+                case "succeeded" -> {
+                    payment.setStatus("succeeded");
+                    payment.setCapturedAt(parseInstant(verified.capturedAt()));
+                    order.setPaymentStatus("succeeded");
+                    transitionSafely(order, OrderState.PAID, externalPaymentId);
+                }
+                case "canceled" -> {
+                    payment.setStatus("canceled");
+                    order.setPaymentStatus("canceled");
+                    transitionSafely(order, OrderState.PAYMENT_FAILED, externalPaymentId);
+                }
+                default -> {
+                    if (!TERMINAL_PAYMENT_STATUSES.contains(payment.getStatus())) {
+                        payment.setStatus(status);
+                        order.setPaymentStatus(status);
+                    }
                 }
             }
-        }
-        paymentRepository.save(payment);
-        orderRepository.save(order);
-        log.info("Webhook processed: payment {} -> {}", externalPaymentId, status);
+            paymentRepository.save(payment);
+            orderRepository.save(order);
+            log.info("Webhook processed: payment {} -> {}", externalPaymentId, status);
+        });
     }
 
     private void transitionSafely(Order order, OrderState target, String externalPaymentId) {
         try {
             orderStateService.transition(order, target);
         } catch (IllegalStateTransitionException e) {
-            // Платёж применён, но заказ уже в несовместимом состоянии (например,
-            // отменён админом до оплаты). Событие записано — ack + громкий лог
-            // для ручной сверки; retry со стороны YooKassa тут не поможет.
             log.error("Webhook for payment {}: order {} cannot transition {} -> {}; manual reconciliation needed",
                     externalPaymentId, order.getId(), e.getFromState(), e.getToState());
         }

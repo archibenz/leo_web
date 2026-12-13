@@ -18,21 +18,22 @@ describe('isRenderableImageSrc', () => {
     expect(isRenderableImageSrc('https://reinasleo.com/a.jpg')).toBe(true);
     expect(isRenderableImageSrc('https://www.reinasleo.com/a.jpg')).toBe(true);
     expect(isRenderableImageSrc('https://images.unsplash.com/photo-1')).toBe(true);
-    expect(isRenderableImageSrc('http://localhost/x.jpg')).toBe(true);
-    // port is ignored — remotePatterns without a port matches any port
-    expect(isRenderableImageSrc('http://localhost:8080/x.jpg')).toBe(true);
+  });
+
+  it('rejects localhost URLs to block image-optimizer SSRF', () => {
+    expect(isRenderableImageSrc('http://localhost/x.jpg')).toBe(false);
+    expect(isRenderableImageSrc('http://localhost:8080/x.jpg')).toBe(false);
+    expect(isRenderableImageSrc('https://localhost/x.jpg')).toBe(false);
   });
 
   it('rejects a right host on the wrong scheme (mirrors remotePatterns)', () => {
-    // config lists reinasleo.com as https only, localhost as http only
     expect(isRenderableImageSrc('http://reinasleo.com/a.jpg')).toBe(false);
-    expect(isRenderableImageSrc('https://localhost/x.jpg')).toBe(false);
+    expect(isRenderableImageSrc('http://images.unsplash.com/photo-1')).toBe(false);
   });
 
   it('rejects unknown / untrusted hosts — the crash case', () => {
     expect(isRenderableImageSrc('https://evil.example/x.jpg')).toBe(false);
     expect(isRenderableImageSrc('https://cdn.attacker.test/p.png')).toBe(false);
-    // protocol-relative to an off-list host
     expect(isRenderableImageSrc('//evil.example/x.jpg')).toBe(false);
   });
 
@@ -40,7 +41,6 @@ describe('isRenderableImageSrc', () => {
     expect(isRenderableImageSrc('data:image/png;base64,AAAA')).toBe(false);
     expect(isRenderableImageSrc('javascript:alert(1)')).toBe(false);
     expect(isRenderableImageSrc('ftp://reinasleo.com/x.jpg')).toBe(false);
-    // bare-relative (no scheme, no leading slash) is not a valid next/image src
     expect(isRenderableImageSrc('foo.jpg')).toBe(false);
     expect(isRenderableImageSrc('not a url')).toBe(false);
   });
@@ -57,6 +57,7 @@ describe('keepRenderableImages', () => {
       '/images/a.jpg',
       'https://evil.example/b.jpg',
       'https://reinasleo.com/c.jpg',
+      'http://localhost:8080/d.jpg',
       'data:image/png;base64,ZZ',
     ];
     expect(keepRenderableImages(input)).toEqual([
@@ -71,10 +72,9 @@ describe('keepRenderableImages', () => {
 });
 
 describe('ALLOWED_IMAGE_HOSTS', () => {
-  it('mirrors the next.config.mjs remotePatterns list', () => {
+  it('mirrors the next.config.mjs production remotePatterns list', () => {
     expect(ALLOWED_IMAGE_HOSTS.map((h) => h.hostname)).toEqual([
       'images.unsplash.com',
-      'localhost',
       'reinasleo.com',
       'www.reinasleo.com',
     ]);

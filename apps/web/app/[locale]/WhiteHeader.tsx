@@ -1,19 +1,21 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/loading/LoadingLink';
 import type {ReactNode} from 'react';
 import {usePathname} from 'next/navigation';
 import {useTranslations} from 'next-intl';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import Image from 'next/image';
 import WhiteMobileMenu from './WhiteMobileMenu';
-import {MUTED, HAIR} from './wv-palette';
+import GiveawayBanner from './GiveawayBanner';
+import {SITE_NOTICE_BANNER_ENABLED} from './siteNotice';
+import {HAIR} from './wv-palette';
 
 // Variant 2 "White" — shared sticky header. Owns the chrome (blur, hairline,
 // padding) and the flex-1 left/right slots that keep the REINASLEO wordmark
 // dead-centre on every page; each page passes its own left/right content.
 
-export default function WhiteHeader({locale, left, right, activeCat}: {locale: string; left: ReactNode; right: ReactNode; activeCat?: string}) {
+export default function WhiteHeader({locale, left, right, activeCat, noticeBannerEnabled = SITE_NOTICE_BANNER_ENABLED}: {locale: string; left: ReactNode; right: ReactNode; activeCat?: string; noticeBannerEnabled?: boolean}) {
   const pathname = usePathname();
   const t = useTranslations('white.header');
   const home = `/${locale}`;
@@ -21,8 +23,23 @@ export default function WhiteHeader({locale, left, right, activeCat}: {locale: s
   // the reader scrolls up. rAF-throttled; the drawer keeps it pinned via the
   // body scroll-lock (no scroll events while open).
   const [hidden, setHidden] = useState(false);
+  const [giveawayOpen, setGiveawayOpen] = useState(false);
+  const bannerModalOpen = noticeBannerEnabled && giveawayOpen;
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const headerRef = useRef<HTMLElement>(null);
   const lastY = useRef(0);
+  useLayoutEffect(() => {
+    if (!noticeBannerEnabled) return;
+    const header = headerRef.current;
+    if (!header) return;
+    const measure = () => setHeaderHeight(header.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [noticeBannerEnabled]);
   useEffect(() => {
+    if (bannerModalOpen) { setHidden(false); return; }
     let raf = 0;
     const onScroll = () => {
       if (raf) return;
@@ -41,21 +58,24 @@ export default function WhiteHeader({locale, left, right, activeCat}: {locale: s
       window.removeEventListener('scroll', onScroll);
       if (raf) window.cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [bannerModalOpen]);
+  const headerHidden = !bannerModalOpen && hidden;
   return (
-    <header className="sticky top-0 z-50 bg-white/70 backdrop-blur-md transition-transform duration-300 ease-out motion-reduce:transition-none" style={{borderBottom: `1px solid ${HAIR}`, transform: hidden ? 'translateY(-100%)' : 'translateY(0)'}}>
+    <>
+    <header ref={headerRef} data-white-header="" data-header-hidden={headerHidden ? 'true' : undefined} className="sticky top-0 z-50 backdrop-blur-md transition-transform duration-300 ease-out motion-reduce:transition-none" style={{background: 'var(--wv-header-bg, rgba(255,255,255,0.78))', borderBottom: `1px solid ${HAIR}`, transform: headerHidden ? 'translateY(-100%)' : 'translateY(0)', ...(bannerModalOpen ? {position: 'fixed', left: 0, width: 'calc(100% - var(--removed-body-scroll-bar-size, 0px))'} : {})}}>
       {/* Skip-link: first focusable element so keyboard users bypass the repeated
           nav straight to <main id="wv-main"> (WCAG 2.4.1). */}
       <Link
         href="#wv-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-[#1c1714] focus:px-4 focus:py-2 focus:text-[11px] focus:uppercase focus:tracking-[0.18em] focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-[var(--wv-ink)] focus:px-4 focus:py-2 focus:text-[11px] focus:uppercase focus:tracking-[0.18em] focus:text-[var(--wv-ink-inv)]"
       >
         {t('skipToContent')}
       </Link>
+      {noticeBannerEnabled && <GiveawayBanner locale={locale} onModalChange={setGiveawayOpen} />}
       {/* px-6 through the md band: the wordmark's wide tracking leaves the
           equal-split side slots ~178px each at 768, and the ru action labels
           need every pixel of it — full px-10 returns at lg. */}
-      <div className="-my-2 flex items-center py-2 justify-between px-3 py-2.5 sm:px-4 sm:py-5 lg:px-5">
+      <div className="flex items-center justify-between px-3 py-0.5 sm:px-4 sm:py-1 lg:px-5">
         <div className="flex flex-1 items-center justify-start">
           {/* The side drawer is the navigation at every width. */}
           <WhiteMobileMenu locale={locale} activeCat={activeCat} />
@@ -81,10 +101,13 @@ export default function WhiteHeader({locale, left, right, activeCat}: {locale: s
               и на части из них браузер ругался «preloaded but not used»
               (вычистка 26.09). Знак — крошечный SVG, не LCP; грузится сразу
               и без предзагрузки. */}
-          <Image src="/logos/name-mark-black.svg" alt="REINASLEO" width={1038} height={174} loading="eager" className="h-[19px] w-auto sm:h-[23px]" />
+          <Image src="/logos/name-mark-black.svg" alt="REINASLEO" width={1038} height={174} loading="eager" className="wv-logo-light h-[19px] w-auto sm:h-[20px]" />
+          <Image src="/logos/name-mark-white.svg" alt="REINASLEO" width={1038} height={174} loading="eager" className="wv-logo-dark h-[19px] w-auto sm:h-[20px]" />
         </Link>
         <div className="flex flex-1 items-center justify-end">{right}</div>
       </div>
     </header>
+    {bannerModalOpen && <div aria-hidden="true" style={{height: headerHeight}} />}
+    </>
   );
 }

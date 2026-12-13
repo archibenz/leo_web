@@ -22,16 +22,18 @@ public class BotAuthService {
     private final TelegramAuthTokenRepository tokenRepository;
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private final TelegramIdentityService identities;
 
     @Value("${app.bot.username}")
     private String botUsername;
 
     public BotAuthService(TelegramAuthTokenRepository tokenRepository,
                           UserRepository userRepository,
-                          JwtService jwtService) {
+                          JwtService jwtService, TelegramIdentityService identities) {
         this.tokenRepository = tokenRepository;
         this.userRepository = userRepository;
         this.jwtService = jwtService;
+        this.identities = identities;
     }
 
     @Transactional
@@ -50,6 +52,7 @@ public class BotAuthService {
 
     @Transactional
     public BotAuthResponse botLogin(Long telegramId, String authToken) {
+        rejectSsoToken(authToken);
         TelegramAuthToken entry = tokenRepository.findByTokenAndUsedFalse(authToken)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "auth_token_not_found"));
 
@@ -73,11 +76,14 @@ public class BotAuthService {
         entry.markUsed();
         tokenRepository.save(entry);
 
+        userRepository.flush();
+        identities.refreshFromTrustedBotLogin(user.getId(), telegramId);
         return new BotAuthResponse(loginToken);
     }
 
     @Transactional
     public BotAuthResponse botRegister(Long telegramId, String phone, String firstName, String surname, String authToken) {
+        rejectSsoToken(authToken);
         TelegramAuthToken entry = tokenRepository.findByTokenAndUsedFalse(authToken)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "auth_token_not_found"));
 
@@ -108,11 +114,14 @@ public class BotAuthService {
         entry.markUsed();
         tokenRepository.save(entry);
 
+        userRepository.flush();
+        identities.refreshFromTrustedBotLogin(user.getId(), telegramId);
         return new BotAuthResponse(loginToken);
     }
 
     @Transactional
     public PollAuthResponse pollAuth(String initToken) {
+        rejectSsoToken(initToken);
         // Pre-check: token must exist and not be expired. We need to
         // distinguish "still pending" (used=false) from "ready" (used=true) —
         // the atomic delete below only fires for the ready case, so a read
@@ -165,6 +174,7 @@ public class BotAuthService {
 
     @Transactional
     public LoginResponse exchangeToken(String loginToken) {
+        rejectSsoToken(loginToken);
         // Single round-trip atomic claim: marks token used AND returns user_id,
         // eliminating the TOCTOU window between UPDATE and re-fetch. Empty if
         // token is consumed, expired, or never bound to a user.
@@ -176,5 +186,11 @@ public class BotAuthService {
 
         String jwt = jwtService.generateToken(user.getId(), user.getEmail());
         return new LoginResponse(jwt, user.getId(), user.getEmail(), user.getName(), user.getSurname(), user.getRole());
+    }
+
+    private static void rejectSsoToken(String token) {
+        if (token != null && (token.startsWith("sc1_") || token.startsWith("sh1_") || token.startsWith("sr1_"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "auth_token_invalid");
+        }
     }
 }
