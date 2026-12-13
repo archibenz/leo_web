@@ -57,23 +57,25 @@ describe('экраны аварии и ожидания — в языке вит
   });
 
   it('экран загрузки админки не тащит следов прежней темы', () => {
-    const источник = readFileSync(join(корень, 'components/LoaderSplash.tsx'), 'utf8');
-    // Комментарий в файле перечисляет прежние токены, объясняя, что было;
-    // проверяем разметку, а не объяснение.
-    const разметка = источник.replace(/\/\/[^\n]*/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    const loading = readFileSync(join(корень, 'app/[locale]/(admin)/admin/loading.tsx'), 'utf8');
+    const skeleton = readFileSync(join(корень, 'components/loading/PageSkeleton.tsx'), 'utf8');
+    const css = readFileSync(join(корень, 'components/loading/page-skeleton.css'), 'utf8');
+    const источник = `${loading}\n${skeleton}\n${css}`;
+    // Комментарии перечисляют контекст; проверяем разметку и стили.
+    const разметка = источник.replace(/\/\/[^\n]*/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
     const найдено = ТЁМНЫЕ_СЛЕДЫ.filter((т) => разметка.includes(т));
 
     expect(найдено, 'экран ожидания снова из градиентной эпохи').toEqual([]);
-    // С 25.09 фон — токен, а не bg-white: на витрине --sh-background белый,
-    // а в админке на тёмном устройстве экран темнеет вместе с ней. Сырой hex
-    // или bg-white вернули бы белую вспышку посреди тёмной админки.
-    expect(разметка).toMatch(/bg-background/);
+    // Фон и линии берутся из токенов --sh-*, чтобы экран темнел вместе с админкой.
+    expect(css).toMatch(/var\(--sh-foreground/);
+    expect(css).toMatch(/var\(--sh-border/);
     expect(разметка).not.toMatch(/bg-white|#fff\b|#1c1714/);
   });
 
   it('виньетки и свечения на экране ожидания нет', () => {
-    const источник = readFileSync(join(корень, 'components/LoaderSplash.tsx'), 'utf8');
-    const разметка = источник.replace(/\/\/[^\n]*/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    const skeleton = readFileSync(join(корень, 'components/loading/PageSkeleton.tsx'), 'utf8');
+    const css = readFileSync(join(корень, 'components/loading/page-skeleton.css'), 'utf8');
+    const разметка = `${skeleton}\n${css}`.replace(/\/\/[^\n]*/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
     expect(разметка).not.toMatch(/radial-gradient/);
     expect(разметка).not.toMatch(/rgba\(8,\s*4,\s*2/);

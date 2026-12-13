@@ -76,7 +76,7 @@ const FILES: ReadonlyArray<string> = [
   'components/Toaster.tsx',
   // Экран загрузки раздела (admin/loading.tsx) — рисуется поверх админки.
   'app/[locale]/(admin)/admin/loading.tsx',
-  'components/LoaderSplash.tsx',
+  'components/loading/PageSkeleton.tsx',
   ...tsxIn('components/admin/shell'),
   ...tsxIn('components/admin/dashboard'),
   ...tsxIn('components/admin/list'),
