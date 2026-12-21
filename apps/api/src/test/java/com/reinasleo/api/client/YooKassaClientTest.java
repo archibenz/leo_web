@@ -58,7 +58,8 @@ class YooKassaClientTest {
                 new YooKassaReceipt(
                         new YooKassaReceiptCustomer("buyer@example.com"),
                         List.of(YooKassaReceiptItem.commodity("Silk dress", 2,
-                                YooKassaAmount.rub(new BigDecimal("2500.00"))))));
+                                YooKassaAmount.rub(new BigDecimal("2500.00")))),
+                        3));
     }
 
     private static final String PAYMENT_JSON = """
@@ -89,10 +90,11 @@ class YooKassaClientTest {
                         .value("https://reinasleo.com/checkout/result?orderId=abc"))
                 .andExpect(jsonPath("$.metadata.orderId").value("abc"))
                 .andExpect(jsonPath("$.receipt.customer.email").value("buyer@example.com"))
+                .andExpect(jsonPath("$.receipt.tax_system_code").value(3))
                 .andExpect(jsonPath("$.receipt.items[0].description").value("Silk dress"))
                 .andExpect(jsonPath("$.receipt.items[0].quantity").value("2.00"))
                 .andExpect(jsonPath("$.receipt.items[0].amount.value").value("2500.00"))
-                .andExpect(jsonPath("$.receipt.items[0].vat_code").value(1))
+                .andExpect(jsonPath("$.receipt.items[0].vat_code").value(7))
                 .andExpect(jsonPath("$.receipt.items[0].payment_subject").value("commodity"))
                 .andExpect(jsonPath("$.receipt.items[0].payment_mode").value("full_payment"))
                 .andRespond(withSuccess(PAYMENT_JSON, MediaType.APPLICATION_JSON));
@@ -135,6 +137,28 @@ class YooKassaClientTest {
         assertThat(response.status()).isEqualTo("succeeded");
         assertThat(response.paid()).isTrue();
         assertThat(response.capturedAt()).isEqualTo("2026-07-22T10:15:30.000Z");
+        server.verify();
+    }
+
+    @Test
+    void createPayment_omitsTaxSystemCodeWhenNullAndUsesExplicitVatCode() {
+        CreatePaymentRequest req = new CreatePaymentRequest(
+                YooKassaAmount.rub(new BigDecimal("2500.00")),
+                true,
+                YooKassaConfirmationRequest.redirect("https://reinasleo.com/en/checkout/result?orderId=abc"),
+                "Order abc",
+                Map.of("orderId", "abc"),
+                new YooKassaReceipt(
+                        new YooKassaReceiptCustomer("buyer@example.com"),
+                        List.of(YooKassaReceiptItem.commodity("Silk dress", 1,
+                                YooKassaAmount.rub(new BigDecimal("2500.00")), 1))));
+        server.expect(requestTo(YooKassaConfig.BASE_URL + "/payments"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.receipt.tax_system_code").doesNotExist())
+                .andExpect(jsonPath("$.receipt.items[0].vat_code").value(1))
+                .andRespond(withSuccess(PAYMENT_JSON, MediaType.APPLICATION_JSON));
+
+        client.createPayment(req, UUID.randomUUID());
         server.verify();
     }
 

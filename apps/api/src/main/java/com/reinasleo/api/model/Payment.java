@@ -52,6 +52,9 @@ public class Payment {
     @Column(name = "captured_at")
     private Instant capturedAt;
 
+    @Column(name = "confirmation_url", length = 2048)
+    private String confirmationUrl;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private Map<String, Object> metadata;
@@ -99,6 +102,8 @@ public class Payment {
     public void setRefundedAmount(BigDecimal refundedAmount) { this.refundedAmount = refundedAmount; }
     public Instant getCapturedAt() { return capturedAt; }
     public void setCapturedAt(Instant capturedAt) { this.capturedAt = capturedAt; }
+    public String getConfirmationUrl() { return confirmationUrl; }
+    public void setConfirmationUrl(String confirmationUrl) { this.confirmationUrl = confirmationUrl; }
     public Map<String, Object> getMetadata() { return metadata; }
     public void setMetadata(Map<String, Object> metadata) { this.metadata = metadata; }
     public Instant getCreatedAt() { return createdAt; }

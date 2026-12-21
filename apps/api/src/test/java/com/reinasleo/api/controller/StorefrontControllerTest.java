@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class StorefrontControllerTest {
 
     @Autowired private MockMvc mockMvc;
-    @MockBean private StorefrontService storefrontService;
+    @MockitoBean private StorefrontService storefrontService;
 
     @Test
     void storefront_isPublicAndSerialisesWhiteProductShape() throws Exception {

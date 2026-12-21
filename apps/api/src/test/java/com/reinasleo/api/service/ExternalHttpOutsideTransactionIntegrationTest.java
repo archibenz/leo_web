@@ -16,7 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -48,8 +48,8 @@ class ExternalHttpOutsideTransactionIntegrationTest {
     @Autowired private ProductModelRepository productModelRepository;
     @Autowired private UserRepository userRepository;
 
-    @MockBean private EmailService emailService;
-    @MockBean private TelegramNotifier telegramNotifier;
+    @MockitoBean private EmailService emailService;
+    @MockitoBean private TelegramNotifier telegramNotifier;
 
     @AfterEach
     void tearDown() {

@@ -10,12 +10,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/payments/yookassa/webhook")
 public class YooKassaWebhookController {
 
-    private static final int MAX_PAYMENT_ID_LENGTH = 255;
+    // 235 leaves headroom for ":waiting_for_capture" (20 chars) within VARCHAR(255).
+    private static final Pattern EVENT_PATTERN = Pattern.compile("\\A[a-z0-9._-]{1,64}\\z");
+    private static final Pattern PAYMENT_ID_PATTERN = Pattern.compile("\\A[A-Za-z0-9_-]{1,235}\\z");
 
     private final PaymentWebhookService webhookService;
     private final YooKassaProperties yooKassaProperties;
@@ -34,12 +37,11 @@ public class YooKassaWebhookController {
                     "error", "checkout_disabled"
             ));
         }
-        String event = body.get("event") instanceof String s && !s.isBlank() ? s : null;
+        String event = body.get("event") instanceof String s && EVENT_PATTERN.matcher(s).matches() ? s : null;
         String paymentId = null;
         if (body.get("object") instanceof Map<?, ?> object
                 && object.get("id") instanceof String id
-                && !id.isBlank()
-                && id.length() <= MAX_PAYMENT_ID_LENGTH) {
+                && PAYMENT_ID_PATTERN.matcher(id).matches()) {
             paymentId = id;
         }
         if (event == null || paymentId == null) {

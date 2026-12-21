@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.cache.CacheManager;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -65,7 +65,7 @@ class CheckoutStorefrontPriceTest {
 
     private static final int QTY = 2;
 
-    @MockBean private YooKassaClient yooKassa;
+    @MockitoBean private YooKassaClient yooKassa;
     @Autowired private StorefrontService storefront;
     @Autowired private CheckoutService checkout;
     @Autowired private CacheManager caches;

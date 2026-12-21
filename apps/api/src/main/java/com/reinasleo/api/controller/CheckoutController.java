@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,9 +29,11 @@ public class CheckoutController {
     }
 
     @PostMapping
-    public ResponseEntity<CheckoutResponse> checkout(@Valid @RequestBody CheckoutRequest request,
-                                                     @AuthenticationPrincipal User user) {
-        CheckoutResponse response = checkoutService.createOrder(request, user);
+    public ResponseEntity<CheckoutResponse> checkout(
+            @Valid @RequestBody CheckoutRequest request,
+            @AuthenticationPrincipal User user,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        CheckoutResponse response = checkoutService.createOrder(request, user, idempotencyKey);
         return ResponseEntity
                 .ok()
                 .cacheControl(CacheControl.noStore())

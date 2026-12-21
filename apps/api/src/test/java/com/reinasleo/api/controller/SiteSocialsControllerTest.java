@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -48,7 +48,7 @@ class SiteSocialsControllerTest {
     @Autowired private SiteConfigRepository siteConfig;
     @Autowired private JwtService jwtService;
     @Autowired private PasswordEncoder passwordEncoder;
-    @MockBean private NextRevalidator nextRevalidator;
+    @MockitoBean private NextRevalidator nextRevalidator;
 
     private static final List<String> EMAILS = List.of("socials-admin@test.dev", "socials-buyer@test.dev");
     private String adminToken;

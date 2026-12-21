@@ -148,7 +148,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(Arrays.asList(allowedOrigins));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(
-            "Authorization", "Content-Type", "X-Bot-Secret", "Accept", "Origin"
+            "Authorization", "Content-Type", "X-Bot-Secret", "Accept", "Origin", "Idempotency-Key"
         ));
         // We now ship the rl_session cookie (HttpOnly + Secure + SameSite=Lax)
         // alongside the legacy Authorization: Bearer header. The browser will

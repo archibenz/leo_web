@@ -21,7 +21,7 @@ public class Order {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "user_id", nullable = true)
     private User user;
 
     @Column(nullable = false, length = 32)
@@ -78,6 +78,12 @@ public class Order {
     // legacy orders.
     @Column(name = "idempotency_key", length = 64)
     private String idempotencyKey;
+
+    @Column(name = "idempotency_request_hash", length = 64)
+    private String idempotencyRequestHash;
+
+    @Column(name = "stock_released", nullable = false)
+    private boolean stockReleased = false;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -142,4 +148,10 @@ public class Order {
 
     public String getIdempotencyKey() { return idempotencyKey; }
     public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+
+    public String getIdempotencyRequestHash() { return idempotencyRequestHash; }
+    public void setIdempotencyRequestHash(String idempotencyRequestHash) { this.idempotencyRequestHash = idempotencyRequestHash; }
+
+    public boolean isStockReleased() { return stockReleased; }
+    public void setStockReleased(boolean stockReleased) { this.stockReleased = stockReleased; }
 }

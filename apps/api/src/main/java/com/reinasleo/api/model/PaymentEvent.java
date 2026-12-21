@@ -22,7 +22,9 @@ import java.util.UUID;
  * persist). 152-ФЗ Art.5(7) data minimization.
  */
 @Entity
-@Table(name = "payment_events")
+@Table(name = "payment_events", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"provider", "external_event_id"})
+})
 public class PaymentEvent {
 
     @Id
