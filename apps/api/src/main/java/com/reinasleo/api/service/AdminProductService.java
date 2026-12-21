@@ -263,12 +263,12 @@ public class AdminProductService {
                     var user = o.getUser();
                     boolean deleted = user != null && user.getDeletedAt() != null;
                     String customerName = user == null
-                            ? "—"
+                            ? (o.getCustomerName() != null && !o.getCustomerName().isBlank() ? o.getCustomerName() : "Гость")
                             : deleted
                                     ? "[удалённый аккаунт]"
                                     : safeName(user.getName(), user.getSurname());
                     String customerEmail = user == null
-                            ? null
+                            ? o.getCustomerEmail()
                             : deleted
                                     ? "[deleted account]"
                                     : user.getEmail();

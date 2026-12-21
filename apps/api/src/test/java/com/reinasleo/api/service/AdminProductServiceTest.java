@@ -179,4 +179,23 @@ class AdminProductServiceTest {
         assertThat(captor.getValue().productTitle()).isEqualTo("Silk Dress");
         assertThat(captor.getValue().modelSlug()).isEqualTo("silk-dress");
     }
+
+    @Test
+    void getRecentOrders_guestOrder_fallsBackToOrderCustomerFieldsOrGuestLabel() {
+        com.reinasleo.api.model.Order namedGuest = new com.reinasleo.api.model.Order(null, new BigDecimal("1000.00"));
+        namedGuest.setCustomerName("Анна");
+        namedGuest.setCustomerEmail("anna@guest.test");
+        com.reinasleo.api.model.Order unnamedGuest = new com.reinasleo.api.model.Order(null, new BigDecimal("2000.00"));
+        unnamedGuest.setCustomerName("   ");
+        unnamedGuest.setCustomerEmail("anon@guest.test");
+        when(orderRepository.findTop10ByOrderByCreatedAtDesc()).thenReturn(List.of(namedGuest, unnamedGuest));
+
+        var recent = service.getRecentOrders();
+
+        assertThat(recent).hasSize(2);
+        assertThat(recent.get(0).customerName()).isEqualTo("Анна");
+        assertThat(recent.get(0).customerEmail()).isEqualTo("anna@guest.test");
+        assertThat(recent.get(1).customerName()).isEqualTo("Гость");
+        assertThat(recent.get(1).customerEmail()).isEqualTo("anon@guest.test");
+    }
 }

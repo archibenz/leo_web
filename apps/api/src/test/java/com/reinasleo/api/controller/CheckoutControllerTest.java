@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -30,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CheckoutControllerTest {
 
     @Autowired private MockMvc mockMvc;
-    @MockBean private CheckoutService checkoutService;
+    @MockitoBean private CheckoutService checkoutService;
 
     private static final String VALID_BODY = """
             {
@@ -59,18 +61,78 @@ class CheckoutControllerTest {
     @Test
     void checkout_anonymousValidRequest_returnsOrderIdAndConfirmationUrl() throws Exception {
         UUID orderId = UUID.randomUUID();
-        when(checkoutService.createOrder(any(CheckoutRequest.class), any()))
+        when(checkoutService.createOrder(any(CheckoutRequest.class), any(), any()))
                 .thenReturn(new CheckoutResponse(orderId, "https://yookassa.ru/confirm/yk-123"));
 
         postCheckout("10.1.0.1", VALID_BODY)
                 .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.orderId").value(orderId.toString()))
                 .andExpect(jsonPath("$.confirmationUrl").value("https://yookassa.ru/confirm/yk-123"));
     }
 
     @Test
+    void checkout_forwardsIdempotencyKeyHeaderAndLocale() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        when(checkoutService.createOrder(any(CheckoutRequest.class), any(), eq("idem-key-1")))
+                .thenReturn(new CheckoutResponse(orderId, "https://yookassa.ru/confirm/yk-idem"));
+
+        mockMvc.perform(post("/api/checkout")
+                        .header("X-Real-IP", "10.1.0.10")
+                        .header("Idempotency-Key", "idem-key-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [{"productId": "prod-1", "size": "M", "qty": 1}],
+                                  "email": "buyer@example.com",
+                                  "phone": "+79991234567",
+                                  "name": "Anna",
+                                  "deliveryAddress": {"city": "Москва", "street": "Тверская", "house": "1"},
+                                  "locale": "en"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderId").value(orderId.toString()));
+
+        verify(checkoutService).createOrder(
+                org.mockito.ArgumentMatchers.argThat(req -> "en".equals(req.locale())),
+                any(),
+                eq("idem-key-1"));
+    }
+
+    @Test
+    void checkout_invalidLocale_returns400() throws Exception {
+        postCheckout("10.1.0.11", """
+                {
+                  "items": [{"productId": "prod-1", "size": "M", "qty": 1}],
+                  "email": "buyer@example.com",
+                  "phone": "+79991234567",
+                  "deliveryAddress": {"city": "Москва", "street": "Тверская", "house": "1"},
+                  "locale": "fr"
+                }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"));
+
+        postCheckout("10.1.0.12", """
+                {
+                  "items": [{"productId": "prod-1", "size": "M", "qty": 1}],
+                  "email": "buyer@example.com",
+                  "phone": "+79991234567",
+                  "deliveryAddress": {"city": "Москва", "street": "Тверская", "house": "1"},
+                  "locale": "ru\\n"
+                }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"));
+
+        verifyNoInteractions(checkoutService);
+    }
+
+    @Test
     void checkout_featureDisabled_returns503WithClearError() throws Exception {
-        when(checkoutService.createOrder(any(CheckoutRequest.class), any()))
+        when(checkoutService.createOrder(any(CheckoutRequest.class), any(), any()))
                 .thenThrow(new CheckoutDisabledException());
 
         postCheckout("10.1.0.2", VALID_BODY)
@@ -80,7 +142,7 @@ class CheckoutControllerTest {
 
     @Test
     void checkout_yooKassaDown_returns502() throws Exception {
-        when(checkoutService.createOrder(any(CheckoutRequest.class), any()))
+        when(checkoutService.createOrder(any(CheckoutRequest.class), any(), any()))
                 .thenThrow(new YooKassaApiException("YooKassa createPayment transport error", 0));
 
         postCheckout("10.1.0.3", VALID_BODY)
@@ -136,7 +198,7 @@ class CheckoutControllerTest {
 
     @Test
     void checkout_sixthRequestFromSameIp_rateLimited429() throws Exception {
-        when(checkoutService.createOrder(any(CheckoutRequest.class), any()))
+        when(checkoutService.createOrder(any(CheckoutRequest.class), any(), any()))
                 .thenReturn(new CheckoutResponse(UUID.randomUUID(), "https://yookassa.ru/confirm/yk-rl"));
 
         for (int i = 0; i < 5; i++) {

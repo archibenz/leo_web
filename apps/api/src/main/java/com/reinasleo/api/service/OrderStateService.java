@@ -41,7 +41,7 @@ public class OrderStateService {
      * @return Order после transition (тот же объект, для chain)
      * @throws IllegalStateTransitionException если переход запрещён
      */
-    @Transactional
+    @Transactional(noRollbackFor = IllegalStateTransitionException.class)
     public Order transition(Order order, OrderState targetState) {
         OrderState currentState = OrderState.fromDbValue(order.getStatus());
 

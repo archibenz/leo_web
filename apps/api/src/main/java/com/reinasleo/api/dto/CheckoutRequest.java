@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -27,5 +28,16 @@ public record CheckoutRequest(
         String name,
 
         @NotNull(message = "Delivery address is required")
-        @Valid CheckoutAddressRequest deliveryAddress
-) { }
+        @Valid CheckoutAddressRequest deliveryAddress,
+
+        @Pattern(regexp = "\\A(?i)(ru|en)\\z", message = "Locale must be ru or en")
+        String locale
+) {
+    public CheckoutRequest(List<CheckoutItemRequest> items,
+                           String email,
+                           String phone,
+                           String name,
+                           CheckoutAddressRequest deliveryAddress) {
+        this(items, email, phone, name, deliveryAddress, null);
+    }
+}

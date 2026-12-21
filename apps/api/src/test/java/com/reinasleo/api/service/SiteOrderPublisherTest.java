@@ -20,7 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -106,7 +106,7 @@ class SiteOrderPublisherTest {
         registry.add("yookassa.enabled", () -> "true");
     }
 
-    @MockBean private YooKassaClient yooKassa;
+    @MockitoBean private YooKassaClient yooKassa;
     @Autowired private PaymentWebhookService webhook;
     @Autowired private SiteOrderPublisher publisher;
     @Autowired private OrderRepository orders;
@@ -166,9 +166,10 @@ class SiteOrderPublisherTest {
         return order;
     }
 
-    private void payViaWebhook() {
+    private void payViaWebhook(Order order) {
         when(yooKassa.getPayment(PAYMENT_ID)).thenReturn(new YooKassaPaymentResponse(PAYMENT_ID, "succeeded", true,
-                new YooKassaAmount("5000.00", "RUB"), null, CAPTURED.toString(), Map.of()));
+                new YooKassaAmount("5000.00", "RUB"), null, CAPTURED.toString(),
+                Map.of("orderId", order.getId().toString())));
         webhook.process("payment.succeeded", PAYMENT_ID);
     }
 
@@ -200,7 +201,7 @@ class SiteOrderPublisherTest {
     void aPaidOrderArrivesByItselfWithItsSnapshot() throws Exception {
         Order order = awaitingPayment("awaiting_payment");
 
-        payViaWebhook();
+        payViaWebhook(order);
 
         Map<String, Object> event = awaitStatus(order.getId(), "paid");
         assertThat(event.keySet()).isEqualTo(ORDER_FIELDS);
@@ -241,7 +242,7 @@ class SiteOrderPublisherTest {
     @Test
     void aRepeatSendsTheSameOrderNotACopy() throws Exception {
         Order order = awaitingPayment("awaiting_payment");
-        payViaWebhook();
+        payViaWebhook(order);
         awaitStatus(order.getId(), "paid");
         int before = RECEIVED.size();
         String firstKey = RECEIVED.get(before - 1).key();

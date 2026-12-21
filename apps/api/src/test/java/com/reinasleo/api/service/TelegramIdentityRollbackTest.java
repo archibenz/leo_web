@@ -9,7 +9,7 @@ import com.reinasleo.api.security.SiteSessionClaims.Session;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
@@ -28,7 +28,7 @@ class TelegramIdentityRollbackTest {
     @Autowired TelegramIdentityService identities;
     @Autowired UserRepository users;
     @Autowired JdbcTemplate jdbc;
-    @SpyBean TelegramIdentityStore store;
+    @MockitoSpyBean TelegramIdentityStore store;
 
     @Test
     void failureAfterBothIdentityWritesRollsBackUserProofAndConsumption() {

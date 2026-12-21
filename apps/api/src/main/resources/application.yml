@@ -127,3 +127,9 @@ yookassa:
   secret-key: ${YOOKASSA_SECRET_KEY:}
   enabled: ${CHECKOUT_ENABLED:false}
   return-url-base: ${PUBLIC_BASE_URL:https://reinasleo.com}
+  vat-code: ${YOOKASSA_VAT_CODE:7}
+  tax-system-code: ${YOOKASSA_TAX_SYSTEM_CODE:3}
+  draft-expiration-minutes: ${YOOKASSA_DRAFT_EXPIRATION_MINUTES:5}
+  payment-reconcile-minutes: ${YOOKASSA_PAYMENT_RECONCILE_MINUTES:65}
+  payment-hard-expiration-hours: ${YOOKASSA_PAYMENT_HARD_EXPIRATION_HOURS:24}
+  sweep-interval-ms: ${YOOKASSA_SWEEP_INTERVAL_MS:60000}

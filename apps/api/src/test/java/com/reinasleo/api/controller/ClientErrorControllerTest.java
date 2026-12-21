@@ -8,7 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.task.ThreadPoolTaskSchedulerCustomizer;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -42,7 +42,7 @@ class ClientErrorControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ThreadPoolTaskSchedulerCustomizer schedulerCustomizer;
-    @MockBean private AppErrorCollector collector;
+    @MockitoBean private AppErrorCollector collector;
 
     private static final String ONE = "{\"events\":[{\"kind\":\"window_error\",\"errorClass\":\"TypeError\","
             + "\"message\":\"x is undefined\",\"frames\":[\"/_next/static/chunks/app.js:1:200\"],"
