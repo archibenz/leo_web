@@ -1,9 +1,11 @@
 import type {Metadata} from 'next';
+import type {AbstractIntlMessages} from 'next-intl';
+import {getMessages} from 'next-intl/server';
 import {headers} from 'next/headers';
 import {brandMeta, localeAlternates} from '../../../lib/openGraph';
-import {toCardProduct} from '../../../lib/catalogue/select';
+import {toShopGridProduct} from '../../../lib/catalogue/select';
 import {storefrontForViewer, wantsEditing} from '../../../lib/catalogue/viewer';
-import {EditorProvider} from '../../../components/editor/EditorProvider';
+import {LazyEditorProvider} from '../../../components/editor/LazyEditorProvider';
 import EditorUnavailable from '../../../components/editor/EditorUnavailable';
 import WhiteShowcase from '../WhiteShowcase';
 
@@ -35,10 +37,13 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
 
 export default async function WhiteVariantPage({params, searchParams}: Props) {
   const {locale} = await params;
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const resolvedSearchParams = await searchParams;
   // Публичное чтение идёт через снимок, предпросмотр — никогда: решает одна
   // функция, и обе дороги внутри неё не смешиваются.
-  const view = await storefrontForViewer(wantsEditing(await searchParams));
+  const [nonce, view] = await Promise.all([
+    headers().then((h) => h.get('x-nonce') ?? undefined),
+    storefrontForViewer(wantsEditing(resolvedSearchParams)),
+  ]);
   if (view.storefront === null) return <EditorUnavailable plainHref={`/${locale}`} reason={view.previewError} />;
   const {products, sections} = view.storefront;
   // The edit and the two media blocks are the database's to order now — a piece
@@ -47,15 +52,22 @@ export default async function WhiteVariantPage({params, searchParams}: Props) {
   const hero = sections.find((s) => s.layout === 'hero');
   const setsTeaser = sections.find((s) => s.layout === 'sets-teaser');
   const ticker = sections.find((s) => s.layout === 'ticker');
+  const showcase = <WhiteShowcase locale={locale} featured={featured.map(toShopGridProduct)} hero={hero} setsTeaser={setsTeaser} ticker={ticker} nonce={nonce} />;
+  if (!view.editing && !view.wantsEdit) return showcase;
+  const allMessages = await getMessages();
+  const editorNs = (allMessages as Record<string, unknown>)?.editor;
+  const tickerNs = editorNs && typeof editorNs === 'object' ? (editorNs as Record<string, unknown>).ticker : undefined;
+  const editorMessages = tickerNs ? ({editor: {ticker: tickerNs}} as unknown as AbstractIntlMessages) : undefined;
   return (
-    <EditorProvider
+    <LazyEditorProvider
       editing={view.editing}
       wantsEdit={view.wantsEdit}
       brokenDrafts={view.storefront.brokenDrafts}
       locale={locale}
       products={view.editing ? products : []}
+      editorMessages={editorMessages}
     >
-      <WhiteShowcase locale={locale} featured={featured.map(toCardProduct)} hero={hero} setsTeaser={setsTeaser} ticker={ticker} nonce={nonce} />
-    </EditorProvider>
+      {showcase}
+    </LazyEditorProvider>
   );
 }

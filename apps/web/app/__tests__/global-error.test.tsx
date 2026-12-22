@@ -1,5 +1,7 @@
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {cleanup, render, screen} from '@testing-library/react';
+import enMessages from '../../messages/en.json';
+import ruMessages from '../../messages/ru.json';
 import GlobalError from '../global-error';
 
 vi.mock('../../lib/clientErrors', () => ({
@@ -12,23 +14,27 @@ afterEach(() => {
 });
 
 describe('GlobalError', () => {
-  it('infers Russian locale from pathname and renders non-empty fallback UI immediately', () => {
+  it('infers Russian locale from pathname and matches messages/ru.json errors.serverError', () => {
     window.history.replaceState(null, '', '/ru/shop');
     const error = Object.assign(new Error('boom'), {digest: 'srv-1'});
     render(<GlobalError error={error} reset={() => {}} />);
 
-    expect(screen.getByRole('heading', {level: 1, name: /ателье на паузе/i})).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: /обновить страницу/i})).toBeInTheDocument();
-    expect(screen.getByRole('link', {name: /на главную/i})).toHaveAttribute('href', '/ru');
+    const expected = ruMessages.errors.serverError;
+    expect(screen.getByRole('heading', {level: 1, name: expected.title})).toBeInTheDocument();
+    expect(screen.getByText(expected.description)).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: expected.actionRetry})).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: expected.actionHome})).toHaveAttribute('href', '/ru');
   });
 
-  it('infers English locale for /en routes and renders usable UI without crashing', () => {
+  it('infers English locale for /en routes and matches messages/en.json errors.serverError', () => {
     window.history.replaceState(null, '', '/en/product/test');
     const error = Object.assign(new Error('boom'), {digest: 'srv-2'});
     render(<GlobalError error={error} reset={() => {}} />);
 
-    expect(screen.getByRole('heading', {level: 1, name: /atelier on pause/i})).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: /refresh page/i})).toBeInTheDocument();
-    expect(screen.getByRole('link', {name: /go home/i})).toHaveAttribute('href', '/en');
+    const expected = enMessages.errors.serverError;
+    expect(screen.getByRole('heading', {level: 1, name: expected.title})).toBeInTheDocument();
+    expect(screen.getByText(expected.description)).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: expected.actionRetry})).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: expected.actionHome})).toHaveAttribute('href', '/en');
   });
 });

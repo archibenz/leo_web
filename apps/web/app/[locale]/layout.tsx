@@ -7,6 +7,7 @@ import {getMessages} from 'next-intl/server';
 import Metrika from '../../components/Metrika';
 import SiteEventsRouteTracker from '../../components/SiteEventsRouteTracker';
 import {PageLoadingProvider} from '../../components/loading/PageLoadingProvider';
+import {pickBaseMessages} from '../../lib/clientMessages';
 
 import {locales, type Locale} from '../../i18n';
 
@@ -46,10 +47,9 @@ export default async function LocaleLayout({
 }) {
   const {locale: localeParam} = await params;
   const locale = localeParam as Locale;
-  const messages = await getMessages();
+  const [messages, requestHeaders] = await Promise.all([getMessages(), headers()]);
   // Per-request CSP nonce, generated in middleware.ts. Falls back to undefined
   // in dev / unit-test contexts where the middleware isn't wired up.
-  const requestHeaders = await headers();
   const nonce = requestHeaders.get('x-nonce') ?? undefined;
 
   // The White storefront chrome and the admin gradient shell used to be
@@ -68,7 +68,7 @@ export default async function LocaleLayout({
   // This layout keeps only what both groups need regardless of which chrome
   // they render in.
   return (
-    <NextIntlClientProvider locale={locale} messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={pickBaseMessages(messages)}>
       <Metrika nonce={nonce} />
       <Suspense fallback={null}>
         <SiteEventsRouteTracker />

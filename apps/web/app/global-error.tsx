@@ -47,27 +47,10 @@ function inferLocaleFromPath(): Locale {
 
 export default function GlobalError({error, reset}: GlobalErrorProps) {
   const [locale, setLocale] = useState<Locale>(inferLocaleFromPath);
-  const [messages, setMessages] = useState<AbstractIntlMessages>(() => FALLBACK_MESSAGES[inferLocaleFromPath()]);
+  const messages = FALLBACK_MESSAGES[locale];
 
   useEffect(() => {
-    const detected = inferLocaleFromPath();
-    setLocale(detected);
-    setMessages(FALLBACK_MESSAGES[detected]);
-    let active = true;
-    import(`../messages/${detected}.json`)
-      .then((m) => {
-        if (!active) return;
-        const loaded = m.default as AbstractIntlMessages | undefined;
-        if (loaded && typeof loaded === 'object' && 'errors' in loaded) {
-          setMessages(loaded);
-        }
-      })
-      .catch(() => {
-        // Keep FALLBACK_MESSAGES[detected] when locale bundle fails to load.
-      });
-    return () => {
-      active = false;
-    };
+    setLocale(inferLocaleFromPath());
   }, []);
 
   useEffect(() => {

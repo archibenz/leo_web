@@ -1,7 +1,10 @@
 import type {ReactNode} from 'react';
 import {headers} from 'next/headers';
+import {NextIntlClientProvider} from 'next-intl';
+import {getMessages} from 'next-intl/server';
 import WhiteChrome from '../WhiteChrome';
 import IntentEditNotice from '../../../components/editor/IntentEditNotice';
+import {pickShopMessages} from '../../../lib/clientMessages';
 import {safeJsonLd} from '../../../lib/jsonLd';
 import {SITE_URL as siteUrl} from '../../../lib/siteUrl';
 import {getSocials} from '../../../lib/site/socials';
@@ -18,9 +21,12 @@ export default async function ShopLayout({
   const locale = localeParam as Locale;
   // Same per-request CSP nonce the parent layout.tsx reads — fetched again
   // here because this is its own Server Component render.
-  const requestHeaders = await headers();
   // Один список соцсетей на подвал и на sameAs ниже — поисковики сверяют пару.
-  const socials = await getSocials();
+  const [requestHeaders, socials, messages] = await Promise.all([
+    headers(),
+    getSocials(),
+    getMessages(),
+  ]);
   const nonce = requestHeaders.get('x-nonce') ?? undefined;
 
   // The storefront is the part of the site search actually sees, so
@@ -74,10 +80,12 @@ export default async function ShopLayout({
           главной и в карточке её гасит правило в globals.css: там страница
           ставит свою, подробную. Держать её здесь, а не в десяти страницах,
           значит не полагаться на то, что следующую страницу не забудут. */}
-      <WhiteChrome locale={locale} socials={socials}>
-        <IntentEditNotice />
-        {children}
-      </WhiteChrome>
+      <NextIntlClientProvider locale={locale} messages={pickShopMessages(messages)}>
+        <WhiteChrome locale={locale} socials={socials}>
+          <IntentEditNotice />
+          {children}
+        </WhiteChrome>
+      </NextIntlClientProvider>
     </>
   );
 }

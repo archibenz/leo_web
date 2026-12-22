@@ -10,8 +10,7 @@ const config: Config = {
   darkMode: ['class'],
   content: [
     './app/**/*.{ts,tsx}',
-    './components/**/*.{ts,tsx}',
-    './messages/**/*.{ts,tsx,json}'
+    './components/**/*.{ts,tsx}'
   ],
   theme: {
     extend: {

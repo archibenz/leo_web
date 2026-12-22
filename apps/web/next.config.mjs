@@ -6,6 +6,10 @@ const withNextIntl = createNextIntlPlugin('./i18n.ts');
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  // gzip отдаёт nginx — не держим zlib-буферы в Node и не дублируем Vary: Accept-Encoding.
+  compress: false,
+  // Уменьшаем встроенный кеш Next (по умолчанию 50 MiB) под жёсткий лимит RAM.
+  cacheMaxMemorySize: 8 * 1024 * 1024,
   // Релиз в отчётах об ошибках — sha коммита сборки (scripts/release.mjs).
   env: {NEXT_PUBLIC_RELEASE: buildRelease()},
   devIndicators: false,
@@ -36,10 +40,39 @@ const nextConfig = {
       {protocol: 'https', hostname: 'reinasleo.com'},
       {protocol: 'https', hostname: 'www.reinasleo.com'},
     ],
-    minimumCacheTTL: 86400,
+    deviceSizes: [640, 828, 1080, 1440, 1920],
+    imageSizes: [128, 256, 384],
+    minimumCacheTTL: 2592000,
     formats: ['image/avif', 'image/webp'],
     // dangerouslyAllowSVG removed: SVG can carry CSS/foreignObject exfil and clickjacking
     // even with the per-image CSP sandbox. Brand SVGs are served as /public/*.svg (not via next/image).
+  },
+  experimental: {
+    cpus: 2,
+    memoryBasedWorkersCount: true,
+    preloadEntriesOnStart: false,
+    webpackMemoryOptimizations: true,
+    imgOptConcurrency: 1,
+    imgOptSequentialRead: true,
+    optimizePackageImports: [
+      'lucide-react',
+      '@radix-ui/react-avatar',
+      '@radix-ui/react-checkbox',
+      '@radix-ui/react-collapsible',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-dropdown-menu',
+      '@radix-ui/react-label',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-scroll-area',
+      '@radix-ui/react-select',
+      '@radix-ui/react-separator',
+      '@radix-ui/react-slot',
+      '@radix-ui/react-switch',
+      '@radix-ui/react-toggle',
+      '@radix-ui/react-toggle-group',
+      '@radix-ui/react-tooltip',
+      'recharts',
+    ],
   },
   // Shareable entry for the "White" preview variant. next.config redirects run
   // before next-intl middleware (localePrefix: 'always'), so /white-version is

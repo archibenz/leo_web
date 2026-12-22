@@ -4,7 +4,7 @@ import WhiteShopShowcase from './WhiteShopShowcase';
 export const revalidate = 600;
 import {getStockSnapshot, wbHasStock} from '../../../../lib/stock';
 import {getStorefront} from '../../../../lib/catalogue/fetch';
-import {normalizeWhiteCat, toCardProduct, whiteCatLabel, whiteProductHref} from '../../../../lib/catalogue/select';
+import {normalizeWhiteCat, toShopGridProduct, whiteCatLabel, whiteProductHref} from '../../../../lib/catalogue/select';
 import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import {safeJsonLd, buildBreadcrumbJsonLd} from '../../../../lib/jsonLd';
 import {SITE_URL} from '../../../../lib/siteUrl';
@@ -52,9 +52,12 @@ export default async function WhiteShopPage({params, searchParams}: Props) {
   const {cat, q, focus, sort} = await searchParams;
   // Sort is shareable/bookmarkable like cat & q; anything unknown falls to 'new'.
   const initialSort = sort === 'asc' || sort === 'desc' ? sort : 'new';
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
   const ru = locale === 'ru';
-  const {products} = await getStorefront();
+  const [nonce, {products}, snapshot] = await Promise.all([
+    headers().then((h) => h.get('x-nonce') ?? undefined),
+    getStorefront(),
+    getStockSnapshot(),
+  ]);
 
   // Tells search this page is the catalogue and names what is in it, so the
   // garments can be understood as a set rather than 18 unrelated links. Listed
@@ -79,7 +82,6 @@ export default async function WhiteShopPage({params, searchParams}: Props) {
 
   // Which pieces the marketplaces no longer hold. Computed here, on the server,
   // and handed to the grid so a card can say so without every card asking.
-  const snapshot = await getStockSnapshot();
   const soldOutKeys = products.filter((p) => !wbHasStock(snapshot, p.nm)).map((p) => p.key);
 
   return (
@@ -88,7 +90,7 @@ export default async function WhiteShopPage({params, searchParams}: Props) {
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: safeJsonLd(breadcrumbJsonLd)}} />
       <WhiteShopShowcase
         locale={locale}
-        products={products.map(toCardProduct)}
+        products={products.map(toShopGridProduct)}
         soldOutKeys={soldOutKeys}
         initialCat={normalizeWhiteCat(cat)}
         initialQuery={typeof q === 'string' ? q : ''}
