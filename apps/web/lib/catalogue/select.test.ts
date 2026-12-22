@@ -14,6 +14,7 @@ import {
   moscowDateString,
   selectTickerItems,
   toCardProduct,
+  toShopGridProduct,
   selectPdpPeerProducts,
 } from './select';
 
@@ -168,5 +169,35 @@ describe('toCardProduct & selectPdpPeerProducts', () => {
     // Works on standard fixture too (related fills from other categories, no duplicate of look mate skirt).
     const fixturePeers = selectPdpPeerProducts(coat, SF.products, SF.sets);
     expect(fixturePeers.map((p) => p.key)).toEqual([8, 21]);
+  });
+});
+
+describe('toShopGridProduct', () => {
+  it('keeps colors[0] intact, drops image and nm for idx > 0, and leaves the original unmutated', () => {
+    const full = SF.products[0]!;
+    expect(full.colors.length).toBeGreaterThan(1);
+    const originalSecondary = full.colors.slice(1).map((c) => ({image: c.image, nm: c.nm}));
+    const slim = toShopGridProduct(full);
+    expect(slim.colors[0]!.image).toBe(full.colors[0]!.image);
+    expect(slim.colors[0]!.nm).toBe(full.colors[0]!.nm);
+    for (const secondary of slim.colors.slice(1)) {
+      expect('image' in secondary).toBe(false);
+      expect('nm' in secondary).toBe(false);
+      expect(secondary.key).toBeTruthy();
+      expect(secondary.hex).toBeTruthy();
+    }
+    expect(slim.colors.slice(1).map((c) => ({key: c.key, hex: c.hex, price: c.price, sale: c.sale, en: c.en, ru: c.ru}))).toEqual(
+      full.colors.slice(1).map((c) => ({key: c.key, hex: c.hex, price: c.price, sale: c.sale, en: c.en, ru: c.ru})),
+    );
+    // Original product remains unmutated.
+    expect(full.colors.slice(1).map((c) => ({image: c.image, nm: c.nm}))).toEqual(originalSecondary);
+  });
+
+  it('returns the card product unchanged when there is at most one colourway', () => {
+    const single = {...SF.products[0]!, colors: [SF.products[0]!.colors[0]!]};
+    const slim = toShopGridProduct(single);
+    expect(slim.colors).toHaveLength(1);
+    expect(slim.colors[0]!.image).toBe(single.colors[0]!.image);
+    expect(slim.colors[0]!.nm).toBe(single.colors[0]!.nm);
   });
 });

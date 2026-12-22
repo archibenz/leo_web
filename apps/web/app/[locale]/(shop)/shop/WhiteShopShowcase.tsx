@@ -21,7 +21,7 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], i
   const ITEMS = products;
   const [cat, setCat] = useState<Cat | 'all'>(initialCat);
   const [sort, setSort] = useState<Sort>(initialSort);
-  const soldOutSet = new Set(soldOutKeys);
+  const soldOutSet = useMemo(() => new Set(soldOutKeys), [soldOutKeys]);
   const [query, setQuery] = useState(initialQuery);
   const [searchOpen, setSearchOpen] = useState(Boolean(focusSearch) || Boolean(initialQuery));
   const [filterPending, startFilterTransition] = useTransition();

@@ -1,9 +1,12 @@
 import type {Metadata} from 'next';
 import type {ReactNode} from 'react';
+import {NextIntlClientProvider} from 'next-intl';
+import {getMessages} from 'next-intl/server';
 import {AuthProvider} from '../../../contexts';
 import Toaster from '../../../components/Toaster';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import DesktopOnlyStub from '../../../components/admin/DesktopOnlyStub';
+import {pickAdminMessages} from '../../../lib/clientMessages';
 
 export const metadata: Metadata = {
   robots: {index: false, follow: false},
@@ -44,16 +47,25 @@ export const metadata: Metadata = {
 // ТОЛЬКО ПК (владелец 26.09): уже 1024 px вместо панели — заглушка с выходами
 // на сайт и в бота (DesktopOnlyStub), панель скрыта CSS до lg. Скрыта, но
 // смонтирована: так нет вспышки и не нужен JS, решающий ширину.
-export default function AdminRouteLayout({children}: {children: ReactNode}) {
+export default async function AdminRouteLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{locale: string}>;
+}) {
+  const [{locale}, messages] = await Promise.all([params, getMessages()]);
   return (
     <div data-admin-shell="" className="contents">
-      <DesktopOnlyStub />
-      <div data-admin-desktop="" className="hidden lg:contents">
-        <AuthProvider>
-          <AdminLayout>{children}</AdminLayout>
-          <Toaster />
-        </AuthProvider>
-      </div>
+      <NextIntlClientProvider locale={locale} messages={pickAdminMessages(messages)}>
+        <DesktopOnlyStub />
+        <div data-admin-desktop="" className="hidden lg:contents">
+          <AuthProvider>
+            <AdminLayout>{children}</AdminLayout>
+            <Toaster />
+          </AuthProvider>
+        </div>
+      </NextIntlClientProvider>
     </div>
   );
 }

@@ -9,6 +9,30 @@
 
 type RequestErrorContext = {routePath?: string; routeType?: string};
 
+type SharpLike = {
+  cache?: (options?: boolean) => unknown;
+  concurrency?: (concurrency?: number) => unknown;
+};
+
+type SharpModule = SharpLike & {default?: SharpLike};
+
+export async function register(): Promise<void> {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    try {
+      const sharpMod = (await import('sharp')) as unknown as SharpModule;
+      const sharp = sharpMod.default ?? sharpMod;
+      if (typeof sharp?.cache === 'function') {
+        sharp.cache(false);
+      }
+      if (typeof sharp?.concurrency === 'function') {
+        sharp.concurrency(1);
+      }
+    } catch {
+      // Молча: тюнинг sharp не должен ломать запуск сервера.
+    }
+  }
+}
+
 const MAX_MESSAGE = 500;
 const MAX_FRAMES = 10;
 

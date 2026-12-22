@@ -1,3 +1,4 @@
+import {cache} from 'react';
 import {API_BASE} from '../api';
 
 // «Тексты сайта» — правки заголовков и подписей витрины, которые владелец
@@ -149,7 +150,7 @@ function toEdits(raw: unknown): SiteTextEdits | null {
 }
 
 // API недоступен — правок нет, сайт показывает тексты из перевода.
-export async function getSiteTexts(): Promise<SiteTextEdits | null> {
+async function fetchSiteTexts(): Promise<SiteTextEdits | null> {
   if (process.env.CATALOGUE_SOURCE === 'fixture') return null;
   try {
     const res = await fetch(`${API_BASE}/api/site/texts`, {
@@ -161,4 +162,10 @@ export async function getSiteTexts(): Promise<SiteTextEdits | null> {
   } catch {
     return null;
   }
+}
+
+const getSiteTextsCached = cache(fetchSiteTexts);
+
+export async function getSiteTexts(): Promise<SiteTextEdits | null> {
+  return getSiteTextsCached();
 }

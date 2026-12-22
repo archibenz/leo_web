@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useId, useRef, type ReactNode} from 'react';
-import {sameEditorTarget, useEditor} from './EditorProvider';
+import {sameEditorTarget, useEditor} from './EditorContext';
 import type {DraftKind, EditorTarget} from './types';
 import styles from './EditorWorkspace.module.css';
 

@@ -1,3 +1,4 @@
+import {cache} from 'react';
 import {API_BASE} from '../api';
 
 // Соцсети сайта — один список на подвал, страницу контактов и разметку для
@@ -53,7 +54,7 @@ export function toSocialLinks(raw: unknown): SocialLink[] {
 
 // Недоступен API — соцсетей не показываем. Показать выключенную владельцем
 // ссылку было бы неправдой, а подвал без значков — просто подвал.
-export async function getSocials(): Promise<SocialLink[]> {
+async function fetchSocials(): Promise<SocialLink[]> {
   if (process.env.CATALOGUE_SOURCE === 'fixture') return [...FIXTURE_SOCIALS];
   try {
     const res = await fetch(`${API_BASE}/api/site/socials`, {
@@ -65,6 +66,12 @@ export async function getSocials(): Promise<SocialLink[]> {
   } catch {
     return [];
   }
+}
+
+const getSocialsCached = cache(fetchSocials);
+
+export async function getSocials(): Promise<SocialLink[]> {
+  return getSocialsCached();
 }
 
 // Подпись на странице контактов: «@reinasleo» для Telegram и Instagram,

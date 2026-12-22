@@ -1,84 +1,39 @@
 'use client';
 
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {useLoadingRouter as useRouter} from '@/components/loading/useLoadingRouter';
 import type {StorefrontBrokenDraft, StorefrontSection, WhiteProduct} from '../../lib/catalogue/types';
 import {defaultLocale} from '../../i18n-routing';
 import EditorPanel from './EditorPanel';
 import EditorNotice from './EditorNotice';
+import {
+  EditorContext,
+  EMPTY_FORM,
+  sameEditorTarget,
+  useEditor,
+  type EditableRegion,
+  type EditorContextValue,
+  type EditorFormState,
+  type EditorTab,
+} from './EditorContext';
 import {useViewport} from './useIsDesktop';
 import {workspaceCopy} from './workspaceCopy';
 import type {DraftKind, EditorTarget} from './types';
 import styles from './EditorWorkspace.module.css';
 
-export type EditorTab = 'blocks' | 'properties' | 'changes';
-export type EditorFormState = {dirty: boolean; busy: boolean; reset: () => void};
-export type EditableRegion = {
-  id: string;
-  label: string;
-  owner: {kind: DraftKind; id: string};
-  getTarget: () => EditorTarget;
-  getElement: () => HTMLElement | null;
-};
+export {EditorContext, EMPTY_FORM, sameEditorTarget, useEditor};
+export type {EditableRegion, EditorContextValue, EditorFormState, EditorTab};
 
-type EditorContextValue = {
-  editing: boolean;
-  sessionEditing: boolean;
-  target: EditorTarget | null;
-  selectedRegion: string | null;
-  open: (target: EditorTarget, regionId?: string) => void;
-  close: () => void;
-  regions: EditableRegion[];
-  selectRegion: (id: string) => void;
-  tab: EditorTab;
-  setTab: (tab: EditorTab) => void;
-  formState: EditorFormState;
-  setFormState: (state: EditorFormState) => void;
-  operationBusy: boolean;
-  setOperationBusy: (busy: boolean) => void;
-  guardMessage: string | null;
-  canLeave: () => boolean;
-  discardLocal: () => void;
-  clearDiscardedTarget: (kind: DraftKind, id: string) => void;
-  brokenDrafts: StorefrontBrokenDraft[];
-  brokenFor: (kind: DraftKind, id: string) => StorefrontBrokenDraft | undefined;
-  refresh: () => void;
-  locale: string;
-  products: WhiteProduct[];
-  editableCount: number;
-  registerEditable: (region: EditableRegion) => void;
-  unregisterEditable: (id: string) => void;
-};
-
-const EMPTY_FORM: EditorFormState = {dirty: false, busy: false, reset: () => {}};
-const CLOSED: EditorContextValue = {
-  editing: false, sessionEditing: false, target: null, selectedRegion: null,
-  open: () => {}, close: () => {}, regions: [], selectRegion: () => {},
-  tab: 'blocks', setTab: () => {}, formState: EMPTY_FORM, setFormState: () => {},
-  operationBusy: false, setOperationBusy: () => {}, guardMessage: null,
-  canLeave: () => true, discardLocal: () => {}, clearDiscardedTarget: () => {},
-  brokenDrafts: [], brokenFor: () => undefined, refresh: () => {},
-  locale: defaultLocale, products: [], editableCount: 0,
-  registerEditable: () => {}, unregisterEditable: () => {},
-};
-const EditorContext = createContext<EditorContextValue | null>(null);
-export function useEditor(): EditorContextValue {
-  return useContext(EditorContext) ?? CLOSED;
-}
-
-export function sameEditorTarget(left: EditorTarget | null, right: EditorTarget) {
-  return left?.kind === right.kind && left.id === right.id &&
-    (left.kind !== 'variant' || right.kind !== 'variant' || left.modelId === right.modelId);
-}
-
-export function EditorProvider({editing, wantsEdit = editing, brokenDrafts = [], locale = defaultLocale, products = [], children}: {
+export type EditorProviderProps = {
   editing: boolean;
   wantsEdit?: boolean;
   brokenDrafts?: StorefrontBrokenDraft[];
   locale?: string;
   products?: WhiteProduct[];
   children: ReactNode;
-}) {
+};
+
+export function EditorProvider({editing, wantsEdit = editing, brokenDrafts = [], locale = defaultLocale, products = [], children}: EditorProviderProps) {
   const router = useRouter();
   const viewport = useViewport();
   const canEdit = editing && viewport === 'desktop';

@@ -34,3 +34,59 @@ describe('onRequestError', () => {
     await expect(onRequestError(new Error('x'), {}, {})).resolves.toBeUndefined();
   });
 });
+
+describe('register', () => {
+  const originalRuntime = process.env.NEXT_RUNTIME;
+
+  afterEach(() => {
+    if (originalRuntime === undefined) {
+      delete process.env.NEXT_RUNTIME;
+    } else {
+      process.env.NEXT_RUNTIME = originalRuntime;
+    }
+    vi.doUnmock('sharp');
+    vi.resetModules();
+  });
+
+  it('отключает кеш и ограничивает потоки sharp в nodejs runtime', async () => {
+    process.env.NEXT_RUNTIME = 'nodejs';
+    const cache = vi.fn();
+    const concurrency = vi.fn();
+    vi.resetModules();
+    vi.doMock('sharp', () => ({default: {cache, concurrency}}));
+
+    const {register} = await import('../../instrumentation');
+    await register();
+
+    expect(cache).toHaveBeenCalledTimes(1);
+    expect(cache).toHaveBeenCalledWith(false);
+    expect(concurrency).toHaveBeenCalledTimes(1);
+    expect(concurrency).toHaveBeenCalledWith(1);
+  });
+
+  it('ничего не делает в edge runtime', async () => {
+    process.env.NEXT_RUNTIME = 'edge';
+    const cache = vi.fn();
+    const concurrency = vi.fn();
+    const factory = vi.fn(() => ({default: {cache, concurrency}}));
+    vi.resetModules();
+    vi.doMock('sharp', factory);
+
+    const {register} = await import('../../instrumentation');
+    await expect(register()).resolves.toBeUndefined();
+    expect(factory).not.toHaveBeenCalled();
+    expect(cache).not.toHaveBeenCalled();
+    expect(concurrency).not.toHaveBeenCalled();
+  });
+
+  it('не падает, если импорт sharp завершился ошибкой', async () => {
+    process.env.NEXT_RUNTIME = 'nodejs';
+    vi.resetModules();
+    vi.doMock('sharp', () => {
+      throw new Error('Cannot find module sharp');
+    });
+
+    const {register} = await import('../../instrumentation');
+    await expect(register()).resolves.toBeUndefined();
+  });
+});

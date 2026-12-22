@@ -215,6 +215,26 @@ export function toCardProduct(product: WhiteProduct): WhiteProduct {
 }
 
 /**
+ * Further trims card payloads for the shop and home grids: cards only read
+ * image/nm from the primary colourway (colors[0]), while secondary swatches
+ * only need key, hex, price, sale and labels.
+ */
+export function toShopGridProduct(product: WhiteProduct): WhiteProduct {
+  const slim = toCardProduct(product);
+  if (slim.colors.length <= 1) return slim;
+  return {
+    ...slim,
+    colors: slim.colors.map((color, idx) => {
+      if (idx === 0) return color;
+      const next = {...color};
+      delete next.image;
+      delete next.nm;
+      return next;
+    }),
+  };
+}
+
+/**
  * Selects only the peer products needed by a PDP (related cards + set mates)
  * in the exact order expected by WhitePdpShowcase, mapped through toCardProduct.
  */

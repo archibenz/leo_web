@@ -1,3 +1,4 @@
+import {cache} from 'react';
 import {API_BASE} from '../api';
 import type {Storefront} from './types';
 
@@ -21,7 +22,7 @@ import type {Storefront} from './types';
 // процесса и умирает вместе с ним.
 let lastKnownGood: Storefront | null = null;
 
-export async function getStorefront(): Promise<Storefront> {
+async function fetchStorefront(): Promise<Storefront> {
   if (process.env.CATALOGUE_SOURCE === 'fixture') {
     if (process.env.NODE_ENV === 'production') throw new Error('CATALOGUE_SOURCE=fixture is not allowed in production');
     const {STOREFRONT_FIXTURE} = await import('./fixture');
@@ -41,6 +42,12 @@ export async function getStorefront(): Promise<Storefront> {
     console.error('storefront fetch failed; serving the last known good catalogue', error);
     return lastKnownGood;
   }
+}
+
+const getStorefrontCached = cache(fetchStorefront);
+
+export async function getStorefront(): Promise<Storefront> {
+  return getStorefrontCached();
 }
 
 // Три честных исхода предпросмотра. Четвёртого — «показать что-нибудь» — нет.

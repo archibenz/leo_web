@@ -2,7 +2,7 @@
 
 import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {useWhiteBag} from '../../hooks/useWhiteBag';
 import {useWhiteFavourites} from '../../hooks/useWhiteFavourites';
@@ -23,7 +23,7 @@ import {WhiteFavHeart} from './wv-icons';
 // control lives OUTSIDE the anchor (a button nested in <a> is invalid markup
 // and breaks the link). CSS-only reveal, reduced-motion safe (see globals.css).
 
-export default function WhiteProductCard({
+function WhiteProductCard({
   locale,
   product,
   index = 0,
@@ -343,3 +343,5 @@ export default function WhiteProductCard({
     </div>
   );
 }
+
+export default memo(WhiteProductCard);

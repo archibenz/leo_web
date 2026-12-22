@@ -1,11 +1,13 @@
 import type {Metadata} from 'next';
+import type {AbstractIntlMessages} from 'next-intl';
+import {getMessages} from 'next-intl/server';
 import {headers} from 'next/headers';
 import {notFound} from 'next/navigation';
 import WhitePdpShowcase from '../WhitePdpShowcase';
 import {getStockSnapshot, wbHasStock} from '../../../../../lib/stock';
 import {getStorefront} from '../../../../../lib/catalogue/fetch';
 import {storefrontForViewer, wantsEditing} from '../../../../../lib/catalogue/viewer';
-import {EditorProvider} from '../../../../../components/editor/EditorProvider';
+import {LazyEditorProvider} from '../../../../../components/editor/LazyEditorProvider';
 import EditorUnavailable from '../../../../../components/editor/EditorUnavailable';
 import {CATALOGUE_SLUGS} from '../../../../../lib/generated/product-slugs';
 import {findProductBySlug, selectPdpPeerProducts, whiteCatLabel, whiteProductHref, whitePriceRange} from '../../../../../lib/catalogue/select';
@@ -93,13 +95,17 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
 
 export default async function WhiteProductSlugPage({params, searchParams}: Props) {
   const {locale, slug} = await params;
-  const view = await storefrontForViewer(wantsEditing(await searchParams));
+  const resolvedSearchParams = await searchParams;
+  const [view, nonce, stockSnapshot] = await Promise.all([
+    storefrontForViewer(wantsEditing(resolvedSearchParams)),
+    headers().then((h) => h.get('x-nonce') ?? undefined),
+    getStockSnapshot(),
+  ]);
   if (view.storefront === null) return <EditorUnavailable plainHref={`/${locale}/product/${slug}`} reason={view.previewError} />;
   const {products, sets} = view.storefront;
   const product = findProductBySlug(products, slug);
   if (!product) notFound();
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
-  const onWildberries = wbHasStock(await getStockSnapshot(), product.nm);
+  const onWildberries = wbHasStock(stockSnapshot, product.nm);
   const ru = locale === 'ru';
   const url = `${SITE_URL}${whiteProductHref(locale, product)}`;
 
@@ -154,13 +160,28 @@ export default async function WhiteProductSlugPage({params, searchParams}: Props
     {name: ru ? product.ru : product.en, url},
   ]);
 
+  const showcase = (
+    <WhitePdpShowcase locale={locale} product={product} products={selectPdpPeerProducts(product, products, sets)} sets={sets} onWildberries={onWildberries} />
+  );
+  let editorMessages: AbstractIntlMessages | undefined;
+  if (view.editing || view.wantsEdit) {
+    const allMessages = await getMessages();
+    const editorNs = (allMessages as Record<string, unknown>)?.editor;
+    const tickerNs = editorNs && typeof editorNs === 'object' ? (editorNs as Record<string, unknown>).ticker : undefined;
+    editorMessages = tickerNs ? ({editor: {ticker: tickerNs}} as unknown as AbstractIntlMessages) : undefined;
+  }
+
   return (
     <>
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: safeJsonLd(productJsonLd)}} />
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{__html: safeJsonLd(breadcrumbJsonLd)}} />
-      <EditorProvider editing={view.editing} wantsEdit={view.wantsEdit} brokenDrafts={view.storefront.brokenDrafts} locale={locale} products={view.editing ? products : []}>
-        <WhitePdpShowcase locale={locale} product={product} products={selectPdpPeerProducts(product, products, sets)} sets={sets} onWildberries={onWildberries} />
-      </EditorProvider>
+      {view.editing || view.wantsEdit ? (
+        <LazyEditorProvider editing={view.editing} wantsEdit={view.wantsEdit} brokenDrafts={view.storefront.brokenDrafts} locale={locale} products={view.editing ? products : []} editorMessages={editorMessages}>
+          {showcase}
+        </LazyEditorProvider>
+      ) : (
+        showcase
+      )}
     </>
   );
 }
