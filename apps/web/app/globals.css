@@ -114,6 +114,20 @@
   --wv-heart-shadow: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.9));
   --wv-card-shadow: 0 1px 2px rgba(28, 23, 20, 0.04), 0 14px 34px -18px rgba(28, 23, 20, 0.09);
   --wv-ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Phase 67.1 Crystal Liquid Glass & dashboard motion tokens (light) */
+  --glass-track-bg: hsl(0 0% 100% / 0.42);
+  --glass-track-border: hsl(22 17% 9% / 0.11);
+  --glass-track-shadow: inset 0 1px 2px hsl(22 17% 9% / 0.06);
+  --glass-thumb-bg: hsl(0 0% 100% / 0.018);
+  --glass-thumb-shadow: 0 8px 20px hsl(22 17% 9% / 0.12), 0 2px 5px hsl(22 17% 9% / 0.06), 0 0 0 0.5px hsl(22 17% 9% / 0.07);
+  --glass-thumb-shadow-lifted: 0 12px 26px hsl(22 17% 9% / 0.16), 0 3px 8px hsl(22 17% 9% / 0.09), 0 0 0 0.5px hsl(22 17% 9% / 0.08);
+  --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
+  --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
+  --analytics-motion-fast: 140ms;
+  --analytics-motion-press: 80ms;
+  --analytics-motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
   --font-display: var(--font-body);
   --font-accent: var(--font-body);
   accent-color: var(--wv-ink);
@@ -182,6 +196,15 @@
     --sh-chart-3: 32 9% 60%;    /* MUTED, светлее */
     --sh-chart-4: 10 59% 60%;   /* SIGNAL, как destructive — убыль и отказы */
     --sh-chart-5: 35 12% 32%;   /* песок — приглушённый фон и остатки */
+
+    --glass-track-bg: hsl(220 16% 8% / 0.44);
+    --glass-track-border: hsl(0 0% 100% / 0.11);
+    --glass-track-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.4);
+    --glass-thumb-bg: hsl(0 0% 100% / 0.01);
+    --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
+    --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
+    --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
+    --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
   }
 
   /* Подложка за оболочкой (прокрутка за край, пустое место под экраном
@@ -269,6 +292,15 @@
     --wv-ph-to: #262626;
     --wv-heart-shadow: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.85));
     --wv-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.65);
+
+    --glass-track-bg: hsl(220 16% 8% / 0.44);
+    --glass-track-border: hsl(0 0% 100% / 0.11);
+    --glass-track-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.4);
+    --glass-thumb-bg: hsl(0 0% 100% / 0.01);
+    --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
+    --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
+    --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
+    --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
   }
 
   html[data-theme="auto"] body {
@@ -356,6 +388,15 @@ html[data-theme="auto"][data-theme-time="dark"] {
   --wv-ph-to: #262626;
   --wv-heart-shadow: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.85));
   --wv-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 40px -18px rgba(0, 0, 0, 0.65);
+
+  --glass-track-bg: hsl(220 16% 8% / 0.44);
+  --glass-track-border: hsl(0 0% 100% / 0.11);
+  --glass-track-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.4);
+  --glass-thumb-bg: hsl(0 0% 100% / 0.01);
+  --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
+  --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
+  --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
+  --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
 }
 
 html[data-theme="dark"] body,
@@ -436,6 +477,15 @@ html[data-theme="light"]:has([data-admin-shell]) {
   --wv-ph-to: #e8e2d9;
   --wv-heart-shadow: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.9));
   --wv-card-shadow: 0 1px 2px rgba(28, 23, 20, 0.04), 0 14px 34px -18px rgba(28, 23, 20, 0.09);
+
+  --glass-track-bg: hsl(0 0% 100% / 0.42);
+  --glass-track-border: hsl(22 17% 9% / 0.11);
+  --glass-track-shadow: inset 0 1px 2px hsl(22 17% 9% / 0.06);
+  --glass-thumb-bg: hsl(0 0% 100% / 0.018);
+  --glass-thumb-shadow: 0 8px 20px hsl(22 17% 9% / 0.12), 0 2px 5px hsl(22 17% 9% / 0.06), 0 0 0 0.5px hsl(22 17% 9% / 0.07);
+  --glass-thumb-shadow-lifted: 0 12px 26px hsl(22 17% 9% / 0.16), 0 3px 8px hsl(22 17% 9% / 0.09), 0 0 0 0.5px hsl(22 17% 9% / 0.08);
+  --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
+  --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
 }
 
 html[data-theme="light"] body,
@@ -2623,5 +2673,340 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
   html[data-nav-direction] .page-enter,
   .wv-nav-active-bar {
     animation: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Phase 67.1: REINASLEO Crystal Liquid Glass, theme capsule,
+   borderless info trigger & Analytics-parity sidebar motion
+   (ported from leo_analytics@origin/main:apps/dashboard/app/globals.css
+    using --sh-* tokens and zero horizontal hit-area overlap).
+   ────────────────────────────────────────────────────────────── */
+
+/* Collapsible nav reveal (nav-group.tsx) */
+.analytics-nav-reveal {
+  overflow: hidden;
+  animation-duration: 170ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.analytics-nav-reveal[data-state="open"] {
+  animation-name: analytics-nav-open;
+}
+.analytics-nav-reveal[data-state="closed"] {
+  animation-name: analytics-nav-close;
+}
+@keyframes analytics-nav-open {
+  from { height: 0; opacity: 0; transform: translateY(-3px); }
+  to { height: var(--radix-collapsible-content-height); opacity: 1; transform: translateY(0); }
+}
+@keyframes analytics-nav-close {
+  from { height: var(--radix-collapsible-content-height); opacity: 1; transform: translateY(0); }
+  to { height: 0; opacity: 0; transform: translateY(-3px); }
+}
+
+/* Sidebar width, label, divider, sub-collapse & platform motion */
+[data-sidebar-animated='true'] .sidebar-gap-motion {
+  transition: width var(--sidebar-animation-duration, 280ms)
+    var(--sidebar-animation-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+[data-sidebar-animated='true'] .sidebar-shell-motion {
+  transition:
+    left var(--sidebar-animation-duration, 280ms)
+      var(--sidebar-animation-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    right var(--sidebar-animation-duration, 280ms)
+      var(--sidebar-animation-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--sidebar-animation-duration, 280ms)
+      var(--sidebar-animation-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+[data-sidebar-transitioning='true'] .sidebar-shell-motion {
+  will-change: width;
+}
+[data-sidebar='sidebar'] {
+  contain: layout style;
+}
+[data-sidebar-animated='true'] .sidebar-label-fade {
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-collapsible='icon'] .sidebar-label-fade {
+  transform: translateX(-6px);
+}
+[data-sidebar-animated='true'] .sidebar-divider-fade {
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes sidebar-platform-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.sidebar-platform-enter {
+  animation: sidebar-platform-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sidebar-group-heading {
+  position: relative;
+  overflow: hidden;
+}
+[data-sidebar-animated='true'] .sidebar-group-heading {
+  transition: opacity 150ms ease-out;
+}
+[data-collapsible='icon'] .sidebar-group-heading {
+  pointer-events: none;
+}
+.sidebar-sub-collapse {
+  overflow: hidden;
+  max-height: 24rem;
+}
+[data-sidebar-animated='true'] .sidebar-sub-collapse {
+  transition:
+    max-height var(--sidebar-animation-duration, 280ms)
+      var(--sidebar-animation-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 150ms ease-out,
+    padding-top var(--sidebar-animation-duration, 280ms)
+      var(--sidebar-animation-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    padding-bottom var(--sidebar-animation-duration, 280ms)
+      var(--sidebar-animation-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+[data-collapsible='icon'] .sidebar-sub-collapse {
+  max-height: 0;
+  opacity: 0;
+  pointer-events: none;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Tactile micro-motion for dashboard controls */
+.analytics-control {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--analytics-motion-fast, 140ms);
+  transition-timing-function: var(--analytics-motion-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+}
+@media (hover: hover) and (pointer: fine) {
+  .analytics-control:hover:where(:not(:disabled):not([aria-disabled="true"]):not([aria-haspopup="dialog"]):not([aria-haspopup="menu"]):not([aria-haspopup="listbox"])) {
+    transform: translateY(-1px);
+  }
+}
+.analytics-control:active:where(:not(:disabled):not([aria-disabled="true"]):not([aria-haspopup="dialog"]):not([aria-haspopup="menu"]):not([aria-haspopup="listbox"])) {
+  transform: translateY(1px);
+  transition-duration: var(--analytics-motion-press, 80ms);
+}
+.analytics-glass-track .analytics-control:hover,
+.analytics-glass-track .analytics-control:active,
+.analytics-sidebar-theme .analytics-control:is(:hover, :active):not(:disabled):not([aria-disabled="true"]) {
+  transform: none;
+}
+
+/* Phase 67.1: REINASLEO Crystal Liquid Glass (ratio^6 · 30%, 0px blur) */
+@layer components {
+  .analytics-glass-track,
+  .analytics-theme-capsule {
+    position: relative;
+  }
+}
+
+.analytics-glass-track {
+  border: 1px solid var(--glass-track-border);
+  background: var(--glass-track-bg);
+  box-shadow: var(--glass-track-shadow);
+  touch-action: pan-y;
+}
+
+.analytics-glass-thumb {
+  border: 0;
+  background: var(--glass-thumb-bg);
+  box-shadow: var(--glass-thumb-shadow);
+  backdrop-filter: var(--lg-filter, contrast(1)) var(--glass-thumb-filter);
+  -webkit-backdrop-filter: var(--lg-filter, contrast(1)) var(--glass-thumb-filter);
+  transform-origin: center center;
+  will-change: transform, width;
+  transition: box-shadow 220ms ease, filter 200ms ease;
+}
+
+.analytics-glass-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+a.analytics-glass-thumb,
+button.analytics-glass-thumb {
+  position: relative;
+}
+
+.analytics-glass-track[data-glass-hydrated='true'] > a.analytics-glass-thumb,
+.analytics-glass-track[data-glass-hydrated='true'] > button.analytics-glass-thumb {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.analytics-glass-thumb[data-lifted='true'],
+.analytics-theme-thumb[data-lifted='true'] {
+  backdrop-filter: var(--lg-filter, contrast(1)) var(--glass-thumb-filter-lifted);
+  -webkit-backdrop-filter: var(--lg-filter, contrast(1)) var(--glass-thumb-filter-lifted);
+  box-shadow: var(--glass-thumb-shadow-lifted);
+}
+
+.analytics-glass-thumb[data-moving='true'],
+.analytics-theme-thumb[data-moving='true'] {
+  box-shadow: var(--glass-thumb-shadow-lifted);
+}
+
+[data-lens-managed='true'] {
+  transition: box-shadow 220ms ease, filter 200ms ease !important;
+}
+
+/* Borderless info trigger with 6px hover-bridge */
+.analytics-info-trigger {
+  position: relative;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.analytics-info-trigger::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+  border-radius: inherit;
+  pointer-events: auto;
+}
+
+.analytics-info-trigger[aria-expanded="true"]::before {
+  inset: -6px;
+}
+
+.analytics-info-trigger:hover,
+.analytics-info-trigger[aria-expanded="true"] {
+  background: transparent;
+  color: hsl(var(--sh-foreground));
+}
+
+/* 3-mode Crystal Liquid Glass theme capsule (light / auto / dark) */
+.analytics-theme-capsule {
+  border-radius: 9999px;
+  border: 1px solid var(--glass-track-border);
+  background: var(--glass-track-bg);
+  box-shadow: var(--glass-track-shadow);
+  color: hsl(var(--sh-muted-foreground));
+  touch-action: pan-y;
+}
+
+.analytics-theme-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  width: calc(100% / 3);
+  border: 0;
+  border-radius: 9999px;
+  background: var(--glass-thumb-bg);
+  box-shadow: var(--glass-thumb-shadow);
+  backdrop-filter: var(--lg-filter, contrast(1)) var(--glass-thumb-filter);
+  -webkit-backdrop-filter: var(--lg-filter, contrast(1)) var(--glass-thumb-filter);
+  pointer-events: none;
+  overflow: hidden;
+  transform-origin: center center;
+  will-change: transform, width;
+  transition:
+    transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 220ms ease,
+    filter 200ms ease;
+}
+
+@keyframes analytics-icon-sun {
+  0% { transform: rotate(-40deg) scale(0.75); }
+  65% { transform: rotate(12deg) scale(1.14); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes analytics-icon-moon {
+  0% { transform: rotate(28deg) scale(0.78); }
+  60% { transform: rotate(-10deg) scale(1.12); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes analytics-icon-auto {
+  0% { transform: rotateY(90deg) scale(0.8); }
+  100% { transform: rotateY(0deg) scale(1); }
+}
+
+.analytics-icon-sun {
+  animation: analytics-icon-sun 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.analytics-icon-moon {
+  animation: analytics-icon-moon 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.analytics-icon-auto {
+  animation: analytics-icon-auto 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.analytics-theme-opt {
+  position: relative;
+  z-index: 1;
+  color: hsl(var(--sh-muted-foreground));
+  cursor: pointer;
+  transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.analytics-theme-opt:hover,
+.analytics-theme-opt[aria-checked='true'],
+.analytics-theme-opt[aria-pressed='true'],
+.analytics-theme-opt[data-active='true'] {
+  color: hsl(var(--sh-foreground));
+}
+
+.analytics-theme-opt:focus-visible {
+  outline: 2px solid hsl(var(--sh-ring));
+  outline-offset: 2px;
+}
+
+/* Zero horizontal bleed so 3 options in w-[132px] stay 44x44 without overlap */
+.analytics-theme-opt-hit::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-glass-thumb,
+  .analytics-theme-thumb,
+  .analytics-theme-opt,
+  .analytics-control,
+  [data-lens-managed='true'],
+  .sidebar-gap-motion,
+  .sidebar-shell-motion,
+  .sidebar-label-fade,
+  .sidebar-divider-fade,
+  .sidebar-group-heading,
+  .sidebar-sub-collapse {
+    transition: none !important;
+  }
+  .analytics-control:hover,
+  .analytics-control:active {
+    transform: none !important;
+  }
+  .analytics-icon-sun,
+  .analytics-icon-moon,
+  .analytics-icon-auto,
+  .analytics-nav-reveal,
+  .sidebar-platform-enter {
+    animation: none !important;
   }
 }

@@ -106,7 +106,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
   const cookieLocale = cookieStore.get("NEXT_LOCALE")?.value as Locale | undefined;
   const lang = (cookieLocale && locales.includes(cookieLocale)) ? cookieLocale : defaultLocale;
   const themeCookie = parseSiteThemeCookie(cookieStore.get(SITE_THEME_COOKIE)?.value);
-  const htmlThemeAttr = themeCookie === "dark" || themeCookie === "auto" ? themeCookie : undefined;
+  const htmlThemeAttr = themeCookie ?? undefined;
   const metaColorScheme = themeCookie === "dark" ? "dark" : themeCookie === "auto" ? "light dark" : "light";
   const initialTheme = themeCookie ?? "light";
   const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -125,7 +125,10 @@ export default async function RootLayout({children}: {children: React.ReactNode}
       <body className={`${body.variable} font-sans`}>
         {/* Ошибки браузера → аналитика (lib/clientErrors.ts). */}
         <ClientErrorReporter />
-        <SiteThemeProvider initialPreference={initialTheme}>
+        <SiteThemeProvider
+          initialPreference={initialTheme}
+          initialHasExplicitPreference={themeCookie !== null}
+        >
           {children}
         </SiteThemeProvider>
       </body>

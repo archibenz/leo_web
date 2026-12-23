@@ -4,13 +4,15 @@
     {
       "id": "summary",
       "title": {
-        "ru": "Главное"
+        "ru": "Весь магазин",
+        "en": "All channels"
       },
       "items": [
         {
           "id": "summary-home",
           "title": {
-            "ru": "Свод"
+            "ru": "Общий свод",
+            "en": "Store summary"
           },
           "icon": "layout-dashboard",
           "app": "analytics",
@@ -24,7 +26,8 @@
         {
           "id": "summary-figures",
           "title": {
-            "ru": "Цифры"
+            "ru": "Общие цифры",
+            "en": "Store figures"
           },
           "icon": "sheet",
           "app": "analytics",
@@ -471,20 +474,6 @@
               "app": "analytics",
               "kind": "link",
               "path": "/analytics/ozon/funnel",
-              "match": "prefix",
-              "roles": [
-                "section:finance"
-              ]
-            },
-            {
-              "id": "ozon-orders",
-              "title": {
-                "ru": "Заказы"
-              },
-              "icon": "clipboard-list",
-              "app": "analytics",
-              "kind": "link",
-              "path": "/analytics/ozon/orders",
               "match": "prefix",
               "roles": [
                 "section:finance"

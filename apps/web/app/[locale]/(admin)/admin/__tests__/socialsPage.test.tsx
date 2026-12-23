@@ -123,4 +123,17 @@ describe('admin socials — one list for the whole site', () => {
     expect(screen.queryByRole('button', {name: 'Сохранить'})).toBeNull();
     expect(screen.getByText(ruMessages.admin.socials.desktopOnly)).toBeInTheDocument();
   });
+
+  it('renders StorefrontSectionNav with Соцсети marked as current', async () => {
+    setViewport(1280);
+    renderPage();
+    await screen.findByLabelText('Telegram');
+
+    const activeTab = screen.getByRole('link', {name: 'Соцсети'});
+    expect(activeTab).toHaveAttribute('href', '/ru/admin/socials');
+    expect(activeTab).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', {name: 'Главная'})).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', {name: 'Уход'})).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', {name: 'Тексты'})).not.toHaveAttribute('aria-current');
+  });
 });

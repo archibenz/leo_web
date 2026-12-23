@@ -80,3 +80,35 @@ export function siteLinks(): MenuNode[] {
   MENU.forEach((s) => walk(s.items));
   return out;
 }
+
+export const STORE_SUMMARY_IDS = ['summary-home', 'summary-figures'] as const;
+
+export const DATA_ENTRY_IDS = ['data-entry-costs', 'data-entry-operating-expenses'] as const;
+
+export const PROFILE_SERVICE_SECTION_ID = 'service';
+
+const MENU_PLATFORMS = ['ozon', 'wb', 'site'] as const;
+
+export function platformOf(id?: string): 'ozon' | 'wb' | 'site' | undefined {
+  if (!id) return undefined;
+  return MENU_PLATFORMS.find((platform) => id.startsWith(`${platform}-`));
+}
+
+/**
+ * id активного пункта сайта: самый длинный совпавший путь, при равенстве —
+ * последний (вложенный подпункт важнее родительского контейнера).
+ */
+export function findActiveMenuId(pathname: string, locale: string): string | undefined {
+  let bestId: string | undefined;
+  let bestLen = -1;
+  for (const node of siteLinks()) {
+    if (!isMenuActive(node, pathname, locale)) continue;
+    const href = menuHref(node, locale);
+    if (!href) continue;
+    if (href.length >= bestLen) {
+      bestId = node.id;
+      bestLen = href.length;
+    }
+  }
+  return bestId;
+}

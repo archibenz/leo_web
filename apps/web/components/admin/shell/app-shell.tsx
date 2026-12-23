@@ -1,8 +1,10 @@
 'use client';
 
+import {useCallback, useEffect, useState} from 'react';
 import {cn} from '@/lib/utils';
+import {readSidebarCookie} from '@/lib/nav/sidebar-layout';
 // TooltipProvider отдельно не нужен: SidebarProvider оборачивает в него сам
-// (components/ui/sidebar.tsx:140) — ради подсказок у значков свёрнутой панели.
+// (components/ui/sidebar.tsx) — ради подсказок у значков свёрнутой панели.
 import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar';
 import {AppHeader} from './app-header';
 import {AppSidebar} from './app-sidebar';
@@ -17,21 +19,60 @@ import {AppSidebar} from './app-sidebar';
 // и владелец в третий раз сказал бы «почему всё ещё тёмное». Отсюда
 // `bg-background` на корне: он читает --sh-background — белый, а на тёмном
 // устройстве тёмный (globals.css, data-admin-shell).
-export function AppShell({children, locale}: {children: React.ReactNode; locale: string}) {
+export function AppShell({
+  children,
+  locale,
+  defaultOpen,
+}: {
+  children: React.ReactNode;
+  locale: string;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState<boolean>(() => defaultOpen ?? true);
+  const [sidebarAnimated, setSidebarAnimated] = useState(false);
+
+  useEffect(() => {
+    if (defaultOpen !== undefined) return;
+    const saved = readSidebarCookie(typeof document !== 'undefined' ? document.cookie : null);
+    if (saved !== null) {
+      setOpen(saved);
+    }
+  }, [defaultOpen]);
+
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => setSidebarAnimated(true));
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  const handleOpenChange = useCallback((next: boolean) => {
+    setOpen(next);
+  }, []);
+
   return (
     <div className="bg-background text-foreground overflow-hidden">
       <SidebarProvider
+        defaultOpen={defaultOpen}
+        open={open}
+        onOpenChange={handleOpenChange}
+        data-sidebar-animated={sidebarAnimated ? 'true' : undefined}
         className={cn(
           'h-svh w-full',
-          '[--sidebar-animation-duration:250ms]',
-          '[--sidebar-animation-ease:ease-[cubic-bezier(0.32,0.72,0,1)]]',
-          '**:data-[slot=sidebar-gap]:duration-(--sidebar-animation-duration) **:data-[slot=sidebar-gap]:ease-(--sidebar-animation-ease)',
+          '[--sidebar-animation-duration:240ms]',
+          '[--sidebar-animation-ease:cubic-bezier(0.22,1,0.36,1)]',
         )}
       >
         <AppSidebar locale={locale} />
         <SidebarInset
           className={cn(
-            'relative shadow-xs! md:border md:peer-data-[variant=inset]:rounded-xl!',
+            // min-w-0: без него flex-элемент не уже своего содержимого, и широкая
+            // полоса распирала панель за край экрана на 1280.
+            'relative min-w-0 !shadow-sm md:border md:peer-data-[variant=inset]:!rounded-xl',
             'md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0',
           )}
         >

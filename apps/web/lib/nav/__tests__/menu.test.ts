@@ -1,7 +1,16 @@
 import {existsSync, readdirSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {describe, it, expect} from 'vitest';
-import {MENU, MENU_FOOTER, type MenuNode} from '../menu';
+import {
+  DATA_ENTRY_IDS,
+  findActiveMenuId,
+  MENU,
+  MENU_FOOTER,
+  platformOf,
+  PROFILE_SERVICE_SECTION_ID,
+  STORE_SUMMARY_IDS,
+  type MenuNode,
+} from '../menu';
 import {MENU_ICONS} from '../../../components/admin/shell/menu-icons';
 
 // Копия общего меню (источник — leo_analytics packages/brand-tokens/menu.json)
@@ -83,5 +92,43 @@ describe('общее меню годно для сайта', () => {
     expect(linked.has('/{locale}/admin')).toBe(false);
     expect(nodes.find((node) => node.id === 'summary-home')?.path).toBe('/analytics');
     expect(nodes.find((node) => node.id === 'summary-figures')?.path).toBe('/analytics/figures');
+  });
+
+  it('синхронизирован с menu.json аналитики: «Весь магазин», без ozon-orders и с data-entry', () => {
+    const summary = MENU.find((s) => s.id === 'summary');
+    expect(summary?.title).toEqual({ru: 'Весь магазин', en: 'All channels'});
+    expect(nodes.find((n) => n.id === 'summary-home')?.title.ru).toBe('Общий свод');
+    expect(nodes.find((n) => n.id === 'summary-figures')?.title.ru).toBe('Общие цифры');
+
+    const ozonGoods = nodes.find((n) => n.id === 'ozon-goods');
+    expect(ozonGoods).toBeDefined();
+    expect(ozonGoods?.children?.map((c) => c.id)).not.toContain('ozon-orders');
+    expect(nodes.find((n) => n.id === 'ozon-orders')).toBeUndefined();
+
+    const dataEntry = MENU.find((s) => s.id === 'data-entry');
+    expect(dataEntry?.title.ru).toBe('Ввод данных');
+    expect(dataEntry?.items.map((n) => n.id)).toEqual([...DATA_ENTRY_IDS]);
+  });
+
+  it('константы и хелперы platformOf / findActiveMenuId работают корректно', () => {
+    expect([...STORE_SUMMARY_IDS]).toEqual(['summary-home', 'summary-figures']);
+    expect([...DATA_ENTRY_IDS]).toEqual(['data-entry-costs', 'data-entry-operating-expenses']);
+    expect(PROFILE_SERVICE_SECTION_ID).toBe('service');
+
+    expect(platformOf('ozon-products')).toBe('ozon');
+    expect(platformOf('wb-dashboard')).toBe('wb');
+    expect(platformOf('site-homepage')).toBe('site');
+    expect(platformOf('site-edit')).toBe('site');
+    expect(platformOf('summary-home')).toBeUndefined();
+    expect(platformOf('data-entry-costs')).toBeUndefined();
+    expect(platformOf('service-checklist')).toBeUndefined();
+    expect(platformOf(undefined)).toBeUndefined();
+
+    expect(findActiveMenuId('/ru/admin/homepage', 'ru')).toBe('site-homepage');
+    expect(findActiveMenuId('/ru/admin/care', 'ru')).toBe('site-care');
+    expect(findActiveMenuId('/ru/admin/products/123', 'ru')).toBe('site-products');
+    expect(findActiveMenuId('/en/admin/inventory', 'en')).toBe('site-inventory');
+    expect(findActiveMenuId('/analytics/ozon/products', 'ru')).toBeUndefined();
+    expect(findActiveMenuId('/ru/unknown', 'ru')).toBeUndefined();
   });
 });

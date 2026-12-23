@@ -36,7 +36,10 @@ export function CustomSidebarTrigger() {
             телефоне это ЕДИНСТВЕННЫЙ орган перехода между разделами: панель
             там уезжает в шторку, и не попав по кнопке, владелец не попадёт
             никуда. 28px для пальца мало. */}
-        <SidebarTrigger aria-label={t('toggleNav')} className="size-11 md:size-9" />
+        <SidebarTrigger
+          aria-label={t('toggleNav')}
+          className="size-11 md:size-9 motion-reduce:active:scale-100"
+        />
       </TooltipTrigger>
       <TooltipContent className="px-2 py-1" side="right">
         {t('toggleNav')}

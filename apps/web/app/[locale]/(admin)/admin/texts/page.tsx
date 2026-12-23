@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useMemo, useState} from 'react';
-import {useTranslations} from 'next-intl';
+import {useTranslations, useLocale} from 'next-intl';
 import {PageSkeleton} from '@/components/loading/PageSkeleton';
 import {usePageLoading} from '@/components/loading/PageLoadingProvider';
 import {apiFetch} from '../../../../../lib/api';
@@ -12,6 +12,7 @@ import {Textarea} from '../../../../../components/ui/textarea';
 import {Label} from '../../../../../components/ui/label';
 import {Panel} from '../../../../../components/admin/dashboard/panel';
 import {Notice} from '../../../../../components/admin/list/notice';
+import {StorefrontSectionNav} from '@/components/ui/section-subnav';
 import {useIsDesktop} from '../../../../../components/editor/useIsDesktop';
 import {
   DEFAULT_CONTACT_EMAIL,
@@ -43,6 +44,7 @@ function original(key: string, lang: Lang): string {
 export default function AdminTextsPage() {
   const t = useTranslations('admin.texts');
   const ui = useTranslations('admin.ui');
+  const locale = useLocale();
   const desktop = useIsDesktop();
   const [edits, setEdits] = useState<Record<string, LocalizedEdit> | null>(null);
   const [email, setEmail] = useState('');
@@ -163,6 +165,7 @@ export default function AdminTextsPage() {
   return (
     <div className="*:mb-6 last:*:mb-0 pb-20">
       <h1 className="font-display text-[clamp(24px,2.4vw,32px)] leading-none">{t('title')}</h1>
+      <StorefrontSectionNav locale={locale} current="texts" />
       <Notice>{t('intro')}</Notice>
       {!desktop && <Notice>{t('desktopOnly')}</Notice>}
 
