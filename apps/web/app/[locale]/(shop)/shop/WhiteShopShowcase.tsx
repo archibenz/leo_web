@@ -8,6 +8,7 @@ import {useTranslations} from 'next-intl';
 import WhiteProductCard from '../../WhiteProductCard';
 import {useWhiteSearch} from '../../WhiteSearchContext';
 import {whiteItemNoun} from '../../wv-i18n';
+import {WhiteCloseIcon} from '../../wv-icons';
 import {INK, MUTED, HAIR} from '../../wv-palette';
 import {normalizeWhiteCat, whiteCatLabel, whitePriceRange} from '../../../../lib/catalogue/select';
 import {searchWhiteProducts} from '../../../../lib/catalogue/search';
@@ -279,9 +280,15 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], s
                   type="button"
                   onClick={() => pickQuery('')}
                   aria-label={t('clearSearch')}
-                  className="wv-search-dismiss flex h-11 w-11 items-center justify-center text-[18px] leading-none"
+                  style={{WebkitTapHighlightColor: 'transparent'}}
+                  className="wv-tap-sm wv-search-dismiss isolate flex h-11 w-11 items-center justify-center"
                 >
-                  <span aria-hidden="true" className="wv-search-dismiss-icon inline-flex items-center justify-center">×</span>
+                  <span
+                    aria-hidden="true"
+                    className="wv-search-dismiss-icon inline-flex h-4 w-4 items-center justify-center"
+                  >
+                    <WhiteCloseIcon size={13} />
+                  </span>
                 </button>
               </div>
             </div>

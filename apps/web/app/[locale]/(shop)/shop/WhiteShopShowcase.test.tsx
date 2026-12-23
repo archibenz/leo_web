@@ -181,8 +181,14 @@ it('filters via searchMetaByKey, orders by relevance, corrects keyboard layout, 
   expect(editSummaryButton.querySelector('.wv-link-ink')).not.toBeNull();
 
   const clearButton = screen.getByRole('button', {name: en.white.shop.clearSearch});
-  expect(clearButton).toHaveClass('wv-search-dismiss');
-  expect(clearButton.querySelector('.wv-search-dismiss-icon')).not.toBeNull();
+  expect(clearButton).toHaveClass('wv-tap-sm', 'wv-search-dismiss');
+  const clearIconWrap = clearButton.querySelector('.wv-search-dismiss-icon');
+  expect(clearIconWrap).not.toBeNull();
+  expect(clearIconWrap).not.toHaveTextContent('×');
+  const clearIconSvg = clearIconWrap?.querySelector('svg');
+  expect(clearIconSvg).not.toBeNull();
+  expect(clearIconSvg).toHaveAttribute('viewBox', '0 0 16 16');
+  expect(clearIconSvg?.querySelectorAll('path')).toHaveLength(2);
 
   fireEvent.click(clearButton);
   expect(screen.getAllByTestId('product-card').map((n) => n.textContent)).toEqual([
