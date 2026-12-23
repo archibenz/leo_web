@@ -25,21 +25,36 @@ const products: WhiteProduct[] = [
     descEn: '', descRu: '', compositionEn: '', compositionRu: '', careEn: '', careRu: '', colors: [{id: 'b-black', key: 'black', hex: '#000', en: 'Black', ru: 'Чёрный'}], image: '/skirt.jpg'},
 ];
 
-it('finishes search and sorting feedback with the resulting client grid, without a timer', () => {
-  render(<NextIntlClientProvider locale="en" messages={{common: en.common, white: {shop: en.white.shop}}}><WhiteShopShowcase locale="en" products={products}/></NextIntlClientProvider>);
+it('finishes active search clearing, category filtering and sorting feedback with the resulting client grid, without a timer', () => {
+  window.history.replaceState(null, '', '/en/shop?q=dress');
+  render(
+    <NextIntlClientProvider locale="en" messages={{common: en.common, white: {shop: en.white.shop}}}>
+      <WhiteShopShowcase locale="en" products={products} initialQuery="dress" />
+    </NextIntlClientProvider>,
+  );
+  expect(screen.getByText('Dress fixture')).toBeVisible();
+  expect(screen.queryByText('Skirt fixture')).toBeNull();
+
   loading.mockClear();
-  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'dress'}});
+  fireEvent.click(screen.getByRole('button', {name: en.white.shop.clearSearch}));
   expect(loading).toHaveBeenCalledWith(true);
   expect(loading).toHaveBeenLastCalledWith(false);
   expect(screen.getByText('Dress fixture')).toBeVisible();
-  expect(screen.queryByText('Skirt fixture')).toBeNull();
-  expect(new URL(window.location.href).searchParams.get('q')).toBe('dress');
+  expect(screen.getByText('Skirt fixture')).toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('q')).toBeNull();
 
-  fireEvent.change(screen.getByRole('searchbox'), {target: {value: ''}});
   loading.mockClear();
   fireEvent.change(screen.getByRole('combobox'), {target: {value: 'asc'}});
   expect(loading).toHaveBeenCalledWith(true);
   expect(loading).toHaveBeenLastCalledWith(false);
   expect(screen.getAllByText(/fixture/).map(node => node.textContent)).toEqual(['Skirt fixture', 'Dress fixture']);
   expect(new URL(window.location.href).searchParams.get('sort')).toBe('asc');
+
+  loading.mockClear();
+  fireEvent.click(screen.getByRole('button', {name: 'Skirts'}));
+  expect(loading).toHaveBeenCalledWith(true);
+  expect(loading).toHaveBeenLastCalledWith(false);
+  expect(screen.queryByText('Dress fixture')).toBeNull();
+  expect(screen.getByText('Skirt fixture')).toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('cat')).toBe('skirts');
 });

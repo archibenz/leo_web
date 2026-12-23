@@ -15,7 +15,7 @@ import {HAIR} from './wv-palette';
 // padding) and the flex-1 left/right slots that keep the REINASLEO wordmark
 // dead-centre on every page; each page passes its own left/right content.
 
-export default function WhiteHeader({locale, left, right, activeCat, noticeBannerEnabled = SITE_NOTICE_BANNER_ENABLED}: {locale: string; left: ReactNode; right: ReactNode; activeCat?: string; noticeBannerEnabled?: boolean}) {
+export default function WhiteHeader({locale, left, mobileLeft, right, activeCat, noticeBannerEnabled = SITE_NOTICE_BANNER_ENABLED}: {locale: string; left: ReactNode; mobileLeft?: ReactNode; right: ReactNode; activeCat?: string; noticeBannerEnabled?: boolean}) {
   const pathname = usePathname();
   const t = useTranslations('white.header');
   const home = `/${locale}`;
@@ -83,6 +83,7 @@ export default function WhiteHeader({locale, left, right, activeCat, noticeBanne
         <div className="flex flex-1 items-center justify-start">
           {/* The side drawer is the navigation at every width. */}
           <WhiteMobileMenu locale={locale} activeCat={activeCat} />
+          {mobileLeft ? <div className="flex items-center md:hidden">{mobileLeft}</div> : null}
           <div className="hidden items-center md:flex">{left}</div>
         </div>
         <Link
