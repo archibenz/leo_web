@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
@@ -30,6 +31,7 @@ import {isMultiMarketplaceOnly, isOzonOnly} from '../../lib/ozon';
 import {useFocusTrap} from '../../lib/useFocusTrap';
 import type {SearchIndexStatus} from './WhiteSearchContext';
 import {whiteItemNoun} from './wv-i18n';
+import {WhiteArrow} from './wv-icons';
 import {HAIR, INK, MUTED} from './wv-palette';
 
 const MAX_VISIBLE_RESULTS = 8;
@@ -37,6 +39,7 @@ const MAX_VISIBLE_RESULTS = 8;
 function SearchCard({
   locale,
   item,
+  index = 0,
   highlightQuery,
   matchedColorIndex,
   active = false,
@@ -45,6 +48,7 @@ function SearchCard({
 }: {
   locale: string;
   item: WhiteSearchItem;
+  index?: number;
   highlightQuery?: string;
   matchedColorIndex?: number;
   active?: boolean;
@@ -86,11 +90,14 @@ function SearchCard({
       href={whiteProductHref(locale, item)}
       onClick={onSelect}
       data-active={active ? 'true' : 'false'}
-      style={{
-        WebkitTapHighlightColor: 'transparent',
-        ...(active ? {outline: `1px solid ${INK}`, outlineOffset: '6px'} : {}),
-      }}
-      className="wv-card group block transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+      style={
+        {
+          WebkitTapHighlightColor: 'transparent',
+          '--wv-search-card-i': index,
+          ...(active ? {outline: `1px solid ${INK}`, outlineOffset: '6px'} : {}),
+        } as CSSProperties
+      }
+      className="wv-card wv-search-card group block motion-reduce:transition-none"
     >
       <div className="wv-ph wv-zoom relative aspect-[3/4] w-full overflow-hidden">
         {src && (
@@ -275,6 +282,7 @@ export default function WhiteSearchDrawer({
   }, [open, onClose, previousFocusRef, openedByKeyboardRef, closedByKeyboardRef, closedViaButtonKeyboardRef]);
 
   const trimmedQuery = query.trim();
+  const hasQuery = query.length > 0;
   const {matches, correctedQuery} = useMemo(
     () => (trimmedQuery ? searchCatalogue(items, trimmedQuery) : {matches: [], correctedQuery: undefined}),
     [items, trimmedQuery],
@@ -389,13 +397,16 @@ export default function WhiteSearchDrawer({
           aria-hidden={!open || undefined}
           inert={!open}
           tabIndex={-1}
-          className={`flex w-full flex-col border-b shadow-[0_24px_60px_-24px_rgba(28,23,20,0.22)] transition-transform duration-[460ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${entered ? 'translate-y-0' : '-translate-y-full'} ${open ? 'pointer-events-auto' : 'pointer-events-none'}`}
-          style={{
-            background: 'var(--wv-bg, #ffffff)',
-            borderColor: HAIR,
-            color: INK,
-            maxHeight: `calc(100dvh - ${headerHeight}px)`,
-          }}
+          className={`wv-search-panel flex w-full flex-col border-b shadow-[0_24px_60px_-24px_rgba(28,23,20,0.22)] transition-transform duration-[460ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${entered ? 'translate-y-0' : '-translate-y-full'} ${open ? 'pointer-events-auto' : 'pointer-events-none'}`}
+          style={
+            {
+              background: 'var(--wv-bg, #ffffff)',
+              borderColor: HAIR,
+              color: INK,
+              '--wv-search-header-h': `${headerHeight}px`,
+              maxHeight: 'min(calc(100dvh - var(--wv-search-header-h, 0px) - 48px), 760px)',
+            } as CSSProperties
+          }
         >
           <div
             className={`flex min-h-0 flex-1 flex-col transition-opacity duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${entered ? 'opacity-100' : 'opacity-0'}`}
@@ -404,12 +415,12 @@ export default function WhiteSearchDrawer({
               {t('title')}
             </h2>
 
-            <div className="mx-auto w-full max-w-[1240px] px-5 pt-4 sm:px-10 sm:pt-6">
-          <form onSubmit={handleSubmit} role="search">
-            <div className="wv-fieldline flex items-center gap-3 border-b pb-3" style={{borderColor: HAIR}}>
+            <div className="mx-auto w-full max-w-[1120px] px-5 pb-3 pt-3 sm:px-10 sm:pb-4 sm:pt-4">
+          <form onSubmit={handleSubmit} role="search" className="mx-auto w-full max-w-[540px]">
+            <div className="wv-search-field relative flex items-center gap-2.5 border-b pb-2" style={{borderColor: HAIR}}>
               <svg
-                width="18"
-                height="18"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -436,40 +447,36 @@ export default function WhiteSearchDrawer({
                 spellCheck={false}
                 enterKeyHint="search"
                 aria-label={t('title')}
-                className="min-h-11 min-w-0 flex-1 bg-transparent font-display text-[18px] font-light tracking-[-0.01em] outline-none placeholder:text-[var(--wv-muted)] sm:text-[26px] [&::-webkit-search-cancel-button]:hidden"
+                className="min-h-11 min-w-0 flex-1 bg-transparent font-display text-[16px] font-light tracking-[-0.01em] outline-none placeholder:text-[var(--wv-muted)] sm:text-[17px] [&::-webkit-search-cancel-button]:hidden"
                 style={{color: INK}}
               />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onQueryChange('');
-                    inputRef.current?.focus({preventScroll: true});
-                  }}
-                  aria-label={t('clear')}
-                  style={{color: MUTED, WebkitTapHighlightColor: 'transparent'}}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center text-[18px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
-                >
-                  ×
-                </button>
-              )}
-              <span className="hidden shrink-0 text-[11px] uppercase tracking-[0.14em] sm:inline" style={{color: MUTED}}>
-                {t('shortcutHint')}
-              </span>
               <button
                 type="button"
-                onClick={(e) => onClose(e.detail === 0, {viaCloseButton: true})}
-                aria-label={t('close')}
-                style={{color: INK, WebkitTapHighlightColor: 'transparent'}}
-                className="flex h-11 w-11 shrink-0 items-center justify-center text-[20px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
+                data-action={hasQuery ? 'clear' : 'close'}
+                onClick={(e) => {
+                  if (hasQuery) {
+                    onQueryChange('');
+                    inputRef.current?.focus({preventScroll: true});
+                  } else {
+                    onClose(e.detail === 0, {viaCloseButton: true});
+                  }
+                }}
+                aria-label={hasQuery ? t('clear') : t('close')}
+                style={{WebkitTapHighlightColor: 'transparent'}}
+                className="wv-tap-sm wv-search-dismiss isolate flex h-11 w-11 shrink-0 items-center justify-center leading-none motion-reduce:transition-none"
               >
-                ×
+                <span
+                  aria-hidden="true"
+                  className="wv-search-dismiss-icon inline-flex items-center justify-center text-[20px] font-light leading-none"
+                >
+                  ×
+                </span>
               </button>
             </div>
           </form>
         </div>
 
-        <div className="mx-auto w-full max-w-[1240px] min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-10 sm:py-8">
+        <div className="mx-auto w-full max-w-[1120px] min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:px-10 sm:py-6">
           {status === 'loading' ? (
             <div aria-busy="true" className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
               {[0, 1, 2, 3].map((idx) => (
@@ -505,7 +512,7 @@ export default function WhiteSearchDrawer({
               </div>
             </div>
           ) : trimmedQuery === '' ? (
-            <div className="space-y-8">
+            <div className="space-y-6">
               {recent.length > 0 && (
                 <section aria-label={t('recent')}>
                   <div className="mb-3 flex items-center justify-between gap-4">
@@ -534,8 +541,8 @@ export default function WhiteSearchDrawer({
                             onQueryChange(item);
                             inputRef.current?.focus({preventScroll: true});
                           }}
-                          style={{color: INK, WebkitTapHighlightColor: 'transparent'}}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center px-3.5 text-[13px] transition-opacity duration-300 [@media(hover:hover)]:hover:opacity-65 motion-reduce:transition-none"
+                          style={{WebkitTapHighlightColor: 'transparent'}}
+                          className="wv-search-recent inline-flex min-h-11 min-w-11 items-center justify-center px-3.5 text-[13px] motion-reduce:transition-none"
                         >
                           {item}
                         </button>
@@ -544,7 +551,7 @@ export default function WhiteSearchDrawer({
                           onClick={() => handleRemoveRecent(item)}
                           aria-label={t('removeRecent', {query: item})}
                           style={{color: MUTED, WebkitTapHighlightColor: 'transparent'}}
-                          className="inline-flex h-11 w-11 min-w-11 items-center justify-center text-[15px] leading-none transition-opacity duration-300 [@media(hover:hover)]:hover:opacity-60 motion-reduce:transition-none"
+                          className="wv-tap-sm isolate inline-flex h-11 w-11 min-w-11 items-center justify-center text-[15px] leading-none transition-opacity duration-300 [@media(hover:hover)]:hover:opacity-60 motion-reduce:transition-none"
                         >
                           ×
                         </button>
@@ -564,8 +571,8 @@ export default function WhiteSearchDrawer({
                       key={tag}
                       type="button"
                       onClick={() => handlePickSuggestion(tag)}
-                      style={{borderColor: HAIR, color: INK, WebkitTapHighlightColor: 'transparent'}}
-                      className="inline-flex min-h-11 min-w-11 items-center justify-center border px-3.5 text-[13px] transition-colors duration-300 [@media(hover:hover)]:hover:border-[var(--wv-ink)] motion-reduce:transition-none"
+                      style={{WebkitTapHighlightColor: 'transparent'}}
+                      className="wv-search-chip inline-flex min-h-11 min-w-11 items-center justify-center border px-4 text-[13px] motion-reduce:transition-none"
                     >
                       {tag}
                     </button>
@@ -598,11 +605,12 @@ export default function WhiteSearchDrawer({
                     {t('featured')}
                   </h3>
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
-                    {featuredItems.map((item) => (
+                    {featuredItems.map((item, idx) => (
                       <SearchCard
                         key={item.key}
                         locale={locale}
                         item={item}
+                        index={idx}
                         onSelect={() => onClose(false)}
                       />
                     ))}
@@ -611,7 +619,7 @@ export default function WhiteSearchDrawer({
               )}
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div aria-live="polite" className="space-y-1">
                   <p className="text-[12px] uppercase tracking-[0.14em]" style={{color: MUTED}}>
@@ -634,9 +642,10 @@ export default function WhiteSearchDrawer({
                       onClose(false);
                     }}
                     style={{color: INK, WebkitTapHighlightColor: 'transparent'}}
-                    className="wv-link hidden min-h-11 items-center text-[11px] uppercase tracking-[0.16em] sm:inline-flex motion-reduce:transition-none"
+                    className="wv-arrow-link wv-link hidden min-h-11 items-center gap-2 text-[11px] uppercase tracking-[0.16em] sm:inline-flex motion-reduce:transition-none"
                   >
                     <span className="wv-link-ink">{t('showAll', {count: matches.length})}</span>
+                    <WhiteArrow size={11} />
                   </Link>
                 )}
               </div>
@@ -649,6 +658,7 @@ export default function WhiteSearchDrawer({
                         key={match.item.key}
                         locale={locale}
                         item={match.item}
+                        index={idx}
                         highlightQuery={effectiveQuery}
                         matchedColorIndex={match.matchedColorIndex}
                         active={idx === activeIndex}
@@ -677,7 +687,7 @@ export default function WhiteSearchDrawer({
                   </div>
                 </>
               ) : (
-                <div className="space-y-8">
+                <div className="space-y-6">
                   <div className="space-y-1.5">
                     <p className="font-display text-[22px] font-light" style={{color: INK}}>
                       {t('emptyTitle', {query: trimmedQuery})}
@@ -707,11 +717,12 @@ export default function WhiteSearchDrawer({
                         {t('mayLike')}
                       </h3>
                       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
-                        {featuredItems.map((item) => (
+                        {featuredItems.map((item, idx) => (
                           <SearchCard
                             key={item.key}
                             locale={locale}
                             item={item}
+                            index={idx}
                             onSelect={() => onClose(false)}
                           />
                         ))}

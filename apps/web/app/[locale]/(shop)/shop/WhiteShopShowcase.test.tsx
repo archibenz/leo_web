@@ -122,7 +122,13 @@ it('removes the inline #wv-shop-search input and wires seeding plus desktop trig
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(searchCtx.seedSearchProducts).toHaveBeenCalledWith(fixtures, searchMetaByKey);
 
-  fireEvent.click(screen.getByTestId('shop-search-trigger'));
+  const trigger = screen.getByTestId('shop-search-trigger');
+  expect(trigger.textContent).not.toContain('⌘K');
+  expect(trigger.querySelector('kbd')).toBeNull();
+  expect(trigger).toHaveClass('wv-link');
+  expect(trigger.querySelector('.wv-link-ink')).not.toBeNull();
+
+  fireEvent.click(trigger);
   expect(searchCtx.openSearch).toHaveBeenCalledTimes(1);
   expect(searchCtx.openSearch).toHaveBeenCalledWith('dress');
 });
@@ -170,7 +176,15 @@ it('filters via searchMetaByKey, orders by relevance, corrects keyboard layout, 
   expect(screen.getByText(en.white.shop.activeSearch.replace('{query}', 'emerald'))).toBeVisible();
   expect(screen.getByRole('option', {name: en.white.shop.sortRelevant})).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', {name: en.white.shop.clearSearch}));
+  const editSummaryButton = screen.getByRole('button', {name: en.white.shop.editSearch});
+  expect(editSummaryButton).toHaveClass('wv-link');
+  expect(editSummaryButton.querySelector('.wv-link-ink')).not.toBeNull();
+
+  const clearButton = screen.getByRole('button', {name: en.white.shop.clearSearch});
+  expect(clearButton).toHaveClass('wv-search-dismiss');
+  expect(clearButton.querySelector('.wv-search-dismiss-icon')).not.toBeNull();
+
+  fireEvent.click(clearButton);
   expect(screen.getAllByTestId('product-card').map((n) => n.textContent)).toEqual([
     'Silk midi dress',
     'Wool coat',

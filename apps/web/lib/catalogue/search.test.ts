@@ -1,4 +1,5 @@
 import {describe, it, expect, beforeEach, vi} from 'vitest';
+import {WHITE_CATS, whiteCatLabel} from './select';
 import type {WhiteProduct} from './types';
 import {
   QUICK_SEARCH_SUGGESTIONS,
@@ -118,11 +119,39 @@ const SAMPLE_PRODUCTS: WhiteProduct[] = [
 const SAMPLE_ITEMS = SAMPLE_PRODUCTS.map(toSearchItem);
 
 describe('QUICK_SEARCH_SUGGESTIONS', () => {
-  it('provides RU and EN quick suggestions', () => {
-    expect(QUICK_SEARCH_SUGGESTIONS.ru).toContain('Свитшот');
-    expect(QUICK_SEARCH_SUGGESTIONS.en).toContain('Sweatshirt');
-    expect(QUICK_SEARCH_SUGGESTIONS.ru.length).toBe(6);
-    expect(QUICK_SEARCH_SUGGESTIONS.en.length).toBe(6);
+  it('provides deduplicated RU and EN quick suggestions without duplicating category labels', () => {
+    expect(QUICK_SEARCH_SUGGESTIONS.ru).toEqual([
+      'Свитшот',
+      'Бархат',
+      'Гипюр',
+      'Бомбер',
+      'Чёрный',
+      'Бордовый',
+    ]);
+    expect(QUICK_SEARCH_SUGGESTIONS.en).toEqual([
+      'Sweatshirt',
+      'Velvet',
+      'Guipure',
+      'Bomber',
+      'Black',
+      'Burgundy',
+    ]);
+    expect(QUICK_SEARCH_SUGGESTIONS.ru).toHaveLength(6);
+    expect(QUICK_SEARCH_SUGGESTIONS.en).toHaveLength(6);
+
+    const ruCategories = new Set(
+      ['Все', ...WHITE_CATS.map((cat) => whiteCatLabel(cat, 'ru'))].map(normalizeSearchText),
+    );
+    const enCategories = new Set(
+      ['All', ...WHITE_CATS.map((cat) => whiteCatLabel(cat, 'en'))].map(normalizeSearchText),
+    );
+
+    for (const suggestion of QUICK_SEARCH_SUGGESTIONS.ru) {
+      expect(ruCategories.has(normalizeSearchText(suggestion))).toBe(false);
+    }
+    for (const suggestion of QUICK_SEARCH_SUGGESTIONS.en) {
+      expect(enCategories.has(normalizeSearchText(suggestion))).toBe(false);
+    }
   });
 });
 
