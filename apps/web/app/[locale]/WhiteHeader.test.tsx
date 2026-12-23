@@ -189,4 +189,47 @@ describe('WhiteHeaderActions active indicator', () => {
     expect(bagLink).not.toBeNull();
     expect(bagLink?.querySelector('.wv-nav-active-bar')).toBeNull();
   });
+
+  it('renders mobileLeft slot inside a md:hidden wrapper after the menu button', () => {
+    render(
+      <NextIntlClientProvider locale="ru" messages={messages}>
+        <WhiteHeader
+          locale="ru"
+          left={null}
+          mobileLeft={<button type="button" aria-label="Мобильный поиск" />}
+          right={null}
+          noticeBannerEnabled={false}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    const menuButton = screen.getByRole('button', {name: 'Открыть меню'});
+    const mobileSearch = screen.getByRole('button', {name: 'Мобильный поиск'});
+    const wrapper = mobileSearch.parentElement as HTMLElement;
+    expect(wrapper.className).toContain('md:hidden');
+    expect(menuButton.nextElementSibling).toBe(wrapper);
+  });
+
+  it('renders search trigger button with dialog attributes and calls onSearchClick', () => {
+    const onSearchClick = vi.fn();
+    render(
+      <NextIntlClientProvider locale="ru" messages={messages}>
+        <WhiteHeaderActions
+          locale="ru"
+          favCount={0}
+          count={0}
+          search
+          searchOpen={true}
+          onSearchClick={onSearchClick}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    const searchButton = screen.getByRole('button', {name: ru.white.header.searchCollection});
+    expect(searchButton).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(searchButton).toHaveAttribute('aria-expanded', 'true');
+    expect(searchButton.className).toContain('md:flex');
+    fireEvent.click(searchButton);
+    expect(onSearchClick).toHaveBeenCalledTimes(1);
+  });
 });

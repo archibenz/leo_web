@@ -1188,44 +1188,15 @@ h2.font-display:not(.wv-root *) {
   outline-offset: 2px;
   border-radius: 2px;
 }
-/* Revealing a block whose height nobody has measured. A grid row can be
-   animated from 0fr to 1fr, which display:none cannot, so the search field
-   grows open and folds shut instead of appearing whole in one frame. The child
-   carries overflow-hidden so its content is clipped on the way. */
-.wv-reveal {
-  height: 0;
-  overflow: hidden;
-  transition: height 420ms var(--wv-ease-silk);
-}
-.wv-reveal[data-open='true'] {
-  height: var(--wv-reveal-h, 66px);
-}
-/* The row inside carries the movement — transform and opacity are composited,
-   so the text does not re-layout on every frame the way it did while the
-   wrapper animated grid-template-rows. */
-.wv-reveal > * {
-  opacity: 0;
-  transform: translateY(-8px);
-  transition: opacity 340ms var(--wv-ease-silk), transform 420ms var(--wv-ease-silk);
-}
-.wv-reveal[data-open='true'] > * {
-  opacity: 1;
-  transform: translateY(0);
-}
-/* Closed mobile search must also leave the keyboard and accessibility tree.
-   The same field stays visible at sm and above, independently of mobile state. */
-.wv-shop-search > * { visibility: hidden; }
-.wv-shop-search[data-open='true'] > * { visibility: visible; }
-@media (min-width: 640px) {
-  .wv-shop-search > * {
-    visibility: visible;
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .wv-reveal,
-  .wv-reveal > * { transition: none; }
+/* Editorial highlight for matched search tokens across light and dark themes. */
+.wv-search-mark {
+  background: transparent;
+  color: var(--wv-ink, #1c1714);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--wv-muted, #776e64);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 /* The caret takes the site's ink instead of the platform's tint — iOS paints

@@ -5,6 +5,7 @@ export const revalidate = 600;
 import {getStockSnapshot, wbHasStock} from '../../../../lib/stock';
 import {getStorefront} from '../../../../lib/catalogue/fetch';
 import {normalizeWhiteCat, toShopGridProduct, whiteCatLabel, whiteProductHref} from '../../../../lib/catalogue/select';
+import {buildProductSearchText} from '../../../../lib/catalogue/search';
 import {brandMeta, localeAlternates} from '../../../../lib/openGraph';
 import {safeJsonLd, buildBreadcrumbJsonLd} from '../../../../lib/jsonLd';
 import {SITE_URL} from '../../../../lib/siteUrl';
@@ -83,6 +84,9 @@ export default async function WhiteShopPage({params, searchParams}: Props) {
   // Which pieces the marketplaces no longer hold. Computed here, on the server,
   // and handed to the grid so a card can say so without every card asking.
   const soldOutKeys = products.filter((p) => !wbHasStock(snapshot, p.nm)).map((p) => p.key);
+  // Pre-build compact search text per product so client-side smart search can
+  // match descriptions, compositions and colourways without shipping full PDP data.
+  const searchMetaByKey = Object.fromEntries(products.map((p) => [p.key, buildProductSearchText(p)]));
 
   return (
     <>
@@ -92,6 +96,7 @@ export default async function WhiteShopPage({params, searchParams}: Props) {
         locale={locale}
         products={products.map(toShopGridProduct)}
         soldOutKeys={soldOutKeys}
+        searchMetaByKey={searchMetaByKey}
         initialCat={normalizeWhiteCat(cat)}
         initialQuery={typeof q === 'string' ? q : ''}
         initialSort={initialSort}

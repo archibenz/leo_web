@@ -94,6 +94,18 @@ describe('middleware dead ends', () => {
     expect(await edgeStatus('/ru/cookies')).toBe(200);
     expect(await edgeStatus('/en/cookies')).toBe(200);
   });
+
+  it('passes /search-index through without locale redirect and keeps security headers', async () => {
+    const req = new NextRequest(new URL('https://reinasleo.com/search-index'));
+    const res = await middleware(req);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('location')).toBeNull();
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
+    expect(res.headers.get('Strict-Transport-Security')).toBe('max-age=63072000; includeSubDomains');
+  });
 });
 
 describe('createProductSlugChecker', () => {

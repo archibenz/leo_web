@@ -6,6 +6,7 @@ import {useTranslations} from 'next-intl';
 import {MUTED, INK, SIGNAL} from './wv-palette';
 import {whiteItemNoun} from './wv-i18n';
 import {WhiteFavHeart, WhiteBagGlyph} from './wv-icons';
+import {useWhiteSearch} from './WhiteSearchContext';
 
 // Shared header right-slot. The thin-stroke heart and bag glyphs carry the
 // actions at every width — quieter than spelled-out labels and they never
@@ -62,30 +63,41 @@ export default function WhiteHeaderActions({
   count,
   current,
   search,
+  onSearchClick,
+  searchOpen,
 }: {
   locale: string;
   favCount: number;
   count: number;
   current?: ActionKey;
   search?: boolean;
+  onSearchClick?: () => void;
+  searchOpen?: boolean;
 }) {
   const t = useTranslations('white.header');
-  const icon = 'h-[18px] w-[18px]';
+  const {openSearch, open: contextOpen, isProviderMounted} = useWhiteSearch();
+  const isSearchExpanded = searchOpen ?? contextOpen;
   return (
     <div className="flex shrink-0 items-center gap-1" style={{color: MUTED}}>
       {search && (
-        /* Same glyph language as the heart/bag; the shop page carries its own
-           search field, this is the landing shortcut to it. */
-        <Link
-          href={`/${locale}/shop?focus=search`}
+        /* Same glyph language as the heart/bag; opens the global search drawer. */
+        <button
+          type="button"
+          onClick={() => {
+            if (onSearchClick) onSearchClick();
+            else if (isProviderMounted) openSearch();
+          }}
           aria-label={t('searchCollection')}
+          aria-haspopup="dialog"
+          aria-expanded={isSearchExpanded}
+          style={{WebkitTapHighlightColor: 'transparent'}}
           className={`${WRAP} hidden transition-[color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 md:flex`}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="M16.5 16.5 21 21" />
           </svg>
-        </Link>
+        </button>
       )}
       {/* Account is reached through the drawer at every width — no bar icon. */}
       <Action
