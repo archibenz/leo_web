@@ -234,15 +234,14 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], s
             type="button"
             onClick={() => openSearch(query)}
             data-testid="shop-search-trigger"
-            className="hidden sm:inline-flex items-center gap-2.5 min-h-11 border-b pb-1 text-[12px] uppercase tracking-[0.16em] transition-[border-color,color,opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-75 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
-            style={{borderColor: HAIR, color: INK}}
+            className="wv-link hidden sm:inline-flex items-center gap-2.5 min-h-11 text-[12px] uppercase tracking-[0.16em] transition-[color,opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-75 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+            style={{color: INK}}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="M16.5 16.5 21 21" />
             </svg>
-            <span>{t('openSearch')}</span>
-            <kbd className="text-[10px] tracking-[0.12em] opacity-70 font-sans">⌘K</kbd>
+            <span className="wv-link-ink">{t('openSearch')}</span>
           </button>
         </div>
 
@@ -271,19 +270,18 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], s
                 <button
                   type="button"
                   onClick={() => openSearch(query)}
-                  className="inline-flex min-h-11 items-center px-2 text-[12px] uppercase tracking-[0.14em] underline decoration-1 underline-offset-4 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-70 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+                  className="wv-link inline-flex min-h-11 items-center px-2 text-[12px] uppercase tracking-[0.14em] transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-70 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
                   style={{color: INK}}
                 >
-                  {t('editSearch')}
+                  <span className="wv-link-ink">{t('editSearch')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => pickQuery('')}
                   aria-label={t('clearSearch')}
-                  className="flex h-11 w-11 items-center justify-center text-[18px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-70 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
-                  style={{color: MUTED}}
+                  className="wv-search-dismiss flex h-11 w-11 items-center justify-center text-[18px] leading-none"
                 >
-                  ×
+                  <span aria-hidden="true" className="wv-search-dismiss-icon inline-flex items-center justify-center">×</span>
                 </button>
               </div>
             </div>

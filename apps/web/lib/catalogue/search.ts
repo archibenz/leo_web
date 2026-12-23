@@ -41,8 +41,8 @@ export interface WhiteSearchMatch<T extends WhiteSearchItem = WhiteSearchItem> {
 }
 
 export const QUICK_SEARCH_SUGGESTIONS: Record<'ru' | 'en', readonly string[]> = {
-  ru: ['Свитшот', 'Платья', 'Гипюр', 'Верхняя одежда', 'Чёрный', 'Бордовый'],
-  en: ['Sweatshirt', 'Dresses', 'Guipure', 'Outerwear', 'Black', 'Burgundy'],
+  ru: ['Свитшот', 'Бархат', 'Гипюр', 'Бомбер', 'Чёрный', 'Бордовый'],
+  en: ['Sweatshirt', 'Velvet', 'Guipure', 'Bomber', 'Black', 'Burgundy'],
 };
 
 const RECENT_SEARCHES_KEY = 'wv-recent-searches';

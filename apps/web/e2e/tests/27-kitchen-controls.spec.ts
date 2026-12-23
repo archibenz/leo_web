@@ -22,6 +22,7 @@ test('desktop search opens global drawer via header/shortcut and filters catalog
   await dismissCookieNoticeIfVisible(page);
 
   await expect(page.locator('#wv-shop-search')).toHaveCount(0);
+  await expect(page.getByTestId('shop-search-trigger')).not.toContainText('⌘K');
 
   const sort = page.getByRole('combobox', {name: 'Сортировка'});
   await sort.focus();
@@ -34,26 +35,78 @@ test('desktop search opens global drawer via header/shortcut and filters catalog
   const input = page.locator('#wv-global-search-input');
   await expect(dialog).toBeVisible();
   await expect(input).toBeFocused();
+  await expect(dialog).not.toContainText('⌘K');
 
-  await page.keyboard.press('Escape');
+  const searchBar = dialog.locator('.wv-search-field');
+  await expect(searchBar).toBeVisible();
+  const barBox = await searchBar.boundingBox();
+  expect(barBox).not.toBeNull();
+  expect(barBox!.width).toBeLessThanOrEqual(560);
+
+  // When empty, there is only 1 dismiss × button in close mode and clicking it closes the drawer.
+  const actionButtons = dialog.locator('form[role="search"] button');
+  await expect(actionButtons).toHaveCount(1);
+  await expect(actionButtons.first()).toHaveAttribute('data-action', 'close');
+  await expect(actionButtons.first()).toHaveAttribute('aria-label', /Закрыть поиск/);
+  await actionButtons.first().click();
   await expect(dialog).toBeHidden();
 
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');
   await expect(dialog).toBeVisible();
   await expect(input).toBeFocused();
 
-  await input.fill('платье');
+  // Desktop scrim below .wv-search-panel is visible and clickable to close the drawer.
+  const panel = page.locator('.wv-search-panel');
+  await expect(panel).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        panel.evaluate((el) => {
+          const {transform} = getComputedStyle(el);
+          const running = el.getAnimations().some((anim) => anim.playState === 'running');
+          return (
+            !running &&
+            (transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)')
+          );
+        }),
+      {timeout: HYDRATION},
+    )
+    .toBe(true);
+  const panelBox = await panel.boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(panelBox!.y).toBeGreaterThanOrEqual(0);
+  expect(panelBox!.y + panelBox!.height).toBeLessThan(860);
+  await page.mouse.click(panelBox!.x + panelBox!.width / 2, Math.min(890, panelBox!.y + panelBox!.height + 40));
+  await expect(dialog).toBeHidden();
+
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');
+  await expect(dialog).toBeVisible();
+  await expect(input).toBeFocused();
+
+  // Typing 'пальто' switches the single × button to clear mode; clicking clears input and keeps drawer focused.
+  await input.fill('пальто');
+  await expect(actionButtons).toHaveCount(1);
+  await expect(actionButtons.first()).toHaveAttribute('data-action', 'clear');
+  await expect(actionButtons.first()).toHaveAttribute('aria-label', /Очистить запрос|Очистить/);
+  await actionButtons.first().click();
+  await expect(input).toHaveValue('');
+  await expect(dialog).toBeVisible();
+  await expect(input).toBeFocused();
+  await expect(actionButtons).toHaveCount(1);
+  await expect(actionButtons.first()).toHaveAttribute('data-action', 'close');
+
+  await input.fill('пальто');
   await expect(dialog.locator('a[href*="/product/"]').first()).toBeVisible({timeout: HYDRATION});
   await input.press('Enter');
 
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/ru\/shop\?q=/);
-  await expect(page.getByText('Поиск: «платье»')).toBeVisible();
+  await expect(page.getByText('Поиск: «пальто»')).toBeVisible();
 
   const clearBtn = page.getByRole('button', {name: /Очистить поиск|Сбросить/}).first();
   await clearBtn.click();
   await expect(page).toHaveURL(/\/ru\/shop$/);
-  await expect(page.getByText('Поиск: «платье»')).toBeHidden();
+  await expect(page.getByText('Поиск: «пальто»')).toBeHidden();
 });
 
 test('mobile header search trigger opens drawer with focus and deep-link focus=search works', async ({page}) => {
@@ -68,6 +121,7 @@ test('mobile header search trigger opens drawer with focus and deep-link focus=s
   const input = page.locator('#wv-global-search-input');
   await expect(dialog).toBeVisible();
   await expect(input).toBeFocused();
+  await expect(dialog).not.toContainText('⌘K');
 
   const fontSize = await input.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(fontSize).toBeGreaterThanOrEqual(16);

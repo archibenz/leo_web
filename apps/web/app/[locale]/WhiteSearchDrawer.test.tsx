@@ -566,10 +566,14 @@ describe('WhiteSearchDrawer', () => {
       expect(clipWrapper.style.top).toBe('56px');
       expect(clipWrapper.className).toContain('z-[1101]');
       expect(clipWrapper.className).toContain('overflow-hidden');
+      expect(dialog.className).toContain('wv-search-panel');
       expect(dialog.className).toContain('-translate-y-full');
       expect(dialog.className).not.toContain('motion-reduce:transform-none');
       expect(dialog.className).toContain('motion-reduce:transition-none');
-      expect(dialog.style.maxHeight).toBe('calc(100dvh - 56px)');
+      expect(dialog.style.getPropertyValue('--wv-search-header-h')).toBe('56px');
+      expect(dialog.style.maxHeight).toBe(
+        'min(calc(100dvh - var(--wv-search-header-h, 0px) - 48px), 760px)',
+      );
 
       // Flush both rAFs used by useMountTransition to flip `entered` to true.
       const flushRafs = async () => {
@@ -685,5 +689,99 @@ describe('WhiteSearchDrawer', () => {
     fireEvent.click(closeBtn, {detail: 0});
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('omits shortcut hint, uses a single dynamic × button, and applies editorial silk classes', async () => {
+    localStorage.setItem('wv-recent-searches', JSON.stringify(['Бархат']));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({items: FIXTURE_ITEMS}), {status: 200})),
+    );
+
+    function StateHarness() {
+      const {open, openSearch} = useWhiteSearch();
+      return (
+        <button type="button" data-open={String(open)} onClick={() => openSearch()}>
+          Открыть
+        </button>
+      );
+    }
+
+    renderWithProvider(<StateHarness />);
+    const trigger = screen.getByRole('button', {name: 'Открыть'});
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog');
+    await screen.findByText('Платье бордовое');
+
+    // No ⌘K / shortcutHint UI text anywhere in the drawer.
+    expect(dialog).not.toHaveTextContent(ru.white.search.shortcutHint);
+    expect(dialog).not.toHaveTextContent('⌘K');
+
+    // Panel, compact search form, field row, and typography.
+    expect(dialog).toHaveClass('wv-search-panel');
+    const form = dialog.querySelector('form[role="search"]') as HTMLFormElement;
+    expect(form.className).toContain('max-w-[540px]');
+    const fieldRow = form.querySelector('.wv-search-field') as HTMLElement;
+    expect(fieldRow).not.toBeNull();
+    const input = screen.getByRole('searchbox');
+    expect(input.className).toContain('text-[16px]');
+    expect(input.className).toContain('sm:text-[17px]');
+
+    // Deduplicated popular chips, recent query button, category links, staggered featured cards.
+    const chips = Array.from(dialog.querySelectorAll('.wv-search-chip'));
+    expect(chips.map((el) => el.textContent)).toEqual([
+      'Свитшот',
+      'Бархат',
+      'Гипюр',
+      'Бомбер',
+      'Чёрный',
+      'Бордовый',
+    ]);
+    expect(dialog.querySelector('.wv-search-recent')).toHaveTextContent('Бархат');
+    expect(dialog.querySelectorAll('.wv-link .wv-link-ink').length).toBeGreaterThan(0);
+
+    const featuredCards = Array.from(dialog.querySelectorAll('a.wv-search-card')) as HTMLAnchorElement[];
+    expect(featuredCards).toHaveLength(4);
+    expect(featuredCards.map((card) => card.style.getPropertyValue('--wv-search-card-i'))).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+    ]);
+    expect(featuredCards[0]?.querySelector('.wv-zoom')).not.toBeNull();
+
+    // Exactly ONE × button inside the search form bar.
+    const formButtons = form.querySelectorAll('button');
+    expect(formButtons).toHaveLength(1);
+    const dismissBtn = formButtons[0]!;
+    expect(dismissBtn).toHaveClass('wv-tap-sm', 'wv-search-dismiss');
+    expect(dismissBtn.querySelector('.wv-search-dismiss-icon')).toHaveTextContent('×');
+    expect(dismissBtn).toHaveAttribute('data-action', 'close');
+    expect(dismissBtn).toHaveAttribute('aria-label', ru.white.search.close);
+
+    // Non-empty query switches the same button to Clear, renders arrow-link & CTA, and does NOT close on click.
+    fireEvent.change(input, {target: {value: 'бордов'}});
+    expect(form.querySelectorAll('button')).toHaveLength(1);
+    expect(dismissBtn).toHaveAttribute('data-action', 'clear');
+    expect(dismissBtn).toHaveAttribute('aria-label', ru.white.search.clear);
+
+    const showAllLink = dialog.querySelector('a.wv-arrow-link') as HTMLAnchorElement;
+    expect(showAllLink).not.toBeNull();
+    expect(showAllLink.querySelector('svg.wv-arrow')).not.toBeNull();
+    expect(dialog.querySelector('a.wv-btn')).not.toBeNull();
+
+    fireEvent.click(dismissBtn);
+    expect(trigger).toHaveAttribute('data-open', 'true');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(input).toHaveValue('');
+    expect(document.activeElement).toBe(input);
+    expect(dismissBtn).toHaveAttribute('data-action', 'close');
+    expect(dismissBtn).toHaveAttribute('aria-label', ru.white.search.close);
+
+    // Clicking the single button again while empty closes the drawer.
+    fireEvent.click(dismissBtn);
+    expect(trigger).toHaveAttribute('data-open', 'false');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

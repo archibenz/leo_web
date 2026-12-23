@@ -2406,6 +2406,192 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
   .wv-telegram-progress { animation: none; }
 }
 
+/* ── Search UI Editorial Silk ── */
+.wv-search-panel {
+  background: var(--wv-bg, #ffffff);
+  color: var(--wv-ink, #1c1714);
+  border-color: var(--wv-hair, #e7e2db);
+  box-shadow: 0 24px 60px -24px var(--wv-shadow, rgba(28, 23, 20, 0.22));
+  backface-visibility: hidden;
+  transition:
+    transform 460ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 360ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 300ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.wv-search-field {
+  position: relative;
+}
+.wv-search-field::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--wv-ink, #1c1714);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 420ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+  pointer-events: none;
+}
+.wv-search-field:focus-within::after {
+  transform: scaleX(1);
+}
+
+.wv-search-chip {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: var(--wv-hair, #e7e2db);
+  color: var(--wv-ink, #1c1714);
+  background: transparent;
+  transition:
+    color 300ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 300ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.wv-search-chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--wv-ink, #1c1714);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 360ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .wv-search-chip:hover {
+    color: var(--wv-bg, #ffffff);
+    border-color: var(--wv-ink, #1c1714);
+  }
+  .wv-search-chip:hover::before {
+    transform: scaleX(1);
+  }
+}
+.wv-search-chip:focus-visible {
+  color: var(--wv-bg, #ffffff);
+  border-color: var(--wv-ink, #1c1714);
+}
+.wv-search-chip:focus-visible::before {
+  transform: scaleX(1);
+}
+.wv-search-chip:active {
+  transform: scale(0.97);
+}
+
+.wv-search-recent {
+  color: var(--wv-ink, #1c1714);
+  border-color: var(--wv-hair, #e7e2db);
+  background: transparent;
+  transition:
+    background-color 260ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 260ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 260ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@media (hover: hover) {
+  .wv-search-recent:hover {
+    background: var(--wv-surface-hover, #f1ece4);
+    border-color: var(--wv-ink, #1c1714);
+    color: var(--wv-ink, #1c1714);
+  }
+}
+.wv-search-recent:focus-visible {
+  background: var(--wv-surface-hover, #f1ece4);
+  border-color: var(--wv-ink, #1c1714);
+  color: var(--wv-ink, #1c1714);
+}
+.wv-search-recent:active {
+  transform: scale(0.97);
+}
+
+.wv-search-dismiss {
+  color: var(--wv-muted, #776e64);
+  opacity: 0.9;
+  transition:
+    color 260ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 260ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.wv-search-dismiss[data-action="close"] {
+  color: var(--wv-ink, #1c1714);
+  opacity: 1;
+}
+.wv-search-dismiss-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(0deg);
+  transition: transform 320ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@media (hover: hover) {
+  .wv-search-dismiss:hover {
+    color: var(--wv-ink, #1c1714);
+    opacity: 1;
+  }
+  .wv-search-dismiss:hover .wv-search-dismiss-icon {
+    transform: rotate(90deg);
+  }
+}
+.wv-search-dismiss:focus-visible {
+  color: var(--wv-ink, #1c1714);
+  opacity: 1;
+}
+.wv-search-dismiss:focus-visible .wv-search-dismiss-icon {
+  transform: rotate(90deg);
+}
+.wv-search-dismiss:active {
+  transform: scale(0.92);
+}
+
+@keyframes wv-search-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.wv-search-card {
+  animation: wv-search-card-in 340ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  animation-delay: min(calc(var(--wv-search-card-i, 0) * 32ms), 220ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wv-search-panel {
+    transition: none !important;
+    animation: none !important;
+  }
+  .wv-search-field::after,
+  .wv-search-chip,
+  .wv-search-chip::before,
+  .wv-search-recent,
+  .wv-search-dismiss,
+  .wv-search-dismiss-icon,
+  .wv-search-card {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  .wv-search-field::after,
+  .wv-search-chip::before {
+    opacity: 0;
+  }
+  .wv-search-field:focus-within::after,
+  .wv-search-chip:focus-visible::before {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  .wv-search-chip:hover::before {
+    opacity: 1;
+  }
+}
+
 /* Двадцать четвёртое место, где сайт слушает эту настройку. Анимация здесь
    украшение: без неё страница просто появляется, и ничего не теряется. */
 @media (prefers-reduced-motion: reduce) {
