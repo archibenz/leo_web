@@ -4,8 +4,23 @@ import {useId, useRef} from "react";
 import {useTranslations} from "next-intl";
 import {Moon, Sun, SunMoon} from "lucide-react";
 import {useSiteTheme} from "../../components/theme/SiteThemeProvider";
-import type {SiteThemePreference} from "../../lib/theme/siteTheme";
+import type {
+  SiteThemePreference,
+  ThemeTransitionOrigin,
+} from "../../lib/theme/siteTheme";
 import {HAIR, MUTED} from "./wv-palette";
+
+function originFromElement(
+  el: HTMLElement | null,
+): ThemeTransitionOrigin | undefined {
+  if (!el) return undefined;
+  const rect = el.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return undefined;
+  return {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+  };
+}
 
 const OPTIONS: ReadonlyArray<{
   value: SiteThemePreference;
@@ -50,12 +65,12 @@ export default function WhiteThemeSwitch({
     if (nextIndex === null) return;
     event.preventDefault();
     const target = OPTIONS[nextIndex]!;
-    setPreference(target.value);
-    groupRef.current
-      ?.querySelector<HTMLButtonElement>(
+    const targetBtn =
+      groupRef.current?.querySelector<HTMLButtonElement>(
         `button[data-theme-option="${target.value}"]`,
-      )
-      ?.focus();
+      ) ?? null;
+    setPreference(target.value, originFromElement(targetBtn));
+    targetBtn?.focus();
   };
 
   const statusText =
@@ -108,7 +123,7 @@ export default function WhiteThemeSwitch({
                   title={t(titleKey)}
                   tabIndex={active ? 0 : -1}
                   onKeyDown={(e) => onKeyDown(e, index)}
-                  onClick={() => setPreference(value)}
+                  onClick={(e) => setPreference(value, originFromElement(e.currentTarget))}
                   className="wv-theme-opt wv-theme-opt-hit flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11.5px] font-medium sm:text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wv-ink)]"
                 >
                   <Icon size={13.5} strokeWidth={1.7} aria-hidden="true" />
@@ -148,7 +163,7 @@ export default function WhiteThemeSwitch({
               title={t(titleKey)}
               tabIndex={active ? 0 : -1}
               onKeyDown={(e) => onKeyDown(e, index)}
-              onClick={() => setPreference(value)}
+              onClick={(e) => setPreference(value, originFromElement(e.currentTarget))}
               className="wv-theme-opt wv-theme-opt-hit flex h-7 w-full items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wv-ink)]"
             >
               <Icon size={13.5} strokeWidth={1.75} aria-hidden="true" />

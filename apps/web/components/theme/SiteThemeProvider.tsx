@@ -9,10 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {flushSync} from "react-dom";
 import {
   SITE_THEME_EVENT,
   SITE_THEME_SYNC_KEY,
   applySiteThemeToDocument,
+  applySiteThemeWithTransition,
   parseSiteThemePreference,
   persistSiteThemePreference,
   readPersistedSiteTheme,
@@ -20,13 +22,17 @@ import {
   supportsSystemColorScheme,
   type SiteThemePreference,
   type ThemeResolution,
+  type ThemeTransitionOrigin,
 } from "../../lib/theme/siteTheme";
 
 export interface SiteThemeContextValue {
   preference: SiteThemePreference;
   resolved: ThemeResolution["resolved"] | null;
   source: ThemeResolution["source"] | null;
-  setPreference: (next: SiteThemePreference) => void;
+  setPreference: (
+    next: SiteThemePreference,
+    origin?: ThemeTransitionOrigin,
+  ) => void;
 }
 
 const SiteThemeContext = createContext<SiteThemeContextValue | null>(null);
@@ -42,19 +48,34 @@ export function SiteThemeProvider({
     useState<SiteThemePreference>(initialPreference);
   const [resolution, setResolution] = useState<ThemeResolution | null>(null);
   const recoveredRef = useRef(false);
+  const selfDispatchingRef = useRef(false);
 
   const syncDom = useCallback((pref: SiteThemePreference) => {
     setResolution(applySiteThemeToDocument(pref));
   }, []);
 
   const setPreference = useCallback(
-    (next: SiteThemePreference) => {
+    (next: SiteThemePreference, origin?: ThemeTransitionOrigin) => {
       recoveredRef.current = true;
-      setPreferenceState(next);
-      persistSiteThemePreference(next);
-      syncDom(next);
+      applySiteThemeWithTransition(next, origin, (nextResolution) => {
+        selfDispatchingRef.current = true;
+        try {
+          persistSiteThemePreference(next);
+        } finally {
+          selfDispatchingRef.current = false;
+        }
+        try {
+          flushSync(() => {
+            setPreferenceState(next);
+            setResolution(nextResolution);
+          });
+        } catch {
+          setPreferenceState(next);
+          setResolution(nextResolution);
+        }
+      });
     },
-    [syncDom],
+    [],
   );
 
   useEffect(() => {
@@ -92,6 +113,7 @@ export function SiteThemeProvider({
     };
 
     const onCustomTheme = (event: Event) => {
+      if (selfDispatchingRef.current) return;
       const next = parseSiteThemePreference(
         (event as CustomEvent<SiteThemePreference>).detail,
       );
@@ -144,6 +166,7 @@ export function useSiteTheme(): SiteThemeContextValue {
   const [fallbackPref, setFallbackPref] = useState<SiteThemePreference>("light");
   const [fallbackResolution, setFallbackResolution] =
     useState<ThemeResolution | null>(null);
+  const fallbackSelfDispatchingRef = useRef(false);
 
   useEffect(() => {
     if (ctx) return;
@@ -152,6 +175,7 @@ export function useSiteTheme(): SiteThemeContextValue {
     setFallbackResolution(applySiteThemeToDocument(current));
 
     const onCustomTheme = (event: Event) => {
+      if (fallbackSelfDispatchingRef.current) return;
       const next = parseSiteThemePreference(
         (event as CustomEvent<SiteThemePreference>).detail,
       );
@@ -162,11 +186,28 @@ export function useSiteTheme(): SiteThemeContextValue {
     return () => window.removeEventListener(SITE_THEME_EVENT, onCustomTheme);
   }, [ctx]);
 
-  const fallbackSetPreference = useCallback((next: SiteThemePreference) => {
-    setFallbackPref(next);
-    persistSiteThemePreference(next);
-    setFallbackResolution(applySiteThemeToDocument(next));
-  }, []);
+  const fallbackSetPreference = useCallback(
+    (next: SiteThemePreference, origin?: ThemeTransitionOrigin) => {
+      applySiteThemeWithTransition(next, origin, (nextResolution) => {
+        fallbackSelfDispatchingRef.current = true;
+        try {
+          persistSiteThemePreference(next);
+        } finally {
+          fallbackSelfDispatchingRef.current = false;
+        }
+        try {
+          flushSync(() => {
+            setFallbackPref(next);
+            setFallbackResolution(nextResolution);
+          });
+        } catch {
+          setFallbackPref(next);
+          setFallbackResolution(nextResolution);
+        }
+      });
+    },
+    [],
+  );
 
   if (ctx) return ctx;
 

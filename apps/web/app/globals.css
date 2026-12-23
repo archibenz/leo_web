@@ -2070,6 +2070,47 @@ html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
   animation: wvVtDrillBackIn 400ms var(--wv-ease-silk) both;
 }
 
+/* Radial circular theme-switch View Transition — strictly scoped to
+   html[data-theme-transition="1"] so Editorial Silk route View Transitions
+   (html[data-vt-active="1"]) remain untouched and no view-transition-name
+   is kept at rest. */
+html[data-theme-transition="1"]::view-transition,
+html[data-theme-transition="1"]::view-transition-group(root),
+html[data-theme-transition="1"]::view-transition-image-pair(root),
+html[data-theme-transition="1"]::view-transition-old(root),
+html[data-theme-transition="1"]::view-transition-new(root) {
+  pointer-events: none;
+}
+html[data-theme-transition="1"]::view-transition-old(root),
+html[data-theme-transition="1"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-transition="1"]::view-transition-old(root) {
+  z-index: 1;
+}
+html[data-theme-transition="1"]::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Crossfade fallback for browsers without View Transitions API */
+html[data-theme-fading="1"],
+html[data-theme-fading="1"] body,
+html[data-theme-fading="1"] .wv-root,
+html[data-theme-fading="1"] .wv-root header,
+html[data-theme-fading="1"] .wv-root footer,
+html[data-theme-fading="1"] .wv-root main,
+html[data-theme-fading="1"] .wv-root a,
+html[data-theme-fading="1"] .wv-root button,
+html[data-theme-fading="1"] .wv-root input,
+html[data-theme-fading="1"] .wv-root select,
+html[data-theme-fading="1"] .wv-root textarea {
+  transition:
+    background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
 /* Active-tab underline bar inside WhiteHeaderActions 44x44 icon span. */
 @keyframes wvNavBarIn {
   from {
@@ -2372,6 +2413,19 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+  html[data-theme-fading="1"],
+  html[data-theme-fading="1"] body,
+  html[data-theme-fading="1"] .wv-root,
+  html[data-theme-fading="1"] .wv-root header,
+  html[data-theme-fading="1"] .wv-root footer,
+  html[data-theme-fading="1"] .wv-root main,
+  html[data-theme-fading="1"] .wv-root a,
+  html[data-theme-fading="1"] .wv-root button,
+  html[data-theme-fading="1"] .wv-root input,
+  html[data-theme-fading="1"] .wv-root select,
+  html[data-theme-fading="1"] .wv-root textarea {
+    transition: none !important;
   }
   .page-enter {
     animation: none;

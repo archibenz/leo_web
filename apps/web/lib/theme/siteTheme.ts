@@ -7,6 +7,52 @@ export const DEFAULT_SITE_THEME: SiteThemePreference = "light";
 export const NIGHT_START_HOUR = 20;
 export const NIGHT_END_HOUR = 7;
 
+export const THEME_TRANSITION_MS = 450;
+export const THEME_FADING_MS = 280;
+
+export interface ThemeTransitionOrigin {
+  x: number;
+  y: number;
+}
+
+interface ViewTransitionLike {
+  ready?: Promise<void>;
+  finished?: Promise<void>;
+  skipTransition?: () => void;
+}
+
+type StartViewTransitionFn = (
+  updateCallback: () => void | Promise<void>,
+) => ViewTransitionLike;
+
+let activeThemeTransitionSeq = 0;
+let activeThemeVt: ViewTransitionLike | null = null;
+let themeFadingTimer: number | null = null;
+
+function clearThemeFading(): void {
+  if (themeFadingTimer !== null) {
+    if (typeof window !== "undefined") {
+      window.clearTimeout(themeFadingTimer);
+    } else {
+      clearTimeout(themeFadingTimer);
+    }
+    themeFadingTimer = null;
+  }
+  if (typeof document !== "undefined") {
+    delete document.documentElement.dataset.themeFading;
+  }
+}
+
+export function __resetThemeTransitionStateForTests(): void {
+  clearThemeFading();
+  activeThemeTransitionSeq = 0;
+  activeThemeVt = null;
+  if (typeof document !== "undefined") {
+    delete document.documentElement.dataset.themeTransition;
+    delete document.documentElement.dataset.themeFading;
+  }
+}
+
 export type SiteThemePreference = "auto" | "light" | "dark";
 export type ResolvedSiteTheme = "light" | "dark";
 export type ThemeResolutionSource = "manual" | "system" | "time";
@@ -150,6 +196,149 @@ export function applySiteThemeToDocument(
   }
 
   return resolution;
+}
+
+export function applySiteThemeWithTransition(
+  preference: SiteThemePreference,
+  origin?: ThemeTransitionOrigin,
+  onApply?: (resolution: ThemeResolution) => void,
+): ThemeResolution {
+  const nextResolution = getClientThemeResolution(preference);
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    onApply?.(nextResolution);
+    return nextResolution;
+  }
+
+  const root = document.documentElement;
+  activeThemeTransitionSeq += 1;
+  const seq = activeThemeTransitionSeq;
+
+  if (activeThemeVt) {
+    const prevVt = activeThemeVt;
+    activeThemeVt = null;
+    try {
+      prevVt.skipTransition?.();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const domResolution = getClientThemeResolution(readSiteThemeFromDom());
+  const effectiveChanged = domResolution.resolved !== nextResolution.resolved;
+  const reducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const routeVtActive = root.dataset.vtActive === "1";
+
+  let applied = false;
+  let resultResolution = nextResolution;
+  const applyNow = (): ThemeResolution => {
+    applied = true;
+    const res = applySiteThemeToDocument(preference);
+    resultResolution = res;
+    onApply?.(res);
+    return res;
+  };
+
+  if (!effectiveChanged || reducedMotion || routeVtActive) {
+    if (typeof root.dataset.themeTransition !== "undefined") {
+      delete root.dataset.themeTransition;
+    }
+    clearThemeFading();
+    return applyNow();
+  }
+
+  const vw = window.innerWidth || 0;
+  const vh = window.innerHeight || 0;
+  const x =
+    origin && Number.isFinite(origin.x) ? origin.x : Math.max(0, vw - 48);
+  const y = origin && Number.isFinite(origin.y) ? origin.y : 28;
+  const endRadius = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y));
+
+  const doc = document as Document & {
+    startViewTransition?: StartViewTransitionFn;
+  };
+  const startVT =
+    typeof doc.startViewTransition === "function"
+      ? doc.startViewTransition.bind(doc)
+      : undefined;
+
+  if (typeof startVT === "function") {
+    clearThemeFading();
+    root.dataset.themeTransition = "1";
+
+    let vt: ViewTransitionLike | undefined;
+    try {
+      vt = startVT(() => {
+        if (activeThemeTransitionSeq !== seq) return;
+        applyNow();
+      });
+    } catch {
+      if (activeThemeTransitionSeq === seq) {
+        delete root.dataset.themeTransition;
+        if (!applied) return applyNow();
+      }
+      return resultResolution;
+    }
+
+    if (activeThemeTransitionSeq !== seq) {
+      try {
+        vt?.skipTransition?.();
+      } catch {
+        /* ignore */
+      }
+      return resultResolution;
+    }
+    activeThemeVt = vt ?? null;
+
+    if (vt?.ready && typeof vt.ready.then === "function") {
+      vt.ready
+        .then(() => {
+          if (activeThemeTransitionSeq !== seq) return;
+          if (typeof root.animate !== "function") return;
+          try {
+            root.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                ],
+              },
+              {
+                duration: THEME_TRANSITION_MS,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                pseudoElement: "::view-transition-new(root)",
+              },
+            );
+          } catch {
+            /* browsers without pseudoElement WAAPI support still complete VT cleanly */
+          }
+        })
+        .catch(() => {});
+    }
+
+    const cleanup = () => {
+      if (activeThemeVt === vt) activeThemeVt = null;
+      if (activeThemeTransitionSeq === seq) {
+        delete root.dataset.themeTransition;
+      }
+    };
+    if (vt?.finished && typeof vt.finished.then === "function") {
+      vt.finished.then(cleanup, cleanup);
+    } else {
+      cleanup();
+    }
+    return resultResolution;
+  }
+
+  clearThemeFading();
+  root.dataset.themeFading = "1";
+  const result = applyNow();
+  themeFadingTimer = window.setTimeout(() => {
+    themeFadingTimer = null;
+    delete root.dataset.themeFading;
+  }, THEME_FADING_MS);
+  return result;
 }
 
 export function persistSiteThemePreference(

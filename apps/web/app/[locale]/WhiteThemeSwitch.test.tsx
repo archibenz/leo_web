@@ -1,14 +1,84 @@
-import {afterEach, beforeEach, describe, expect, it} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, render, screen} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {NextIntlClientProvider} from "next-intl";
 import WhiteThemeSwitch from "./WhiteThemeSwitch";
 import {SiteThemeProvider} from "../../components/theme/SiteThemeProvider";
-import {SITE_THEME_COOKIE, SITE_THEME_SYNC_KEY} from "../../lib/theme/siteTheme";
+import {
+  SITE_THEME_COOKIE,
+  SITE_THEME_SYNC_KEY,
+  type SiteThemePreference,
+  type ThemeTransitionOrigin,
+} from "../../lib/theme/siteTheme";
 import ru from "../../messages/ru.json";
+
+const {setPreferenceSpy} = vi.hoisted(() => ({
+  setPreferenceSpy: vi.fn<
+    (next: SiteThemePreference, origin?: ThemeTransitionOrigin) => void
+  >(),
+}));
+
+vi.mock("../../components/theme/SiteThemeProvider", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../../components/theme/SiteThemeProvider")
+    >();
+  return {
+    ...actual,
+    useSiteTheme: () => {
+      const value = actual.useSiteTheme();
+      return {
+        ...value,
+        setPreference: (
+          next: SiteThemePreference,
+          origin?: ThemeTransitionOrigin,
+        ) => {
+          setPreferenceSpy(next, origin);
+          value.setPreference(next, origin);
+        },
+      };
+    },
+  };
+});
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key: string) => store.get(key) ?? null,
+    key: (index: number) => Array.from(store.keys())[index] ?? null,
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      store.set(key, String(value));
+    },
+  };
+}
+
+function mockRect(el: Element, rect: {left: number; top: number; width: number; height: number}) {
+  vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+    x: rect.left,
+    y: rect.top,
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    right: rect.left + rect.width,
+    bottom: rect.top + rect.height,
+    toJSON: () => ({}),
+  });
+}
 
 describe("WhiteThemeSwitch", () => {
   beforeEach(() => {
+    setPreferenceSpy.mockClear();
+    if (typeof window.localStorage?.clear !== "function") {
+      vi.stubGlobal("localStorage", createMemoryStorage());
+    }
     document.cookie = `${SITE_THEME_COOKIE}=; Path=/; Max-Age=0`;
     window.localStorage.clear();
     delete document.documentElement.dataset.theme;
@@ -21,6 +91,8 @@ describe("WhiteThemeSwitch", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.head.querySelectorAll("meta[name=\"color-scheme\"], meta[name=\"theme-color\"]").forEach((el) => el.remove());
   });
 
@@ -148,5 +220,68 @@ describe("WhiteThemeSwitch", () => {
     expect(screen.getByRole("radio", {name: "Тёмная"})).toHaveAttribute("aria-checked", "true");
     expect(third.container.querySelector<HTMLElement>(".wv-theme-thumb")?.style.transform).toBe("translateX(200%)");
     expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("passes clicked button center coordinates from getBoundingClientRect in footer and account variants", async () => {
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="ru" messages={ru as never}>
+        <SiteThemeProvider initialPreference="light">
+          <WhiteThemeSwitch variant="footer" />
+          <WhiteThemeSwitch variant="account" />
+        </SiteThemeProvider>
+      </NextIntlClientProvider>,
+    );
+
+    const footerDarkBtn = screen.getAllByRole("radio", {name: "Тёмная"})[0]!;
+    const accountAutoBtn = screen.getAllByRole("radio", {name: "Авто"})[1]!;
+
+    mockRect(footerDarkBtn, {left: 100, top: 200, width: 44, height: 28});
+    mockRect(accountAutoBtn, {left: 320, top: 410, width: 90, height: 40});
+
+    await user.click(footerDarkBtn);
+    expect(setPreferenceSpy).toHaveBeenLastCalledWith("dark", {x: 122, y: 214});
+
+    await user.click(accountAutoBtn);
+    expect(setPreferenceSpy).toHaveBeenLastCalledWith("auto", {x: 365, y: 430});
+  });
+
+  it("passes target button center coordinates on ArrowRight keyboard navigation", async () => {
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="ru" messages={ru as never}>
+        <SiteThemeProvider initialPreference="light">
+          <WhiteThemeSwitch variant="footer" />
+        </SiteThemeProvider>
+      </NextIntlClientProvider>,
+    );
+
+    const lightBtn = screen.getByRole("radio", {name: "Светлая"});
+    const autoBtn = screen.getByRole("radio", {name: "Авто"});
+    mockRect(autoBtn, {left: 240, top: 500, width: 44, height: 28});
+
+    lightBtn.focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(autoBtn).toHaveFocus();
+    expect(setPreferenceSpy).toHaveBeenLastCalledWith("auto", {x: 262, y: 514});
+  });
+
+  it("omits custom origin when getBoundingClientRect is zero-sized", async () => {
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="ru" messages={ru as never}>
+        <SiteThemeProvider initialPreference="light">
+          <WhiteThemeSwitch variant="footer" />
+        </SiteThemeProvider>
+      </NextIntlClientProvider>,
+    );
+
+    const darkBtn = screen.getByRole("radio", {name: "Тёмная"});
+    mockRect(darkBtn, {left: 0, top: 0, width: 0, height: 0});
+
+    await user.click(darkBtn);
+
+    expect(setPreferenceSpy).toHaveBeenLastCalledWith("dark", undefined);
   });
 });
