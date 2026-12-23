@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useSyncExternalStore} from 'react';
 import {trackSiteEvent} from '../lib/siteEvents';
 
 // Variant 2 "White" — client-only bag, backed by localStorage. The storefront
@@ -32,9 +32,33 @@ export type WhiteBagItem = {
 
 const lineId = (key: number, size: string, colorEn: string) => `${key}-${size}-${colorEn}`;
 
+type BagSnapshot = {
+  readonly ready: boolean;
+  readonly items: readonly WhiteBagItem[];
+};
+const EMPTY_ITEMS: readonly WhiteBagItem[] = Object.freeze([]);
+const SERVER_SNAPSHOT: BagSnapshot = Object.freeze({ready: false, items: EMPTY_ITEMS});
+
 let items: WhiteBagItem[] = [];
 let loaded = false;
-const listeners = new Set<(_next: readonly WhiteBagItem[]) => void>();
+let hydrated = false;
+let clientSnapshot: BagSnapshot = SERVER_SNAPSHOT;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  clientSnapshot = {ready: hydrated, items: [...items]};
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const getClientSnapshot = () => clientSnapshot;
+const getServerSnapshot = () => SERVER_SNAPSHOT;
 
 // A separate channel for "this just went in", so the confirmation popup fires
 // from the store rather than from each call site. The bag is filled from the
@@ -111,8 +135,7 @@ function persist(): void {
   } catch {
     /* storage unavailable — keep in-memory only */
   }
-  const snapshot = [...items];
-  for (const listener of listeners) listener(snapshot);
+  emit();
 }
 
 // Re-read the bag from localStorage and broadcast — used when another tab
@@ -124,8 +147,8 @@ function syncFromStorage(): void {
   } catch {
     items = [];
   }
-  const snapshot = [...items];
-  for (const listener of listeners) listener(snapshot);
+  loaded = true;
+  emit();
 }
 
 // Bind the cross-tab listener once for the page lifetime (key===null on clear).
@@ -176,26 +199,31 @@ export function removeFromWhiteBag(id: string): void {
   persist();
 }
 
+export function __resetWhiteBagForTests(): void {
+  items = [];
+  loaded = false;
+  hydrated = false;
+  clientSnapshot = SERVER_SNAPSHOT;
+  listeners.clear();
+  addListeners.clear();
+}
+
 export function useWhiteBag() {
-  const [ready, setReady] = useState(false);
-  const [snapshot, setSnapshot] = useState<readonly WhiteBagItem[]>([]);
+  const snapshot = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    load();
     ensureStorageSync();
-    setSnapshot([...items]);
-    setReady(true);
-    const listener = (next: readonly WhiteBagItem[]) => setSnapshot(next);
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
+    if (!hydrated || !loaded) {
+      load();
+      hydrated = true;
+      emit();
+    }
   }, []);
 
   return {
-    ready,
-    items: snapshot,
-    count: snapshot.reduce((sum, i) => sum + i.qty, 0),
+    ready: snapshot.ready,
+    items: snapshot.items,
+    count: snapshot.items.reduce((sum, i) => sum + i.qty, 0),
     add: addToWhiteBag,
     setQty: setWhiteBagQty,
     remove: removeFromWhiteBag,

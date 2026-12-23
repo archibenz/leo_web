@@ -15,6 +15,7 @@ vi.mock('next-intl', () => ({
 afterEach(() => {
   cleanup();
   document.body.style.overflow = '';
+  delete document.documentElement.dataset.drawerOpen;
 });
 
 describe('WhiteMobileMenu drawer', () => {
@@ -97,5 +98,48 @@ describe('WhiteMobileMenu drawer', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('pins the dialog without transform, slides the surface, morphs wv-burger, and syncs drawerOpen', async () => {
+    render(<WhiteMobileMenu locale="ru" />);
+    const trigger = screen.getByRole('button', {name: 'openMenu'});
+    expect(trigger.querySelector('.wv-burger')).toHaveAttribute('data-open', 'false');
+    expect(document.documentElement.dataset.drawerOpen).toBeUndefined();
+
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', {name: 'menu'});
+    const scrim = document.querySelector('[aria-hidden="true"].fixed');
+    const surface = dialog.querySelector('[data-drawer-surface]') as HTMLElement;
+    const dialogBurger = dialog.querySelector('.wv-burger');
+
+    expect(scrim).not.toBeNull();
+    expect(scrim!.className).not.toContain('pointer-events-none');
+    expect(dialog.className).not.toContain('pointer-events-none');
+    expect(dialog.style.transform).toBe('');
+    expect(surface).not.toBeNull();
+    expect(surface.style.transform).toBe('translate3d(-100%, 0, 0)');
+    expect(dialogBurger).toHaveAttribute('data-open', 'false');
+    expect(trigger.className).toContain('opacity-0');
+    expect(trigger.className).toContain('pointer-events-none');
+    expect(document.documentElement.dataset.drawerOpen).toBe('1');
+
+    await waitFor(() => expect(dialog).toHaveAttribute('data-drawer-state', 'open'));
+    expect(scrim!.className).not.toContain('pointer-events-none');
+    expect(dialog.className).not.toContain('pointer-events-none');
+    expect(dialog.style.transform).toBe('');
+    expect(surface.style.transform).toBe('translate3d(0, 0, 0)');
+    expect(dialogBurger).toHaveAttribute('data-open', 'true');
+
+    fireEvent.click(within(dialog).getByRole('button', {name: 'close'}));
+    expect(dialog).toHaveAttribute('data-drawer-state', 'closing');
+    expect(scrim!.className).toContain('pointer-events-none');
+    expect(dialog.className).toContain('pointer-events-none');
+    expect(surface.style.transform).toBe('translate3d(-100%, 0, 0)');
+    expect(dialogBurger).toHaveAttribute('data-open', 'false');
+    expect(document.documentElement.dataset.drawerOpen).toBe('1');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), {timeout: 1500});
+    expect(document.documentElement.dataset.drawerOpen).toBeUndefined();
+    expect(trigger.querySelector('.wv-burger')).toHaveAttribute('data-open', 'false');
   });
 });

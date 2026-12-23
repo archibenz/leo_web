@@ -3,8 +3,8 @@ import {act, cleanup, render, screen} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import WhiteAccountShowcase from '../../app/[locale]/(shop)/account/WhiteAccountShowcase';
 import EditCareGuidePage from '../../app/[locale]/(admin)/admin/care/[id]/page';
-import {useWhiteBag} from '../../hooks/useWhiteBag';
-import {useWhiteFavourites} from '../../hooks/useWhiteFavourites';
+import {__resetWhiteBagForTests, useWhiteBag} from '../../hooks/useWhiteBag';
+import {__resetWhiteFavouritesForTests, useWhiteFavourites} from '../../hooks/useWhiteFavourites';
 
 const fixture = vi.hoisted(() => ({
   ready: false,
@@ -27,6 +27,8 @@ vi.mock('../../app/[locale]/WhiteFloatingPaths', () => ({default: () => null}));
 vi.mock('../admin/CareGuideForm', () => ({default: () => <p>Care editor ready</p>}));
 
 beforeEach(() => {
+  __resetWhiteBagForTests();
+  __resetWhiteFavouritesForTests();
   fixture.ready = false;
   fixture.authError = false;
   fixture.loading.mockClear();

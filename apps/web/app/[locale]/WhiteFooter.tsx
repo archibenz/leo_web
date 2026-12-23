@@ -124,7 +124,7 @@ export default function WhiteFooter({locale, socials}: {locale: string; socials:
           renders; the popup itself is fixed, so its place in the DOM does not
           matter. */}
       <WhiteBagPopup locale={locale} />
-      <footer className="border-t" style={{borderColor: HAIR, background: FOOT}}>
+      <footer data-white-footer="" className="border-t" style={{borderColor: HAIR, background: FOOT}}>
       <div className="mx-auto max-w-[1400px] px-6 sm:px-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-6 py-7 sm:grid-cols-3 sm:gap-10 sm:py-16 lg:grid-cols-5">
           <div className="col-span-2 sm:col-span-3 lg:col-span-2 lg:pr-12">

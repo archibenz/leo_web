@@ -1,4 +1,12 @@
-.panel.panel { padding-bottom: 0; }
+.panel.panel { padding-bottom: 0; background: transparent; }
+.surface {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--wv-bg, #fff);
+}
 /* The close control stays outside the one scrolling area at every height. */
 .rail { display: block; flex: none; }
 .scroller { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }

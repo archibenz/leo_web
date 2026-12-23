@@ -43,9 +43,16 @@ export function useMountTransition(
   useEffect(() => {
     if (isOpen) {
       setExiting(false);
-      // Paint the "from" state first, then flip so the enter transition runs.
-      const raf = window.requestAnimationFrame(() => setEntered(true));
-      return () => window.cancelAnimationFrame(raf);
+      // Paint the "from" state first, then wait a second frame so the initial
+      // pose is committed before the enter transition runs.
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => setEntered(true));
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        if (raf2) window.cancelAnimationFrame(raf2);
+      };
     }
     // Drop `entered` a commit after the close render: the node paints its open
     // pose once more, then transitions to the exit pose instead of snapping.

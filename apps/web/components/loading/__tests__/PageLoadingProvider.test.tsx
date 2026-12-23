@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageContentReady, PageLoadingError, PageLoadingProvider, usePageLoading } from '../PageLoadingProvider';
 import { useLoadingRouter } from '../useLoadingRouter';
+import ShopTemplate from '../../../app/[locale]/(shop)/template';
 
 vi.mock('next-intl', () => ({ useTranslations: () => () => 'Загрузка...' }));
 const navigation = vi.hoisted(() => ({
@@ -18,7 +19,16 @@ vi.mock('next/navigation', () => ({
 function Pending({ pending }: { pending: boolean }) { usePageLoading(pending); return <div>Content</div>; }
 function Controls() {
   const router = useLoadingRouter();
-  return <><button onClick={() => router.push('/ru/account')}>Navigate</button><button onClick={() => router.refresh()}>Refresh</button></>;
+  return (
+    <>
+      <button onClick={() => router.push('/ru/account')}>Navigate</button>
+      <button onClick={() => router.push('/ru/product/silk-dress')}>To Product</button>
+      <button onClick={() => router.push('/ru/shop')}>To Shop</button>
+      <button onClick={() => router.push('/ru/shop?cat=dresses')}>Filter Shop</button>
+      <button onClick={() => router.push('/ru/admin')}>To Admin</button>
+      <button onClick={() => router.refresh()}>Refresh</button>
+    </>
+  );
 }
 function View({ pending = false, version = 0, ready = true, error = false }) {
   return <PageLoadingProvider><Controls />{error ? <><PageLoadingError /><div>Could not load</div></> : ready ? <PageContentReady><Pending key={version} pending={pending} /></PageContentReady> : null}</PageLoadingProvider>;
@@ -26,8 +36,70 @@ function View({ pending = false, version = 0, ready = true, error = false }) {
 const bar = () => document.querySelector('[data-page-loading]');
 async function flush() { await act(async () => { await Promise.resolve(); }); }
 
-beforeEach(() => { navigation.pathname = '/ru'; navigation.search = ''; vi.clearAllMocks(); window.history.replaceState({}, '', '/ru'); });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+const originalStartViewTransition = (document as Document & { startViewTransition?: unknown }).startViewTransition;
+const originalMatchMedia = window.matchMedia;
+
+function setStartViewTransition(impl: unknown) {
+  Object.defineProperty(document, 'startViewTransition', {
+    configurable: true,
+    writable: true,
+    value: impl,
+  });
+}
+
+function restoreStartViewTransition() {
+  if (originalStartViewTransition === undefined) {
+    delete (document as { startViewTransition?: unknown }).startViewTransition;
+  } else {
+    setStartViewTransition(originalStartViewTransition);
+  }
+}
+
+function setReducedMotion(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)' ? matches : false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
+beforeEach(() => {
+  navigation.pathname = '/ru';
+  navigation.search = '';
+  vi.clearAllMocks();
+  window.history.replaceState({}, '', '/ru');
+  delete document.documentElement.dataset.navDirection;
+  delete document.documentElement.dataset.vtActive;
+  delete document.documentElement.dataset.drawerOpen;
+  restoreStartViewTransition();
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: originalMatchMedia,
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  delete document.documentElement.dataset.navDirection;
+  delete document.documentElement.dataset.vtActive;
+  delete document.documentElement.dataset.drawerOpen;
+  restoreStartViewTransition();
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: originalMatchMedia,
+  });
+});
 
 describe('PageLoadingProvider', () => {
   it('preserves router argument arity and optional navigation settings', () => {
@@ -172,5 +244,391 @@ describe('PageLoadingProvider', () => {
     view.rerender(<View error />);
     await flush();
     expect(bar()).toHaveAttribute('data-state', 'aborted');
+  });
+
+  it('activates View Transition with direction and clears attributes when finished', async () => {
+    let resolveFinished!: () => void;
+    let updatePromise: void | Promise<void> = undefined;
+    const skipTransition = vi.fn();
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      updatePromise = cb();
+      return {
+        finished: new Promise<void>((resolve) => {
+          resolveFinished = resolve;
+        }),
+        skipTransition,
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    const view = render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+
+    expect(startViewTransition).toHaveBeenCalledOnce();
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+    expect(bar()).toHaveAttribute('data-state', 'loading');
+
+    navigation.pathname = '/ru/account';
+    window.history.replaceState({}, '', '/ru/account');
+    view.rerender(<View version={1} />);
+    await flush();
+    await act(async () => { await updatePromise; });
+
+    expect(bar()).toHaveAttribute('data-state', 'complete');
+    expect(skipTransition).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveFinished();
+      await Promise.resolve();
+    });
+
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+  });
+
+  it('sets drill-in and drill-back directions for product routes', async () => {
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => ({
+      finished: Promise.resolve(cb()),
+      skipTransition: vi.fn(),
+    }));
+    setStartViewTransition(startViewTransition);
+    navigation.pathname = '/ru/shop';
+    window.history.replaceState({}, '', '/ru/shop');
+
+    const view = render(<View />);
+    fireEvent.click(screen.getByText('To Product'));
+    expect(document.documentElement.dataset.navDirection).toBe('drill-in');
+    navigation.pathname = '/ru/product/silk-dress';
+    window.history.replaceState({}, '', '/ru/product/silk-dress');
+    view.rerender(<View version={1} />);
+    await flush();
+
+    fireEvent.click(screen.getByText('To Shop'));
+    expect(document.documentElement.dataset.navDirection).toBe('drill-back');
+    expect(startViewTransition).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips View Transition on query-only navigation and clears direction after 420ms', async () => {
+    vi.useFakeTimers();
+    const startViewTransition = vi.fn();
+    setStartViewTransition(startViewTransition);
+    navigation.pathname = '/ru/shop';
+    window.history.replaceState({}, '', '/ru/shop');
+
+    render(<View />);
+    fireEvent.click(screen.getByText('Filter Shop'));
+
+    expect(startViewTransition).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+    expect(document.documentElement.dataset.navDirection).toBe('fade');
+    expect(bar()).toHaveAttribute('data-state', 'loading');
+
+    await act(async () => { vi.advanceTimersByTime(419); });
+    expect(document.documentElement.dataset.navDirection).toBe('fade');
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+  });
+
+  it('skips View Transition for admin routes, reduced motion, and open drawers', () => {
+    const startViewTransition = vi.fn();
+    setStartViewTransition(startViewTransition);
+
+    const view = render(<View />);
+    fireEvent.click(screen.getByText('To Admin'));
+    expect(startViewTransition).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.navDirection).toBe('fade');
+
+    setReducedMotion(true);
+    fireEvent.click(screen.getByText('Navigate'));
+    expect(startViewTransition).not.toHaveBeenCalled();
+
+    setReducedMotion(false);
+    document.documentElement.dataset.drawerOpen = '1';
+    fireEvent.click(screen.getByText('To Shop'));
+    expect(startViewTransition).not.toHaveBeenCalled();
+
+    view.unmount();
+  });
+
+  it('caps View Transition at 420ms without aborting the loading indicator', async () => {
+    vi.useFakeTimers();
+    let updatePromise: void | Promise<void> = undefined;
+    let updateResolved = false;
+    const skipTransition = vi.fn();
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      updatePromise = Promise.resolve(cb()).then(() => { updateResolved = true; });
+      return {
+        finished: new Promise<void>(() => {}),
+        skipTransition,
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+    await act(async () => { vi.advanceTimersByTime(419); });
+    expect(skipTransition).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+      await updatePromise;
+    });
+
+    expect(skipTransition).toHaveBeenCalledOnce();
+    expect(updateResolved).toBe(true);
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+    expect(bar()).toHaveAttribute('data-state', 'loading');
+
+    await act(async () => { vi.advanceTimersByTime(420); });
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+  });
+
+  it('falls back gracefully if startViewTransition throws synchronously', () => {
+    const startViewTransition = vi.fn(() => {
+      throw new Error('Document hidden');
+    });
+    setStartViewTransition(startViewTransition);
+
+    render(<View />);
+    expect(() => fireEvent.click(screen.getByText('Navigate'))).not.toThrow();
+    expect(navigation.router.push).toHaveBeenCalledWith('/ru/account');
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+    expect(bar()).toHaveAttribute('data-state', 'loading');
+  });
+
+  it('does not let an older finished transition clear a newer overlapping navigation', async () => {
+    const resolvers: Array<() => void> = [];
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      void cb();
+      return {
+        finished: new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        }),
+        skipTransition: vi.fn(),
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+
+    navigation.pathname = '/ru/account';
+    window.history.replaceState({}, '', '/ru/account');
+    fireEvent.click(screen.getByText('To Shop'));
+    expect(document.documentElement.dataset.navDirection).toBe('backward');
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+
+    await act(async () => {
+      resolvers[0]!();
+      await Promise.resolve();
+    });
+
+    expect(document.documentElement.dataset.navDirection).toBe('backward');
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+
+    await act(async () => {
+      resolvers[1]!();
+      await Promise.resolve();
+    });
+
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+  });
+
+  it('handles rejected finished promises without unhandled rejection and clears attributes', async () => {
+    let rejectFinished!: (reason?: unknown) => void;
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      void cb();
+      return {
+        finished: new Promise<void>((_, reject) => {
+          rejectFinished = reject;
+        }),
+        skipTransition: vi.fn(),
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+
+    await act(async () => {
+      rejectFinished(new Error('AbortError'));
+      await Promise.resolve();
+    });
+
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+  });
+
+  it('sets popstate direction without invoking startViewTransition and clears after 420ms', async () => {
+    vi.useFakeTimers();
+    const startViewTransition = vi.fn();
+    setStartViewTransition(startViewTransition);
+    navigation.pathname = '/ru/product/a';
+    window.history.replaceState({}, '', '/ru/product/a');
+
+    render(<View />);
+    window.history.pushState({}, '', '/ru/product/b');
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')));
+
+    expect(startViewTransition).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.navDirection).toBe('drill-back');
+    expect(bar()).toHaveAttribute('data-state', 'loading');
+
+    await act(async () => { vi.advanceTimersByTime(420); });
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+  });
+
+  it('cleans up transition attributes and timers on unmount', () => {
+    vi.useFakeTimers();
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      void cb();
+      return {
+        finished: new Promise<void>(() => {}),
+        skipTransition: vi.fn(),
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    const view = render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+
+    view.unmount();
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+  });
+
+  it('ShopTemplate omits .page-enter when mounted during an active VT even after data-vt-active clears', () => {
+    const plain = render(
+      <PageLoadingProvider>
+        <ShopTemplate><div>Plain</div></ShopTemplate>
+      </PageLoadingProvider>,
+    );
+    expect(plain.container.querySelector('.page-enter')).not.toBeNull();
+    plain.unmount();
+
+    document.documentElement.dataset.vtActive = '1';
+    const duringVt = render(
+      <PageLoadingProvider>
+        <ShopTemplate><div>During VT</div></ShopTemplate>
+      </PageLoadingProvider>,
+    );
+    expect(duringVt.container.querySelector('.page-enter')).toBeNull();
+
+    act(() => {
+      delete document.documentElement.dataset.vtActive;
+    });
+    duringVt.rerender(
+      <PageLoadingProvider>
+        <ShopTemplate><div>After VT</div></ShopTemplate>
+      </PageLoadingProvider>,
+    );
+    expect(duringVt.container.querySelector('.page-enter')).toBeNull();
+  });
+
+  it('keeps data-nav-direction until DIRECTION_CLEAR_MS when VT cap skipTransition rejects vt.finished', async () => {
+    vi.useFakeTimers();
+    let rejectFinished!: (reason?: unknown) => void;
+    const skipTransition = vi.fn(() => {
+      rejectFinished(new DOMException('Skipped', 'AbortError'));
+    });
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      void cb();
+      return {
+        finished: new Promise<void>((_, reject) => {
+          rejectFinished = reject;
+        }),
+        skipTransition,
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+    expect(document.documentElement.dataset.vtActive).toBe('1');
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+
+    await act(async () => {
+      vi.advanceTimersByTime(420);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(skipTransition).toHaveBeenCalledOnce();
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+
+    await act(async () => {
+      vi.advanceTimersByTime(419);
+      await Promise.resolve();
+    });
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(document.documentElement.dataset.navDirection).toBeUndefined();
+  });
+
+  it.each([
+    {label: 'non-VT admin navigation', button: 'To Admin'},
+    {label: 'non-VT query navigation', button: 'Filter Shop'},
+  ])('skips an in-flight VT when superseded by $label', ({button}) => {
+    const skipTransition = vi.fn();
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      void cb();
+      return {
+        finished: new Promise<void>(() => {}),
+        skipTransition,
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+    expect(skipTransition).not.toHaveBeenCalled();
+
+    if (button === 'Filter Shop') {
+      window.history.replaceState({}, '', '/ru/shop');
+    }
+    fireEvent.click(screen.getByText(button));
+    expect(skipTransition).toHaveBeenCalledOnce();
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+  });
+
+  it('skips an in-flight VT when superseded by popstate or unmount', () => {
+    const skipForPop = vi.fn();
+    const skipForUnmount = vi.fn();
+    let skipImpl = skipForPop;
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      void cb();
+      return {
+        finished: new Promise<void>(() => {}),
+        skipTransition: skipImpl,
+      };
+    });
+    setStartViewTransition(startViewTransition);
+
+    const view = render(<View />);
+    fireEvent.click(screen.getByText('Navigate'));
+    window.history.pushState({}, '', '/ru/account');
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    expect(skipForPop).toHaveBeenCalledOnce();
+    expect(document.documentElement.dataset.vtActive).toBeUndefined();
+
+    skipImpl = skipForUnmount;
+    fireEvent.click(screen.getByText('To Shop'));
+    expect(skipForUnmount).not.toHaveBeenCalled();
+    view.unmount();
+    expect(skipForUnmount).toHaveBeenCalledOnce();
   });
 });
