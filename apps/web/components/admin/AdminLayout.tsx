@@ -21,13 +21,21 @@ import {AppShell} from './shell/app-shell';
 // экраном виден РАЗДЕЛ, а не список разделов. У блока это устроено иначе, чем
 // у нас раньше (панель уезжает в выдвижную шторку, а не сворачивается тумблером),
 // но само требование то же — см. components/admin/__tests__/AdminLayout.test.tsx.
-export default function AdminLayout({children}: {children: React.ReactNode}) {
+export default function AdminLayout({
+  children,
+  defaultOpen,
+}: {
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) {
   const pathname = usePathname() || '/';
   const locale = pathname.split('/')[1] || 'ru';
 
   return (
     <AdminGuard>
-      <AppShell locale={locale}>{children}</AppShell>
+      <AppShell locale={locale} defaultOpen={defaultOpen}>
+        {children}
+      </AppShell>
     </AdminGuard>
   );
 }

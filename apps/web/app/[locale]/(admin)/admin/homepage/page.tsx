@@ -23,6 +23,7 @@ import {
 import {Panel, PanelEmpty} from '../../../../../components/admin/dashboard/panel';
 import {Notice} from '../../../../../components/admin/list/notice';
 import {FormActions} from '../../../../../components/admin/form/field';
+import {StorefrontSectionNav} from '@/components/ui/section-subnav';
 
 type Product = {
   id: string;
@@ -154,6 +155,8 @@ export default function AdminHomepagePage() {
       <h1 className="font-display text-[clamp(24px,2.4vw,32px)] leading-none">
         {t('homepageSettings')}
       </h1>
+
+      <StorefrontSectionNav locale={locale} current="homepage" />
 
       {/* Эти настройки на белую витрину не попадают: читавший их
           /api/catalog/homepage звал лишь архивный код старой темы, и 25.09

@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {useTranslations} from 'next-intl';
+import {useTranslations, useLocale} from 'next-intl';
 import {PageSkeleton} from '@/components/loading/PageSkeleton';
 import {usePageLoading} from '@/components/loading/PageLoadingProvider';
 import {apiFetch} from '../../../../../lib/api';
@@ -12,6 +12,7 @@ import {Input} from '../../../../../components/ui/input';
 import {Label} from '../../../../../components/ui/label';
 import {Panel} from '../../../../../components/admin/dashboard/panel';
 import {Notice} from '../../../../../components/admin/list/notice';
+import {StorefrontSectionNav} from '@/components/ui/section-subnav';
 import {useIsDesktop} from '../../../../../components/editor/useIsDesktop';
 import {SOCIAL_LABELS, type SocialNetwork} from '../../../../../lib/site/socials';
 
@@ -29,6 +30,7 @@ type Row = {network: SocialNetwork; href: string; shown: boolean};
 export default function AdminSocialsPage() {
   const t = useTranslations('admin.socials');
   const ui = useTranslations('admin.ui');
+  const locale = useLocale();
   const desktop = useIsDesktop();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -73,6 +75,7 @@ export default function AdminSocialsPage() {
   return (
     <div className="*:mb-6 last:*:mb-0 pb-20">
       <h1 className="font-display text-[clamp(24px,2.4vw,32px)] leading-none">{t('title')}</h1>
+      <StorefrontSectionNav locale={locale} current="socials" />
       <Notice>{t('intro')}</Notice>
       {!desktop && <Notice>{t('desktopOnly')}</Notice>}
 

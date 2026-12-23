@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import type {ReactNode} from 'react';
+import {cookies} from 'next/headers';
 import {NextIntlClientProvider} from 'next-intl';
 import {getMessages} from 'next-intl/server';
 import {AuthProvider} from '../../../contexts';
@@ -7,6 +8,7 @@ import Toaster from '../../../components/Toaster';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import DesktopOnlyStub from '../../../components/admin/DesktopOnlyStub';
 import {pickAdminMessages} from '../../../lib/clientMessages';
+import {resolveInitialSidebarOpen, SIDEBAR_COOKIE_NAME} from '@/lib/nav/sidebar-layout';
 
 export const metadata: Metadata = {
   robots: {index: false, follow: false},
@@ -54,14 +56,15 @@ export default async function AdminRouteLayout({
   children: ReactNode;
   params: Promise<{locale: string}>;
 }) {
-  const [{locale}, messages] = await Promise.all([params, getMessages()]);
+  const [{locale}, messages, cookieStore] = await Promise.all([params, getMessages(), cookies()]);
+  const initialSidebarOpen = resolveInitialSidebarOpen(cookieStore.get(SIDEBAR_COOKIE_NAME)?.value);
   return (
     <div data-admin-shell="" className="contents">
       <NextIntlClientProvider locale={locale} messages={pickAdminMessages(messages)}>
         <DesktopOnlyStub />
         <div data-admin-desktop="" className="hidden lg:contents">
           <AuthProvider>
-            <AdminLayout>{children}</AdminLayout>
+            <AdminLayout defaultOpen={initialSidebarOpen}>{children}</AdminLayout>
             <Toaster />
           </AuthProvider>
         </div>

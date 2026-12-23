@@ -123,4 +123,17 @@ describe('admin site texts', () => {
     expect(screen.queryByRole('button', {name: 'Вернуть как было'})).toBeNull();
     expect(screen.getByText(ruMessages.admin.texts.desktopOnly)).toBeInTheDocument();
   });
+
+  it('renders StorefrontSectionNav with Тексты marked as current', async () => {
+    setViewport(1280);
+    const {container} = renderPage();
+    await waitFor(byId<HTMLInputElement>(container, ru('white.sets.title')));
+
+    const activeTab = screen.getByRole('link', {name: 'Тексты'});
+    expect(activeTab).toHaveAttribute('href', '/ru/admin/texts');
+    expect(activeTab).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', {name: 'Главная'})).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', {name: 'Уход'})).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', {name: 'Соцсети'})).not.toHaveAttribute('aria-current');
+  });
 });

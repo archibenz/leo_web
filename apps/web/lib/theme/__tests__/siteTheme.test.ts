@@ -1,4 +1,11 @@
+import {createElement, type ComponentProps, type ComponentType, type ReactNode} from "react";
+import {act, cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {
+  SiteThemeProvider,
+  useSiteTheme,
+  type SiteThemeContextValue,
+} from "../../../components/theme/SiteThemeProvider";
 import {
   DEFAULT_SITE_THEME,
   SITE_THEME_COOKIE,
@@ -9,10 +16,12 @@ import {
   __resetThemeTransitionStateForTests,
   applySiteThemeToDocument,
   applySiteThemeWithTransition,
+  getClientThemeResolution,
   isNightHour,
   parseSiteThemeCookie,
   parseSiteThemePreference,
   persistSiteThemePreference,
+  readPersistedSiteTheme,
   readSiteThemeFromDom,
   resolveEffectiveTheme,
   supportsSystemColorScheme,
@@ -171,10 +180,17 @@ describe("siteTheme resolution & persistence", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 8, 22, 30, 0));
 
-    // Stock light stays light even at night
+    // Unpersisted stock light leaves data-theme absent even at night
+    const unpersistedRes = applySiteThemeToDocument("light", {explicit: false});
+    expect(unpersistedRes).toEqual({resolved: "light", source: "manual"});
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.themeTime).toBeUndefined();
+    expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
+
+    // Explicit manual light sets data-theme="light" and stays light even at night
     const lightRes = applySiteThemeToDocument("light");
     expect(lightRes).toEqual({resolved: "light", source: "manual"});
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("light");
     expect(document.documentElement.dataset.themeTime).toBeUndefined();
     expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
 
@@ -187,13 +203,18 @@ describe("siteTheme resolution & persistence", () => {
     vi.useRealTimers();
   });
 
-  it("writes cookie + attribute for dark/auto and clears cookie + attribute on stock light", () => {
+  it("writes cookie + attribute for dark, auto, and explicit light while unpersisted sessions leave data-theme absent", () => {
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       matches: true,
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })));
+
+    // Unpersisted session: no cookie, no localStorage -> readPersistedSiteTheme returns null, data-theme stays absent
+    expect(readPersistedSiteTheme()).toBeNull();
+    applySiteThemeToDocument("light", {explicit: false});
+    expect(document.documentElement.dataset.theme).toBeUndefined();
 
     persistSiteThemePreference("dark");
     applySiteThemeToDocument("dark");
@@ -211,17 +232,61 @@ describe("siteTheme resolution & persistence", () => {
     expect(document.cookie).toContain(`${SITE_THEME_COOKIE}=auto`);
     expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light dark");
 
+    // Explicit manual light persists rl_theme=light cookie + localStorage + data-theme="light"
     persistSiteThemePreference("light");
     applySiteThemeToDocument("light");
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("light");
     expect(readSiteThemeFromDom()).toBe("light");
-    expect(document.cookie).not.toContain(`${SITE_THEME_COOKIE}=`);
+    expect(readPersistedSiteTheme()).toBe("light");
+    expect(document.cookie).toContain(`${SITE_THEME_COOKIE}=light`);
     expect(window.localStorage.getItem(SITE_THEME_SYNC_KEY)).toBe("light");
     expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
     expect(document.querySelector("meta[name=\"theme-color\"]")?.getAttribute("content")).toBe("#ffffff");
   });
 
-  it("SITE_THEME_INIT_SCRIPT keeps stock light by default and applies dark/auto cookies synchronously without inserting head nodes", () => {
+  it("resolves unpersisted [data-admin-shell] from OS theme while keeping explicit light manual", () => {
+    const adminShell = document.createElement("div");
+    adminShell.setAttribute("data-admin-shell", "");
+    document.body.appendChild(adminShell);
+
+    try {
+      vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+        matches: query.includes("prefers-color-scheme: dark"),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })));
+
+      // Unpersisted admin shell follows dark OS and keeps data-theme absent
+      expect(getClientThemeResolution(null)).toEqual({resolved: "dark", source: "system"});
+      const unpersistedAdmin = applySiteThemeToDocument("light", {explicit: false});
+      expect(unpersistedAdmin).toEqual({resolved: "dark", source: "system"});
+      expect(document.documentElement.dataset.theme).toBeUndefined();
+      expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("dark");
+      expect(document.querySelector("meta[name=\"theme-color\"]")?.getAttribute("content")).toBe("#121212");
+
+      // Explicit manual light overrides dark OS inside [data-admin-shell]
+      expect(getClientThemeResolution("light")).toEqual({resolved: "light", source: "manual"});
+      const explicitLight = applySiteThemeToDocument("light");
+      expect(explicitLight).toEqual({resolved: "light", source: "manual"});
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
+      expect(document.querySelector("meta[name=\"theme-color\"]")?.getAttribute("content")).toBe("#ffffff");
+
+      // Unpersisted admin shell with light OS resolves light via system
+      vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+        matches: query.includes("prefers-color-scheme: light"),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })));
+      expect(getClientThemeResolution(null)).toEqual({resolved: "light", source: "system"});
+    } finally {
+      adminShell.remove();
+    }
+  });
+
+  it("SITE_THEME_INIT_SCRIPT leaves unpersisted data-theme absent and applies light/dark/auto synchronously without inserting head nodes", () => {
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       matches: true,
       media: query,
@@ -230,7 +295,7 @@ describe("siteTheme resolution & persistence", () => {
     })));
     const headCountBefore = document.head.childElementCount;
 
-    // 1. No cookie -> stock light even if dark OS
+    // 1. Unpersisted (no cookie, no localStorage) -> data-theme stays absent even if dark OS
     new Function(SITE_THEME_INIT_SCRIPT)();
     expect(document.documentElement.getAttribute("data-theme")).toBeNull();
     expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
@@ -265,7 +330,7 @@ describe("siteTheme resolution & persistence", () => {
     expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("dark");
     vi.useRealTimers();
 
-    // 5. Empty cookie + localStorage fallback ("dark" / "auto")
+    // 5. Empty cookie + localStorage fallback ("dark" / "light")
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       matches: true,
       media: query,
@@ -279,11 +344,26 @@ describe("siteTheme resolution & persistence", () => {
     new Function(SITE_THEME_INIT_SCRIPT)();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
 
-    // 6. Explicit rl_theme=light cookie overrides localStorage "dark" and clears data-theme
     delete document.documentElement.dataset.theme;
+    window.localStorage.setItem(SITE_THEME_SYNC_KEY, "light");
+    new Function(SITE_THEME_INIT_SCRIPT)();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
+
+    // 6. Explicit rl_theme=light cookie overrides localStorage "dark" and sets data-theme="light"
+    delete document.documentElement.dataset.theme;
+    window.localStorage.setItem(SITE_THEME_SYNC_KEY, "dark");
     document.cookie = `${SITE_THEME_COOKIE}=light; Path=/`;
     new Function(SITE_THEME_INIT_SCRIPT)();
-    expect(document.documentElement.getAttribute("data-theme")).toBeNull();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
+
+    // 7. SSR-rendered data-theme="light" is preserved cleanly
+    document.cookie = `${SITE_THEME_COOKIE}=; Path=/; Max-Age=0`;
+    window.localStorage.clear();
+    document.documentElement.setAttribute("data-theme", "light");
+    new Function(SITE_THEME_INIT_SCRIPT)();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     expect(document.querySelector("meta[name=\"color-scheme\"]")?.getAttribute("content")).toBe("light");
 
     expect(document.head.childElementCount).toBe(headCountBefore);
@@ -623,9 +703,9 @@ describe("applySiteThemeWithTransition", () => {
     vi.advanceTimersByTime(THEME_FADING_MS - 100);
     expect(document.documentElement.dataset.themeFading).toBe("1");
 
-    // Rapid second switch resets the timer
+    // Rapid second switch resets the timer and sets explicit data-theme="light"
     applySiteThemeWithTransition("light");
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("light");
     expect(document.documentElement.dataset.themeFading).toBe("1");
 
     vi.advanceTimersByTime(THEME_FADING_MS - 1);
@@ -694,7 +774,7 @@ describe("applySiteThemeWithTransition", () => {
     expect(startViewTransition).toHaveBeenCalledTimes(1);
     expect(skipTransition1).toHaveBeenCalledTimes(1);
     expect(document.documentElement.dataset.themeTransition).toBeUndefined();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("light");
     expect(onApplyLight).toHaveBeenCalledWith({
       resolved: "light",
       source: "manual",
@@ -708,7 +788,7 @@ describe("applySiteThemeWithTransition", () => {
 
     expect(onApplyDark).not.toHaveBeenCalled();
     expect(animate).not.toHaveBeenCalled();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("light");
     expect(document.documentElement.dataset.themeTransition).toBeUndefined();
   });
 
@@ -762,10 +842,10 @@ describe("applySiteThemeWithTransition", () => {
     expect(transitions[1].skipTransition).not.toHaveBeenCalled();
     expect(document.documentElement.dataset.themeTransition).toBe("1");
 
-    // Stale callback from first dark attempt is ignored; latest applies dark
+    // Stale callback from first dark attempt is ignored; explicit light remains until latest applies dark
     queued[0]();
     expect(onApply1).not.toHaveBeenCalled();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("light");
 
     queued[1]();
     expect(onApply3).toHaveBeenCalledWith({
@@ -879,5 +959,237 @@ describe("applySiteThemeWithTransition", () => {
     expect(document.documentElement.dataset.themeFading).toBeUndefined();
     expect(document.documentElement.dataset.themeTransition).toBeUndefined();
     expect(onApply).toHaveBeenCalledWith({resolved: "dark", source: "manual"});
+  });
+
+  it("triggers 450ms radial VT wave when switching from unpersisted dark-OS [data-admin-shell] to explicit light", async () => {
+    const adminShell = document.createElement("div");
+    adminShell.setAttribute("data-admin-shell", "");
+    document.body.appendChild(adminShell);
+
+    try {
+      stubMatchMedia({systemDark: true, reducedMotion: false});
+      const ready = createDeferred<void>();
+      const finished = createDeferred<void>();
+      const animate = vi.fn();
+      let themeBeforeCallback: string | undefined;
+      let themeInsideCallback: string | undefined;
+
+      const startViewTransition = vi.fn((cb: () => void) => {
+        themeBeforeCallback = document.documentElement.dataset.theme;
+        cb();
+        themeInsideCallback = document.documentElement.dataset.theme;
+        return {ready: ready.promise, finished: finished.promise};
+      });
+
+      Object.defineProperty(document, "startViewTransition", {
+        configurable: true,
+        value: startViewTransition,
+      });
+      Object.defineProperty(document.documentElement, "animate", {
+        configurable: true,
+        value: animate,
+      });
+
+      const onApply = vi.fn();
+      const res = applySiteThemeWithTransition("light", {x: 900, y: 40}, onApply);
+
+      expect(res).toEqual({resolved: "light", source: "manual"});
+      expect(startViewTransition).toHaveBeenCalledTimes(1);
+      expect(themeBeforeCallback).toBeUndefined();
+      expect(themeInsideCallback).toBe("light");
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(document.documentElement.dataset.themeTransition).toBe("1");
+      expect(onApply).toHaveBeenCalledWith({resolved: "light", source: "manual"});
+
+      const expectedRadius = Math.hypot(
+        Math.max(900, 1200 - 900),
+        Math.max(40, 800 - 40),
+      );
+      ready.resolve();
+      await flushMicrotasks();
+
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate).toHaveBeenCalledWith(
+        {
+          clipPath: [
+            "circle(0px at 900px 40px)",
+            `circle(${expectedRadius}px at 900px 40px)`,
+          ],
+        },
+        {
+          duration: THEME_TRANSITION_MS,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          pseudoElement: "::view-transition-new(root)",
+        },
+      );
+
+      finished.resolve();
+      await flushMicrotasks();
+      expect(document.documentElement.dataset.themeTransition).toBeUndefined();
+    } finally {
+      adminShell.remove();
+    }
+  });
+
+  it("bypasses redundant VT wave when switching from unpersisted dark-OS [data-admin-shell] to explicit dark", () => {
+    const adminShell = document.createElement("div");
+    adminShell.setAttribute("data-admin-shell", "");
+    document.body.appendChild(adminShell);
+
+    try {
+      stubMatchMedia({systemDark: true, reducedMotion: false});
+      const startViewTransition = vi.fn();
+      Object.defineProperty(document, "startViewTransition", {
+        configurable: true,
+        value: startViewTransition,
+      });
+
+      const onApply = vi.fn();
+      const res = applySiteThemeWithTransition("dark", {x: 900, y: 40}, onApply);
+
+      expect(res).toEqual({resolved: "dark", source: "manual"});
+      expect(startViewTransition).not.toHaveBeenCalled();
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      expect(onApply).toHaveBeenCalledWith({resolved: "dark", source: "manual"});
+    } finally {
+      adminShell.remove();
+    }
+  });
+});
+
+describe("SiteThemeProvider & useSiteTheme hasExplicitPreference", () => {
+  let restoreLocalStorage: (() => void) | null = null;
+
+  beforeEach(() => {
+    restoreLocalStorage = installLocalStorageFallbackIfNeeded();
+    document.cookie = `${SITE_THEME_COOKIE}=; Path=/; Max-Age=0`;
+    window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.themeTime;
+    __resetThemeTransitionStateForTests();
+    const meta = document.createElement("meta");
+    meta.setAttribute("name", "color-scheme");
+    meta.setAttribute("content", "light");
+    document.head.appendChild(meta);
+    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+      matches: query.includes("prefers-color-scheme: dark"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+  });
+
+  afterEach(() => {
+    cleanup();
+    __resetThemeTransitionStateForTests();
+    vi.unstubAllGlobals();
+    restoreLocalStorage?.();
+    restoreLocalStorage = null;
+    document.head
+      .querySelectorAll("meta[name=\"color-scheme\"], meta[name=\"theme-color\"]")
+      .forEach((el) => el.remove());
+  });
+
+  const ThemeProvider = SiteThemeProvider as unknown as ComponentType<
+    Omit<ComponentProps<typeof SiteThemeProvider>, "children"> & {
+      children?: ReactNode;
+    }
+  >;
+
+  it("starts with hasExplicitPreference=false on unpersisted load, keeps data-theme absent in dark-OS admin, and persists light on setPreference", () => {
+    const adminShell = document.createElement("div");
+    adminShell.setAttribute("data-admin-shell", "");
+    document.body.appendChild(adminShell);
+
+    const latest: {current: SiteThemeContextValue | null} = {current: null};
+    function Probe() {
+      latest.current = useSiteTheme();
+      return null;
+    }
+
+    try {
+      render(
+        createElement(
+          ThemeProvider,
+          {initialPreference: "light"},
+          createElement(Probe),
+        ),
+      );
+
+      expect(latest.current?.hasExplicitPreference).toBe(false);
+      expect(latest.current?.preference).toBe("light");
+      expect(latest.current?.resolved).toBe("dark");
+      expect(latest.current?.source).toBe("system");
+      expect(document.documentElement.dataset.theme).toBeUndefined();
+
+      act(() => {
+        latest.current?.setPreference("light");
+      });
+
+      expect(latest.current?.hasExplicitPreference).toBe(true);
+      expect(latest.current?.preference).toBe("light");
+      expect(latest.current?.resolved).toBe("light");
+      expect(latest.current?.source).toBe("manual");
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(document.cookie).toContain(`${SITE_THEME_COOKIE}=light`);
+      expect(window.localStorage.getItem(SITE_THEME_SYNC_KEY)).toBe("light");
+    } finally {
+      adminShell.remove();
+    }
+  });
+
+  it("recovers hasExplicitPreference=true from persisted rl_theme=light cookie or localStorage", () => {
+    const latest: {current: SiteThemeContextValue | null} = {current: null};
+    function Probe() {
+      latest.current = useSiteTheme();
+      return null;
+    }
+
+    document.cookie = `${SITE_THEME_COOKIE}=light; Path=/`;
+    const first = render(
+      createElement(
+        ThemeProvider,
+        {initialPreference: "light"},
+        createElement(Probe),
+      ),
+    );
+    expect(latest.current?.hasExplicitPreference).toBe(true);
+    expect(latest.current?.preference).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    first.unmount();
+
+    document.cookie = `${SITE_THEME_COOKIE}=; Path=/; Max-Age=0`;
+    delete document.documentElement.dataset.theme;
+    window.localStorage.setItem(SITE_THEME_SYNC_KEY, "light");
+    render(
+      createElement(
+        ThemeProvider,
+        {initialPreference: "light"},
+        createElement(Probe),
+      ),
+    );
+    expect(latest.current?.hasExplicitPreference).toBe(true);
+    expect(latest.current?.preference).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("keeps standalone useSiteTheme() fallback consistent for unpersisted and explicit light", () => {
+    const latest: {current: SiteThemeContextValue | null} = {current: null};
+    function StandaloneProbe() {
+      latest.current = useSiteTheme();
+      return null;
+    }
+
+    render(createElement(StandaloneProbe));
+    expect(latest.current?.hasExplicitPreference).toBe(false);
+    expect(latest.current?.preference).toBe("light");
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+
+    act(() => {
+      latest.current?.setPreference("light");
+    });
+    expect(latest.current?.hasExplicitPreference).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.cookie).toContain(`${SITE_THEME_COOKIE}=light`);
   });
 });

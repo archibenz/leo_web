@@ -1,8 +1,22 @@
 'use client';
 
 import * as React from 'react';
-import Link from '@/components/loading/LoadingLink';
+import {usePathname} from 'next/navigation';
 import {ChevronRightIcon} from 'lucide-react';
+import Link from '@/components/loading/LoadingLink';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -11,142 +25,218 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from '@/components/ui/sidebar';
-import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible';
 import {cn} from '@/lib/utils';
-import {MENU_FOOTER, containsActive, isMenuActive, menuHref, menuTitle, type MenuNode, type MenuSection} from '@/lib/nav/menu';
-import {CustomMenuButton} from './app-shared';
+import {
+  CustomMenuButton,
+  buildFooterNavLinks,
+  effectiveSplitSubItems,
+  navItemMatches,
+  type SidebarNavGroup,
+  type SidebarNavItem,
+} from './app-shared';
 import {EditModeMenuItem} from './nav-edit-mode';
-import {MenuIcon} from './menu-icons';
 
-// Раздел общего меню (lib/nav/menu.ts): Свод, WB, Ozon, Сайт, Служебное.
-//
-// Свой пункт (app: 'site') — next/link. В блоке Efferd стояли обычные ссылки,
-// а у нас обычная ссылка означала ПОЛНУЮ ПЕРЕЗАГРУЗКУ на каждый переход между
-// разделами (замерено: два перехода страницы на один щелчок). Пункт аналитики
-// — обычная <a>: это другое приложение, клиентский роутер Next туда не ведёт.
-//
-// Группа с подпунктами («Витрина», «Финансы», «Книги») раскрывается и никуда
-// не ведёт сама — так же устроено у аналитики. Раскрыта, если внутри текущий
-// раздел: владелец видит, где он, не открывая руками.
-//
-// Раздел с fold (WB, Ozon, Сайт, Служебное — меню от 28.09) складывается
-// целиком и раскрыт, только если в нём текущая страница. Пункты аналитики на
-// сайте текущими не бывают, поэтому в админке раскрыт один «Сайт».
-// emphasis — «Главное · Свод»: заголовок и пункт темнее и жирнее.
-
-// Подпункты — тот же язык, что у пунктов (app-shared.tsx): 44 px на телефоне,
-// текущий отмечен чертой слева, а не заливкой.
-const SUB_BUTTON = cn(
-  'min-h-11 md:min-h-7 [&>span]:text-[14px] [&>span]:text-foreground/80',
-  'relative data-[active=true]:bg-transparent data-[active=true]:font-medium data-[active=true]:[&>span]:text-foreground',
-  'data-[active=true]:before:absolute data-[active=true]:before:inset-y-1 data-[active=true]:before:-left-[9px] data-[active=true]:before:w-[2px] data-[active=true]:before:rounded-full data-[active=true]:before:bg-foreground',
-);
-
-// Кнопка меню стоит с asChild: Slot кладёт свои className, data-active и
-// обработчики на ДОЧЕРНИЙ элемент. Обёртка обязана пробросить их до ссылки и
-// взять ref — иначе пропадают отметка текущего раздела, 44 px на телефоне и
-// вся вёрстка пункта (поймано тестом 26.09: data-active не доходил до <a>).
-type NodeLinkProps = {node: MenuNode; locale: string} & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>;
-
-const NodeLink = React.forwardRef<HTMLAnchorElement, NodeLinkProps>(function NodeLink({node, locale, ...rest}, ref) {
-  const href = menuHref(node, locale) ?? '#';
-  return node.app === 'site' ? <Link ref={ref} href={href} {...rest} /> : <a ref={ref} href={href} {...rest} />;
-});
-
-// Открыт ли блок: следует за страницей, но даёт себя свернуть и раскрыть
-// руками. Управляемое, а не defaultOpen: панель живёт между переходами, и
-// defaultOpen сработал бы только при первой загрузке — перейдя в другой
-// раздел, владелец видел бы раскрытым прежний (так же у аналитики, 28.09).
-function useFollowOpen(activeNow: boolean): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = React.useState(activeNow);
-  React.useEffect(() => setOpen(activeNow), [activeNow]);
+/** Keeps manual section/branch state across navigations while opening automatically for an active route. */
+function useFollowOpen(
+  activeNow: boolean,
+  pathname: string,
+  initiallyOpen = false,
+): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = React.useState(initiallyOpen || activeNow);
+  React.useEffect(() => {
+    if (activeNow) setOpen(true);
+  }, [activeNow, pathname]);
   return [open, setOpen];
 }
 
-function MenuEntry({node, pathname, locale}: {node: MenuNode; pathname: string; locale: string}) {
-  const title = menuTitle(node.title, locale);
+export type NavGroupProps = SidebarNavGroup & {
+  activeItemId?: string;
+  pathname?: string;
+};
 
-  if (node.kind === 'action') {
-    // Единственное действие меню — «Правка» сайта.
-    return node.id === 'site-edit' ? <EditModeMenuItem /> : null;
+export function NavGroup({
+  id,
+  label,
+  items,
+  icon,
+  fold,
+  emphasis,
+  defaultOpen,
+  activeItemId,
+  pathname: pathnameProp,
+}: NavGroupProps) {
+  const routePathname = usePathname() || '';
+  const pathname = pathnameProp ?? routePathname;
+  const {state, isMobile} = useSidebar();
+
+  const matches = (item: SidebarNavItem) => navItemMatches(item, pathname);
+
+  const sectionActive = items.some(
+    (item) =>
+      item.id === activeItemId ||
+      matches(item) ||
+      (item.subItems?.some((sub) => sub.id === activeItemId || matches(sub)) ?? false),
+  );
+  const [open, setOpen] = useFollowOpen(sectionActive, pathname, defaultOpen ?? false);
+
+  if (items.length === 0) {
+    return null;
   }
 
-  if (node.children?.length) {
-    return <MenuBranch node={node} pathname={pathname} locale={locale} title={title} />;
+  // Collapsed desktop icon rail for folding sections opens a flyout menu so
+  // folded sections stay reachable. Mobile drawer always renders the full tree.
+  if (fold && state === 'collapsed' && !isMobile) {
+    const linkItems = items.filter((item) => item.kind !== 'action');
+    if (linkItems.length === 0) return null;
+    return (
+      <SidebarGroup className="px-2 py-1.5" data-section={id} data-emphasis={emphasis ? '' : undefined}>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <CustomMenuButton
+                  aria-label={`${label}: открыть раздел`}
+                  className={cn(
+                    !icon && label.length <= 4 && 'justify-center !px-0',
+                    sectionActive && 'text-sidebar-foreground',
+                  )}
+                  tooltip={label}
+                >
+                  {icon ??
+                    (label.length <= 4 ? (
+                      <span className="text-[10px] font-semibold">{label}</span>
+                    ) : (
+                      linkItems[0]?.icon
+                    ))}
+                </CustomMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="analytics-sidebar-theme w-60 rounded-xl p-1.5"
+                side="right"
+                sideOffset={12}
+              >
+                <DropdownMenuLabel className="px-2.5 text-xs text-muted-foreground">
+                  {label}
+                </DropdownMenuLabel>
+                {linkItems.map((item) => {
+                  const effectiveSubs = effectiveSplitSubItems(item, item.subItems);
+                  const suppressedSubs = (item.subItems ?? []).filter(
+                    (sub) => !effectiveSubs.some((eff) => eff.id === sub.id),
+                  );
+                  const hasOwnLink = Boolean(item.href || item.path);
+                  const isSubActive = (sub: SidebarNavItem) =>
+                    activeItemId !== undefined ? sub.id === activeItemId : matches(sub);
+                  const itemSelfActive =
+                    (activeItemId !== undefined ? item.id === activeItemId : matches(item)) ||
+                    suppressedSubs.some(isSubActive);
+
+                  if (effectiveSubs.length > 0) {
+                    return (
+                      <DropdownMenuGroup key={item.id}>
+                        {hasOwnLink ? (
+                          <DropdownMenuItem
+                            asChild
+                            className="min-h-8 rounded-lg px-2.5 text-sidebar-foreground/75 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground [&>svg]:text-muted-foreground"
+                            data-active={itemSelfActive}
+                          >
+                            <NavLinkTo
+                              aria-current={itemSelfActive ? 'page' : undefined}
+                              item={item}
+                            >
+                              {item.icon}
+                              <span>{item.title}</span>
+                            </NavLinkTo>
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuLabel className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">
+                            {item.title}
+                          </DropdownMenuLabel>
+                        )}
+                        {effectiveSubs.map((leaf) => {
+                          const leafActive = isSubActive(leaf);
+                          return (
+                            <DropdownMenuItem
+                              asChild
+                              className={cn(
+                                'min-h-8 rounded-lg px-2.5 text-sidebar-foreground/75 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground [&>svg]:text-muted-foreground',
+                                hasOwnLink && 'pl-4',
+                              )}
+                              data-active={leafActive}
+                              key={leaf.id}
+                            >
+                              <NavLinkTo
+                                aria-current={leafActive ? 'page' : undefined}
+                                item={leaf}
+                              >
+                                {leaf.icon}
+                                <span>{leaf.title}</span>
+                              </NavLinkTo>
+                            </DropdownMenuItem>
+                          );
+                        })}
+                      </DropdownMenuGroup>
+                    );
+                  }
+
+                  return (
+                    <DropdownMenuGroup key={item.id}>
+                      <DropdownMenuItem
+                        asChild
+                        className="min-h-8 rounded-lg px-2.5 text-sidebar-foreground/75 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground [&>svg]:text-muted-foreground"
+                        data-active={itemSelfActive}
+                      >
+                        <NavLinkTo
+                          aria-current={itemSelfActive ? 'page' : undefined}
+                          item={item}
+                        >
+                          {item.icon}
+                          <span>{item.title}</span>
+                        </NavLinkTo>
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroup>
+    );
   }
-
-  return (
-    <SidebarMenuItem>
-      <CustomMenuButton asChild isActive={isMenuActive(node, pathname, locale)} tooltip={title}>
-        <NodeLink node={node} locale={locale}>
-          <MenuIcon name={node.icon} />
-          {/* 15px: у shadcn кнопка идёт text-sm, то есть 14. Замер 18.09 —
-              14 против 32 у заголовка страницы, список читался как служебная
-              мелочь. Шаг один, плотность списка сохраняется. */}
-          <span className="text-[15px]">{title}</span>
-        </NodeLink>
-      </CustomMenuButton>
-    </SidebarMenuItem>
-  );
-}
-
-function MenuBranch({node, pathname, locale, title}: {node: MenuNode; pathname: string; locale: string; title: string}) {
-  const [open, setOpen] = useFollowOpen(containsActive(node, pathname, locale));
-  const children = node.children ?? [];
-  return (
-      <Collapsible asChild open={open} onOpenChange={setOpen} className="group/collapsible">
-        <SidebarMenuItem>
-          <CollapsibleTrigger asChild>
-            <CustomMenuButton tooltip={title}>
-              <MenuIcon name={node.icon} />
-              <span className="text-[15px]">{title}</span>
-              <ChevronRightIcon className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-            </CustomMenuButton>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <SidebarMenuSub>
-              {children.map((child) => (
-                <SidebarMenuSubItem key={child.id}>
-                  <SidebarMenuSubButton asChild isActive={isMenuActive(child, pathname, locale)} className={SUB_BUTTON}>
-                    <NodeLink node={child} locale={locale}>
-                      <span>{menuTitle(child.title, locale)}</span>
-                    </NodeLink>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              ))}
-            </SidebarMenuSub>
-          </CollapsibleContent>
-        </SidebarMenuItem>
-      </Collapsible>
-  );
-}
-
-export function NavGroup({section, pathname, locale}: {section: MenuSection; pathname: string; locale: string}) {
-  const label = menuTitle(section.title, locale);
-  const sectionActive = section.items.some((node) => containsActive(node, pathname, locale));
-  const [open, setOpen] = useFollowOpen(sectionActive);
 
   const menu = (
-    <SidebarMenu className={section.emphasis ? '[&_a]:font-semibold [&_a>span]:text-foreground' : undefined}>
-      {section.items.map((node) => (
-        <MenuEntry key={node.id} node={node} pathname={pathname} locale={locale} />
+    <SidebarMenu className="gap-1">
+      {items.map((item) => (
+        <NavItem
+          activeItemId={activeItemId}
+          item={item}
+          key={item.id}
+          matches={matches}
+          pathname={pathname}
+        />
       ))}
     </SidebarMenu>
   );
 
-  // text-[13px] — пол админки, тот же, что держит сторож зон нажатия
-  // (components/editor/__tests__/touchTargets.test.ts). У shadcn здесь
-  // text-xs, то есть 12: замерено 18.09, это была самая мелкая строка
-  // панели, и владелец читает её с телефона.
-  const labelClass = 'text-[13px] duration-[calc(var(--sidebar-animation-duration)*0.8)] ease-(--sidebar-animation-ease)';
-
-  if (!section.fold) {
+  if (!fold) {
     return (
-      <SidebarGroup data-section={section.id} data-emphasis={section.emphasis ? '' : undefined}>
+      <SidebarGroup
+        className="px-2 py-2"
+        data-section={id}
+        data-emphasis={emphasis ? '' : undefined}
+      >
         {label && (
-          <SidebarGroupLabel className={cn(labelClass, section.emphasis && 'font-semibold text-foreground')}>
-            {label}
+          <SidebarGroupLabel className="relative h-7 px-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
+            <span className="sidebar-label-fade truncate group-data-[collapsible=icon]:opacity-0">
+              {label}
+            </span>
+            <span
+              aria-hidden="true"
+              className="sidebar-divider-fade pointer-events-none absolute inset-x-2.5 top-1/2 h-px -translate-y-1/2 bg-sidebar-border/70 opacity-0 group-data-[collapsible=icon]:opacity-100"
+            />
           </SidebarGroupLabel>
         )}
         {menu}
@@ -155,39 +245,279 @@ export function NavGroup({section, pathname, locale}: {section: MenuSection; pat
   }
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="group/section">
-      <SidebarGroup data-section={section.id}>
-        <SidebarGroupLabel asChild className={labelClass}>
-          <CollapsibleTrigger className="flex w-full min-h-11 items-center md:min-h-8">
+    <Collapsible className="group/section" onOpenChange={setOpen} open={open}>
+      <SidebarGroup
+        className="px-2 py-1.5"
+        data-section={id}
+        data-emphasis={emphasis ? '' : undefined}
+      >
+        <SidebarGroupLabel
+          asChild
+          className="h-11 px-2 text-xs font-semibold tracking-wide text-muted-foreground transition-colors hover:text-sidebar-foreground md:h-7"
+        >
+          <CollapsibleTrigger className="flex w-full items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="text-sidebar-foreground/70 [&>svg]:size-4 [&>svg]:stroke-[1.75]"
+            >
+              {icon ?? items[0]?.icon}
+            </span>
             {label}
-            <ChevronRightIcon className="ml-auto size-3.5 transition-transform duration-200 group-data-[state=open]/section:rotate-90" />
+            <ChevronRightIcon className="ml-auto !size-3.5 transition-transform duration-200 group-data-[state=open]/section:rotate-90" />
           </CollapsibleTrigger>
         </SidebarGroupLabel>
-        <CollapsibleContent>{menu}</CollapsibleContent>
+        <CollapsibleContent className="analytics-nav-reveal" inert={!open}>
+          {menu}
+        </CollapsibleContent>
       </SidebarGroup>
     </Collapsible>
   );
 }
 
-// Кнопки внизу панели из footer общего меню — «На сайт» (28.09 переехала сюда
-// из «Служебного»). Не пункты списка: не складываются и не подсвечиваются.
+function NavItem({
+  item,
+  matches,
+  pathname,
+  activeItemId,
+}: {
+  item: SidebarNavItem;
+  matches: (item: SidebarNavItem) => boolean;
+  pathname: string;
+  activeItemId?: string;
+}) {
+  if (item.kind === 'action') {
+    return item.id === 'site-edit' ? <EditModeMenuItem /> : null;
+  }
+
+  return (
+    <NavLinkItem
+      activeItemId={activeItemId}
+      item={item}
+      matches={matches}
+      pathname={pathname}
+    />
+  );
+}
+
+function NavLinkItem({
+  item,
+  matches,
+  pathname,
+  activeItemId,
+}: {
+  item: SidebarNavItem;
+  matches: (item: SidebarNavItem) => boolean;
+  pathname: string;
+  activeItemId?: string;
+}) {
+  const subs = item.subItems;
+  const effectiveSubs = effectiveSplitSubItems(item, subs);
+  const suppressedSubs = (subs ?? []).filter(
+    (sub) => !effectiveSubs.some((eff) => eff.id === sub.id),
+  );
+  const hasOwnLink = Boolean(item.href || item.path);
+  const isSplitExpandable = hasOwnLink && effectiveSubs.length > 0;
+  const isSubActive = (sub: SidebarNavItem) =>
+    activeItemId !== undefined ? sub.id === activeItemId : matches(sub);
+  const subActive = effectiveSubs.some(isSubActive);
+  const suppressedSelfActive = suppressedSubs.some(isSubActive);
+  const itemSelfActive =
+    (activeItemId !== undefined ? item.id === activeItemId : matches(item)) ||
+    suppressedSelfActive;
+  const currentSection = itemSelfActive || subActive;
+  const [open, setOpen] = useFollowOpen(
+    isSplitExpandable ? subActive : currentSection,
+    pathname,
+  );
+
+  return (
+    <Collapsible asChild className="group/collapsible" onOpenChange={setOpen} open={open}>
+      <SidebarMenuItem>
+        {isSplitExpandable ? (
+          <>
+            <div className="relative flex items-center">
+              <CustomMenuButton
+                asChild
+                className={cn(
+                  'pr-9',
+                  subActive &&
+                    !itemSelfActive &&
+                    'text-sidebar-foreground [&>svg]:text-sidebar-foreground/80',
+                )}
+                isActive={itemSelfActive}
+                tooltip={item.title}
+              >
+                <NavLinkTo
+                  aria-current={itemSelfActive ? 'page' : undefined}
+                  item={item}
+                >
+                  {item.icon}
+                  <span className="sidebar-label-fade group-data-[collapsible=icon]:opacity-0">
+                    {item.title}
+                  </span>
+                </NavLinkTo>
+              </CustomMenuButton>
+              <CollapsibleTrigger asChild>
+                <button
+                  aria-expanded={open}
+                  aria-label={
+                    open
+                      ? `Свернуть вложенные вкладки «${item.title}»`
+                      : `Раскрыть вложенные вкладки «${item.title}»`
+                  }
+                  className={cn(
+                    'sidebar-label-fade absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0',
+                    (itemSelfActive || subActive) && 'text-sidebar-foreground/80',
+                  )}
+                  data-sidebar-expand={item.id}
+                  type="button"
+                >
+                  <ChevronRightIcon className="size-3.5 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none" />
+                </button>
+              </CollapsibleTrigger>
+            </div>
+            <CollapsibleContent className="analytics-nav-reveal" inert={!open}>
+              <SidebarMenuSub className="mx-0 ml-3.5 gap-0.5 border-l-0 px-0 pb-1 pt-0.5">
+                {effectiveSubs.map((subItem) => {
+                  const active = isSubActive(subItem);
+                  return (
+                    <SidebarMenuSubItem key={subItem.id}>
+                      <SidebarMenuSubButton
+                        asChild
+                        className="rounded-xl px-2.5 text-sidebar-foreground/70 hover:bg-sidebar-accent/70 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground md:h-8 [&>span:last-child]:text-clip"
+                        isActive={active}
+                      >
+                        <NavLinkTo
+                          aria-current={active ? 'page' : undefined}
+                          item={subItem}
+                        >
+                          <span>{subItem.title}</span>
+                        </NavLinkTo>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  );
+                })}
+              </SidebarMenuSub>
+            </CollapsibleContent>
+          </>
+        ) : effectiveSubs.length > 0 ? (
+          <>
+            <CollapsibleTrigger asChild>
+              <CustomMenuButton
+                className={
+                  currentSection
+                    ? 'text-sidebar-foreground [&>svg]:text-sidebar-foreground/80'
+                    : undefined
+                }
+                tooltip={item.title}
+              >
+                {item.icon}
+                <span className="sidebar-label-fade group-data-[collapsible=icon]:opacity-0">
+                  {item.title}
+                </span>
+                <ChevronRightIcon className="sidebar-label-fade ml-auto !size-3.5 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:opacity-0" />
+              </CustomMenuButton>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="analytics-nav-reveal" inert={!open}>
+              <SidebarMenuSub className="mx-0 ml-3.5 gap-0.5 border-l-0 px-0 pb-1 pt-0.5">
+                {effectiveSubs.map((subItem) => {
+                  const active = isSubActive(subItem);
+                  return (
+                    <SidebarMenuSubItem key={subItem.id}>
+                      <SidebarMenuSubButton
+                        asChild
+                        className="rounded-xl px-2.5 text-sidebar-foreground/70 hover:bg-sidebar-accent/70 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground md:h-8 [&>span:last-child]:text-clip"
+                        isActive={active}
+                      >
+                        <NavLinkTo
+                          aria-current={active ? 'page' : undefined}
+                          item={subItem}
+                        >
+                          <span>{subItem.title}</span>
+                        </NavLinkTo>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  );
+                })}
+              </SidebarMenuSub>
+            </CollapsibleContent>
+          </>
+        ) : (
+          <CustomMenuButton asChild isActive={itemSelfActive} tooltip={item.title}>
+            <NavLinkTo
+              aria-current={itemSelfActive ? 'page' : undefined}
+              item={item}
+            >
+              {item.icon}
+              <span className="sidebar-label-fade group-data-[collapsible=icon]:opacity-0">
+                {item.title}
+              </span>
+            </NavLinkTo>
+          </CustomMenuButton>
+        )}
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+}
+
+/** Site links use `LoadingLink` (Next client router); analytics links use plain `<a>` (separate app on `/analytics`). */
+const NavLinkTo = React.forwardRef<
+  HTMLAnchorElement,
+  {item: SidebarNavItem; children: React.ReactNode} & Omit<React.ComponentProps<'a'>, 'href'>
+>(function NavLinkTo({item, children, onClick, ...props}, ref) {
+  const {isMobile, setOpenMobile} = useSidebar();
+  const handleClick: React.MouseEventHandler<HTMLAnchorElement> = (event) => {
+    onClick?.(event);
+    if (
+      isMobile &&
+      !event.defaultPrevented &&
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      (!props.target || props.target === '_self')
+    ) {
+      setOpenMobile(false);
+    }
+  };
+  const target = item.href ?? item.path ?? '#';
+  if (item.app === 'site') {
+    return (
+      <Link ref={ref} href={target} {...props} onClick={handleClick}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a ref={ref} href={target} {...props} onClick={handleClick}>
+      {children}
+    </a>
+  );
+});
+
+/** Bottom sidebar footer links («На сайт»). */
 export function NavFooter({locale}: {locale: string}) {
-  if (MENU_FOOTER.length === 0) return null;
+  const items = React.useMemo(() => buildFooterNavLinks(locale), [locale]);
+  if (items.length === 0) return null;
   return (
     <SidebarMenu>
-      {MENU_FOOTER.map((node) => {
-        const title = menuTitle(node.title, locale);
-        return (
-          <SidebarMenuItem key={node.id}>
-            <CustomMenuButton asChild tooltip={title}>
-              <NodeLink node={node} locale={locale} data-footer={node.id}>
-                <MenuIcon name={node.icon} />
-                <span className="text-[15px]">{title}</span>
-              </NodeLink>
-            </CustomMenuButton>
-          </SidebarMenuItem>
-        );
-      })}
+      {items.map((item) => (
+        <SidebarMenuItem key={item.id}>
+          <CustomMenuButton asChild tooltip={item.title}>
+            <NavLinkTo
+              data-footer={item.id}
+              data-testid={item.id}
+              item={item}
+            >
+              {item.icon}
+              <span className="sidebar-label-fade group-data-[collapsible=icon]:opacity-0">
+                {item.title}
+              </span>
+            </NavLinkTo>
+          </CustomMenuButton>
+        </SidebarMenuItem>
+      ))}
     </SidebarMenu>
   );
 }

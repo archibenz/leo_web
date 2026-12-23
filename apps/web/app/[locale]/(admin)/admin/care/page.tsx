@@ -29,6 +29,7 @@ import {
 import {Panel, PanelEmpty} from '../../../../../components/admin/dashboard/panel';
 import {ListPage} from '../../../../../components/admin/list/list-page';
 import {Notice} from '../../../../../components/admin/list/notice';
+import {StorefrontSectionNav} from '@/components/ui/section-subnav';
 
 type CareGuide = {
   id: string;
@@ -102,6 +103,8 @@ export default function AdminCarePage() {
       }
       title={tc('title')}
     >
+      <StorefrontSectionNav locale={locale} current="care" />
+
       {/* Справочники ухода на сайт не попадают. Ручка /api/care-guides их
           отдаёт, но читает её только components/CarePageClient.tsx, который
           подключён лишь из gradient-archive; живая /care берёт текст из

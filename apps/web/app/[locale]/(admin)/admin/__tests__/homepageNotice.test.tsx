@@ -23,4 +23,19 @@ describe('admin homepage settings', () => {
 
     expect(screen.getByText(ruMessages.admin.homepageNotOnSiteNotice)).toBeInTheDocument();
   });
+
+  it('renders StorefrontSectionNav with Главная marked as current', () => {
+    render(
+      <NextIntlClientProvider locale="ru" messages={ruMessages as never}>
+        <HomepageSettingsPage />
+      </NextIntlClientProvider>,
+    );
+
+    const activeTab = screen.getByRole('link', {name: 'Главная'});
+    expect(activeTab).toHaveAttribute('href', '/ru/admin/homepage');
+    expect(activeTab).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', {name: 'Уход'})).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', {name: 'Тексты'})).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', {name: 'Соцсети'})).not.toHaveAttribute('aria-current');
+  });
 });
