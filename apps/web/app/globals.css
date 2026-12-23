@@ -1188,6 +1188,25 @@ h2.font-display:not(.wv-root *) {
   outline-offset: 2px;
   border-radius: 2px;
 }
+/* Header search button uses a minimal bottom hairline indicator on ::before
+   instead of a heavy square outline, keeping .wv-tap-sm::after free for the
+   hover wash. */
+.wv-root button.wv-header-icon-btn:focus-visible {
+  outline: none;
+  color: var(--wv-ink, #1c1714);
+}
+.wv-root button.wv-header-icon-btn:focus-visible:not([aria-expanded='true'])::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 16px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
 /* Editorial highlight for matched search tokens across light and dark themes. */
 .wv-search-mark {
   background: transparent;

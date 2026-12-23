@@ -9,7 +9,7 @@ import WhiteHeader from './WhiteHeader';
 import WhiteHeaderActions from './WhiteHeaderActions';
 import WhiteFooter from './WhiteFooter';
 import {WhiteSearchProvider, useWhiteSearch} from './WhiteSearchContext';
-import {BG, INK, MUTED} from './wv-palette';
+import {BG, INK} from './wv-palette';
 import type {SocialLink} from '../../lib/site/socials';
 
 // The storefront chrome lives in the layout: one header and one footer that
@@ -18,21 +18,22 @@ import type {SocialLink} from '../../lib/site/socials';
 
 function MobileSearchButton() {
   const headerT = useTranslations('white.header');
-  const {open, openSearch} = useWhiteSearch();
+  const {open, toggleSearch} = useWhiteSearch();
   return (
     <button
       type="button"
-      onClick={() => openSearch()}
+      onClick={(e) => toggleSearch({byKeyboard: e.detail === 0})}
       aria-label={headerT('searchCollection')}
       aria-haspopup="dialog"
       aria-expanded={open}
-      style={{color: MUTED, WebkitTapHighlightColor: 'transparent'}}
-      className="ml-1 flex h-11 w-11 shrink-0 items-center justify-center transition-[color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+      style={{color: open ? INK : undefined, WebkitTapHighlightColor: 'transparent'}}
+      className="ml-1 relative wv-tap-sm wv-header-icon-btn text-[var(--wv-muted)] flex h-11 w-11 shrink-0 items-center justify-center transition-[color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
         <path d="M16.5 16.5 21 21" />
       </svg>
+      {open && <span aria-hidden="true" className="wv-nav-active-bar" />}
     </button>
   );
 }
