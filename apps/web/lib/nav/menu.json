@@ -477,20 +477,6 @@
               ]
             },
             {
-              "id": "ozon-sizes",
-              "title": {
-                "ru": "Размеры и остатки"
-              },
-              "icon": "ruler",
-              "app": "analytics",
-              "kind": "link",
-              "path": "/analytics/ozon/sizes",
-              "match": "prefix",
-              "roles": [
-                "section:products"
-              ]
-            },
-            {
               "id": "ozon-orders",
               "title": {
                 "ru": "Заказы"
@@ -504,20 +490,6 @@
                 "section:finance"
               ]
             }
-          ]
-        },
-        {
-          "id": "ozon-supplies",
-          "title": {
-            "ru": "Поставки"
-          },
-          "icon": "package",
-          "app": "analytics",
-          "kind": "link",
-          "path": "/analytics/ozon/supplies",
-          "match": "prefix",
-          "roles": [
-            "section:supplies"
           ]
         },
         {
