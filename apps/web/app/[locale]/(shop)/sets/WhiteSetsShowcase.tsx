@@ -144,9 +144,9 @@ export default function WhiteSetsShowcase({
           const setImage = isRenderableImageSrc(set.image) ? set.image : null;
 
           return (
-            <section key={set.key} className="border-t" style={{borderColor: HAIR}}>
+            <section key={set.key} className="border-t pb-16 sm:pb-20 lg:pb-24" style={{borderColor: HAIR}}>
               {/* A numbered pause between the looks keeps them from blurring together. */}
-              <p className="mx-auto max-w-[1400px] px-6 pt-10 text-[11px] uppercase tracking-[0.3em] sm:px-12 lg:px-16" style={{color: MUTED}}>
+              <p className="mx-auto max-w-[1400px] px-6 pt-10 pb-5 text-[11px] uppercase tracking-[0.3em] sm:px-12 sm:pb-6 lg:px-16" style={{color: MUTED}}>
                 {String(idx + 1).padStart(2, '0')} — {t('eyebrow')}
               </p>
               <div className={`mx-auto grid max-w-[1400px] items-start gap-0 lg:grid-cols-[1fr_1.2fr] ${idx % 2 ? 'lg:[&>*:first-child]:order-2' : ''}`}>
@@ -157,7 +157,7 @@ export default function WhiteSetsShowcase({
                     <Image src={setImage} alt={ru ? set.ru : set.en} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
                   )}
                 </div>
-                <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-16 lg:py-16">
+                <div className="flex flex-col justify-center px-6 pt-10 pb-2 sm:px-12 lg:px-16 lg:py-10">
                   <h2 className="font-display text-[30px] font-light leading-[1.05] tracking-tight sm:text-[38px]">{ru ? set.ru : set.en}</h2>
                   <p className="mt-5 max-w-md text-[14px] leading-relaxed" style={{color: MUTED}}>{ru ? set.descRu : set.descEn}</p>
 
@@ -173,9 +173,9 @@ export default function WhiteSetsShowcase({
                       <li key={p.key} className="border-t lg:min-w-0 lg:flex-1 lg:border-t-0" style={{borderColor: HAIR}}>
                         <Link
                           href={`${whiteProductHref(locale, p)}?c=${colour.key}`}
-                          className="group flex min-h-[72px] items-center gap-4 py-3 transition-opacity hover:opacity-70 lg:min-h-0 lg:flex-col lg:items-stretch lg:gap-3 lg:py-0"
+                          className="group flex min-h-[72px] items-center gap-4 py-3 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-75 active:opacity-70 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100 lg:min-h-0 lg:flex-col lg:items-stretch lg:gap-3 lg:py-0"
                         >
-                          <span className="wv-ph relative block h-[64px] w-[48px] shrink-0 overflow-hidden lg:h-auto lg:w-full lg:shrink lg:aspect-[3/4]">
+                          <span className="wv-ph wv-zoom relative block h-[64px] w-[48px] shrink-0 overflow-hidden lg:h-auto lg:w-full lg:shrink lg:aspect-[3/4]">
                             {itemImage && (
                               <Image src={itemImage} alt="" fill sizes="(max-width: 1024px) 48px, 220px" className="object-cover" />
                             )}

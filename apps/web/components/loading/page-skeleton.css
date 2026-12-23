@@ -117,7 +117,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .page-skeleton[data-shop-loading] {
     opacity: 0;
-    animation: page-skeleton-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+    animation: page-skeleton-reveal 300ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards;
   }
   .page-skeleton__block { animation: page-skeleton-breathe 2.4s ease-in-out infinite; }
 }

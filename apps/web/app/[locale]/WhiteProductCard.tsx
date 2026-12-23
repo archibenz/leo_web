@@ -179,7 +179,7 @@ function WhiteProductCard({
             priority={priority}
             loading={priority || eager ? 'eager' : 'lazy'}
             sizes={imageSizes ?? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px'}
-            className="pointer-events-none object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="pointer-events-none object-cover"
           />
         )}
         {/* Second view mounts on hover where the product carries one, avoiding
@@ -193,7 +193,7 @@ function WhiteProductCard({
             loading="eager"
             sizes={imageSizes ?? '(max-width: 1024px) 50vw, 460px'}
             onLoad={() => setAltLoaded(true)}
-            className={`pointer-events-none object-cover opacity-0 transition-opacity duration-500 ease-out ${altLoaded ? 'group-hover:opacity-100' : ''} motion-reduce:transition-none motion-reduce:group-hover:opacity-0`}
+            className={`pointer-events-none object-cover opacity-0 transition-opacity duration-[650ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${altLoaded ? 'motion-safe:[@media(hover:hover)]:group-hover:opacity-100' : ''} motion-reduce:transition-none motion-reduce:group-hover:opacity-0`}
           />
           </span>
         )}
@@ -224,13 +224,13 @@ function WhiteProductCard({
             }}
             aria-pressed={favourited}
             aria-label={favourited ? t('removeFavourite', {name}) : t('addFavourite', {name})}
-            className="absolute right-1 top-1 z-[5] flex h-11 w-11 items-center justify-center transition-opacity hover:opacity-100"
+            className="absolute right-1 top-1 z-[5] flex h-11 w-11 items-center justify-center transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-100 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
             style={{opacity: favourited ? 1 : 0.75}}
           >
             {/* Subtle plate so the ink heart stays legible over dark editorial
                 photos — same bg-white/backdrop-blur idiom as the quick-add pill.
                 Near-invisible over light imagery, lifts the glyph over dark. */}
-            <span className="flex h-8 w-8 items-center justify-center" style={{filter: 'var(--wv-heart-shadow)'}}>
+            <span className="flex h-8 w-8 items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:[@media(hover:hover)]:hover:scale-110 motion-reduce:transition-none" style={{filter: 'var(--wv-heart-shadow)'}}>
               <WhiteFavHeart filled={favourited} size={18} />
             </span>
           </button>
@@ -267,13 +267,13 @@ function WhiteProductCard({
             ref={panelRef}
             role="group"
             aria-label={t('selectSizeFor', {name})}
-            className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-3 px-3 backdrop-blur-sm" style={{background: 'var(--wv-overlay-bg, rgba(255,255,255,0.95))'}}
+            className="wv-panel-in absolute inset-0 z-[6] flex flex-col items-center justify-center gap-3 px-3 backdrop-blur-sm" style={{background: 'var(--wv-overlay-bg, rgba(255,255,255,0.95))'}}
           >
             <button
               type="button"
               onClick={closePanel}
               aria-label={t('close')}
-              className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center text-[15px] leading-none transition-opacity hover:opacity-60"
+              className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center text-[15px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
               style={{color: MUTED}}
             >
               ×
@@ -301,7 +301,7 @@ function WhiteProductCard({
       {/* Name + price — a second link to the same PDP. px-1 keeps the caption
           off the physical screen edge when the photo grid runs full-bleed. */}
       <Link href={href} className={`mt-3 block text-center ${bleed ? 'px-5 sm:px-0' : 'px-1'}`}>
-        <p className="text-[14px] tracking-wide transition-opacity group-hover:opacity-60">{name}</p>
+        <p className="text-[14px] tracking-wide transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:opacity-60 active:opacity-65 motion-reduce:transition-none">{name}</p>
         <p className="mt-1 text-[13px]" style={{color: product.sale && !range.varies ? SIGNAL : MUTED}}>
           {product.price == null ? (
             // Preorder-only: there is no number to show, and inventing one

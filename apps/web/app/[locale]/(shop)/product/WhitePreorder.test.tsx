@@ -132,4 +132,23 @@ describe('предзаказ — событие сайта', () => {
     expect(email).toHaveFocus();
     expect(screen.getByRole('button', {name: t.close})).toBeDisabled();
   });
+
+  it('portals the dialog out of .wv-rise into document.body with .wv-root context and z-[1200]', async () => {
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="ru" messages={ruMessages as never}>
+        <div className="wv-rise" data-testid="rise-parent">
+          <WhitePreorder product="Пальто-пиджак приталенное" productId="wb-795522033-grey" size="M" />
+        </div>
+      </NextIntlClientProvider>,
+    );
+    await user.click(screen.getByRole('button', {name: t.preorder}));
+    const riseParent = screen.getByTestId('rise-parent');
+    const dialog = screen.getByRole('dialog');
+
+    expect(riseParent.contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
+    expect(dialog.closest('.wv-root')).not.toBeNull();
+    expect(dialog.parentElement).toHaveClass('z-[1200]');
+  });
 });
