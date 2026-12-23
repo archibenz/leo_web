@@ -2521,10 +2521,14 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
 }
 .wv-search-dismiss-icon {
   display: inline-flex;
+  width: 16px;
+  height: 16px;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  transform-origin: 50% 50%;
   transform: rotate(0deg);
-  transition: transform 320ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: transform 340ms var(--wv-ease-silk, cubic-bezier(0.22, 1, 0.36, 1));
 }
 @media (hover: hover) {
   .wv-search-dismiss:hover {

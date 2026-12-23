@@ -175,3 +175,22 @@ export function WhiteBagGlyph({count, size = 18}: {count: number; size?: number}
     </span>
   );
 }
+
+export function WhiteCloseIcon({size = 14, className}: {size?: number; className?: string}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.35"
+      strokeLinecap="square"
+      aria-hidden="true"
+      className={className ? `block shrink-0 ${className}` : 'block shrink-0'}
+    >
+      <path d="M3 3 13 13" />
+      <path d="M13 3 3 13" />
+    </svg>
+  );
+}

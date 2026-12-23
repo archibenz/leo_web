@@ -31,7 +31,7 @@ import {isMultiMarketplaceOnly, isOzonOnly} from '../../lib/ozon';
 import {useFocusTrap} from '../../lib/useFocusTrap';
 import type {SearchIndexStatus} from './WhiteSearchContext';
 import {whiteItemNoun} from './wv-i18n';
-import {WhiteArrow} from './wv-icons';
+import {WhiteArrow, WhiteCloseIcon} from './wv-icons';
 import {HAIR, INK, MUTED} from './wv-palette';
 
 const MAX_VISIBLE_RESULTS = 8;
@@ -467,9 +467,9 @@ export default function WhiteSearchDrawer({
               >
                 <span
                   aria-hidden="true"
-                  className="wv-search-dismiss-icon inline-flex items-center justify-center text-[20px] font-light leading-none"
+                  className="wv-search-dismiss-icon inline-flex h-4 w-4 items-center justify-center"
                 >
-                  ×
+                  <WhiteCloseIcon size={14} />
                 </span>
               </button>
             </div>
@@ -550,10 +550,15 @@ export default function WhiteSearchDrawer({
                           type="button"
                           onClick={() => handleRemoveRecent(item)}
                           aria-label={t('removeRecent', {query: item})}
-                          style={{color: MUTED, WebkitTapHighlightColor: 'transparent'}}
-                          className="wv-tap-sm isolate inline-flex h-11 w-11 min-w-11 items-center justify-center text-[15px] leading-none transition-opacity duration-300 [@media(hover:hover)]:hover:opacity-60 motion-reduce:transition-none"
+                          style={{WebkitTapHighlightColor: 'transparent'}}
+                          className="wv-tap-sm wv-search-dismiss isolate inline-flex h-11 w-11 min-w-11 items-center justify-center motion-reduce:transition-none"
                         >
-                          ×
+                          <span
+                            aria-hidden="true"
+                            className="wv-search-dismiss-icon inline-flex h-4 w-4 items-center justify-center"
+                          >
+                            <WhiteCloseIcon size={12} />
+                          </span>
                         </button>
                       </span>
                     ))}

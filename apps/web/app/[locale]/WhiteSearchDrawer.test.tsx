@@ -288,6 +288,14 @@ describe('WhiteSearchDrawer', () => {
     const removeBtn = screen.getByRole('button', {
       name: ru.white.search.removeRecent.replace('{query}', 'Платье'),
     });
+    expect(removeBtn).toHaveClass('wv-tap-sm', 'wv-search-dismiss');
+    const removeIconWrap = removeBtn.querySelector('.wv-search-dismiss-icon');
+    expect(removeIconWrap).not.toBeNull();
+    expect(removeIconWrap).not.toHaveTextContent('×');
+    const removeIconSvg = removeIconWrap?.querySelector('svg');
+    expect(removeIconSvg).not.toBeNull();
+    expect(removeIconSvg).toHaveAttribute('viewBox', '0 0 16 16');
+    expect(removeIconSvg?.querySelectorAll('path')).toHaveLength(2);
     fireEvent.click(removeBtn);
     expect(JSON.parse(localStorage.getItem('wv-recent-searches') ?? '[]')).toEqual(['Свитшот']);
 
@@ -756,7 +764,13 @@ describe('WhiteSearchDrawer', () => {
     expect(formButtons).toHaveLength(1);
     const dismissBtn = formButtons[0]!;
     expect(dismissBtn).toHaveClass('wv-tap-sm', 'wv-search-dismiss');
-    expect(dismissBtn.querySelector('.wv-search-dismiss-icon')).toHaveTextContent('×');
+    const dismissIconWrap = dismissBtn.querySelector('.wv-search-dismiss-icon');
+    expect(dismissIconWrap).not.toBeNull();
+    expect(dismissIconWrap).not.toHaveTextContent('×');
+    const dismissIconSvg = dismissIconWrap?.querySelector('svg');
+    expect(dismissIconSvg).not.toBeNull();
+    expect(dismissIconSvg).toHaveAttribute('viewBox', '0 0 16 16');
+    expect(dismissIconSvg?.querySelectorAll('path')).toHaveLength(2);
     expect(dismissBtn).toHaveAttribute('data-action', 'close');
     expect(dismissBtn).toHaveAttribute('aria-label', ru.white.search.close);
 
