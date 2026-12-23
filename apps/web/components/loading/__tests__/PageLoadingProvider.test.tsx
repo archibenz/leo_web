@@ -309,7 +309,7 @@ describe('PageLoadingProvider', () => {
     expect(startViewTransition).toHaveBeenCalledTimes(2);
   });
 
-  it('skips View Transition on query-only navigation and clears direction after 420ms', async () => {
+  it('skips View Transition on query-only navigation and clears direction after 520ms', async () => {
     vi.useFakeTimers();
     const startViewTransition = vi.fn();
     setStartViewTransition(startViewTransition);
@@ -324,7 +324,9 @@ describe('PageLoadingProvider', () => {
     expect(document.documentElement.dataset.navDirection).toBe('fade');
     expect(bar()).toHaveAttribute('data-state', 'loading');
 
-    await act(async () => { vi.advanceTimersByTime(419); });
+    await act(async () => { vi.advanceTimersByTime(420); });
+    expect(document.documentElement.dataset.navDirection).toBe('fade');
+    await act(async () => { vi.advanceTimersByTime(99); });
     expect(document.documentElement.dataset.navDirection).toBe('fade');
     await act(async () => { vi.advanceTimersByTime(1); });
     expect(document.documentElement.dataset.navDirection).toBeUndefined();
@@ -384,6 +386,10 @@ describe('PageLoadingProvider', () => {
     expect(bar()).toHaveAttribute('data-state', 'loading');
 
     await act(async () => { vi.advanceTimersByTime(420); });
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+    await act(async () => { vi.advanceTimersByTime(99); });
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+    await act(async () => { vi.advanceTimersByTime(1); });
     expect(document.documentElement.dataset.navDirection).toBeUndefined();
   });
 
@@ -467,7 +473,7 @@ describe('PageLoadingProvider', () => {
     expect(document.documentElement.dataset.navDirection).toBeUndefined();
   });
 
-  it('sets popstate direction without invoking startViewTransition and clears after 420ms', async () => {
+  it('sets popstate direction without invoking startViewTransition and clears after 520ms', async () => {
     vi.useFakeTimers();
     const startViewTransition = vi.fn();
     setStartViewTransition(startViewTransition);
@@ -483,6 +489,10 @@ describe('PageLoadingProvider', () => {
     expect(bar()).toHaveAttribute('data-state', 'loading');
 
     await act(async () => { vi.advanceTimersByTime(420); });
+    expect(document.documentElement.dataset.navDirection).toBe('drill-back');
+    await act(async () => { vi.advanceTimersByTime(99); });
+    expect(document.documentElement.dataset.navDirection).toBe('drill-back');
+    await act(async () => { vi.advanceTimersByTime(1); });
     expect(document.documentElement.dataset.navDirection).toBeUndefined();
   });
 
@@ -568,7 +578,13 @@ describe('PageLoadingProvider', () => {
     expect(document.documentElement.dataset.navDirection).toBe('forward');
 
     await act(async () => {
-      vi.advanceTimersByTime(419);
+      vi.advanceTimersByTime(420);
+      await Promise.resolve();
+    });
+    expect(document.documentElement.dataset.navDirection).toBe('forward');
+
+    await act(async () => {
+      vi.advanceTimersByTime(99);
       await Promise.resolve();
     });
     expect(document.documentElement.dataset.navDirection).toBe('forward');

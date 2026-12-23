@@ -172,8 +172,8 @@ describe('WhiteHeaderActions active indicator', () => {
     expect(activeBag?.querySelector('.wv-nav-active-bar')).toHaveAttribute('aria-hidden', 'true');
     const favLink = container.querySelector('a[href="/ru/favourites"]');
     expect(favLink).not.toBeNull();
-    expect(favLink?.className).toContain('transition-colors');
-    expect(favLink?.className).toContain('duration-200');
+    expect(favLink?.className).toContain('transition-[color,transform]');
+    expect(favLink?.className).toContain('duration-300');
     expect(favLink?.querySelector('.wv-nav-active-bar')).toBeNull();
 
     rerender(

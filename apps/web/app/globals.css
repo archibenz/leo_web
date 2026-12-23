@@ -113,6 +113,7 @@
   --wv-ph-to: #e8e2d9;
   --wv-heart-shadow: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.9));
   --wv-card-shadow: 0 1px 2px rgba(28, 23, 20, 0.04), 0 14px 34px -18px rgba(28, 23, 20, 0.09);
+  --wv-ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
   --font-display: var(--font-body);
   --font-accent: var(--font-body);
   accent-color: var(--wv-ink);
@@ -812,8 +813,8 @@ h2.font-display:not(.wv-root *) {
   border-radius: 9999px;
   background-color: currentColor;
   transform-origin: center;
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 380ms var(--wv-ease-silk),
+    opacity 240ms var(--wv-ease-silk);
 }
 .wv-burger-top { top: 4px; }
 .wv-burger-mid { top: 9.25px; }
@@ -1020,7 +1021,8 @@ h2.font-display:not(.wv-root *) {
   --wv-button-fill: var(--wv-btn-fill, #1c1714);
   --wv-button-hover: var(--wv-btn-hover, #514035);
   --wv-button-pressed: var(--wv-btn-pressed, #3d2d22);
-  --wv-button-transition: background-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease;
+  --wv-button-surface-transition: background-size 480ms var(--wv-ease-silk), background-color 280ms ease, border-color 280ms ease, color 280ms ease;
+  --wv-button-transition: var(--wv-button-surface-transition), transform 240ms var(--wv-ease-silk);
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -1057,7 +1059,8 @@ h2.font-display:not(.wv-root *) {
 
 .wv-btn:active:not(:disabled) {
   background-color: var(--wv-button-pressed);
-  background-size: 0% 100%;
+  --wv-button-hover: var(--wv-button-pressed);
+  transform: scale(0.985);
 }
 /* Size-gated CTA: dimmed + non-actionable until a size is chosen. */
 .wv-btn:disabled {
@@ -1083,7 +1086,7 @@ h2.font-display:not(.wv-root *) {
   text-decoration: none;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
+  transition: background-color 320ms var(--wv-ease-silk), border-color 320ms var(--wv-ease-silk), color 320ms ease, transform 220ms var(--wv-ease-silk);
 }
 @media (hover: hover) {
   .wv-btn-secondary:hover:not(:disabled) {
@@ -1093,6 +1096,7 @@ h2.font-display:not(.wv-root *) {
 }
 .wv-btn-secondary:active:not(:disabled) {
   background: var(--wv-surface-active, #e9e2d7);
+  transform: scale(0.985);
 }
 .wv-btn-secondary:disabled {
   opacity: 0.45;
@@ -1103,7 +1107,7 @@ h2.font-display:not(.wv-root *) {
   border: 1px solid var(--wv-hair, #e7e2db);
   color: var(--wv-ink, #1c1714);
   background: transparent;
-  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  transition: border-color 300ms var(--wv-ease-silk), background-color 300ms var(--wv-ease-silk), color 300ms var(--wv-ease-silk), transform 200ms var(--wv-ease-silk);
 }
 @media (hover: hover) {
   .wv-size-chip:hover {
@@ -1111,6 +1115,9 @@ h2.font-display:not(.wv-root *) {
     background: var(--wv-btn-fill, #1c1714);
     color: var(--wv-btn-text, #fff);
   }
+}
+.wv-size-chip:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .wv-root select option {
@@ -1122,23 +1129,26 @@ h2.font-display:not(.wv-root *) {
   .wv-btn,
   .wv-btn-secondary,
   .wv-size-chip { transition: none; }
+  .wv-btn:active:not(:disabled),
+  .wv-btn-secondary:active:not(:disabled),
+  .wv-size-chip:active:not(:disabled) { transform: none; }
 }
 
 .wv-quickadd {
-  transform: translateY(100%);
+  transform: translate3d(0, 100%, 0);
   opacity: 0;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  transition: transform 520ms var(--wv-ease-silk), opacity 420ms var(--wv-ease-silk);
 }
 .wv-quickadd:where(.wv-btn) {
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease,
-    var(--wv-button-transition);
+  transition: transform 520ms var(--wv-ease-silk), opacity 420ms var(--wv-ease-silk),
+    var(--wv-button-surface-transition);
 }
 /* Reveal Quick Add on hover, or when keyboard focus lands anywhere inside the
    card (the trigger lives inside .wv-card, so :focus-within — not
    :focus-visible on the card itself — is what catches a tabbed-to trigger). */
 .wv-card:hover .wv-quickadd,
 .wv-card:focus-within .wv-quickadd {
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
   opacity: 1;
 }
 /* Touch devices have no hover, so the reveal-on-hover above would leave Quick
@@ -1146,9 +1156,17 @@ h2.font-display:not(.wv-root *) {
    persistent-pill pattern on Zara/H&M mobile cards). */
 @media (hover: none) {
   .wv-quickadd {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
     opacity: 1;
   }
+}
+
+@keyframes wv-panel-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+.wv-panel-in {
+  animation: wv-panel-in 300ms var(--wv-ease-silk) backwards;
 }
 
 /* Keyboard focus on white: the global ring is gold (var(--accent)) which is
@@ -1177,7 +1195,7 @@ h2.font-display:not(.wv-root *) {
 .wv-reveal {
   height: 0;
   overflow: hidden;
-  transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: height 420ms var(--wv-ease-silk);
 }
 .wv-reveal[data-open='true'] {
   height: var(--wv-reveal-h, 66px);
@@ -1188,7 +1206,7 @@ h2.font-display:not(.wv-root *) {
 .wv-reveal > * {
   opacity: 0;
   transform: translateY(-8px);
-  transition: opacity 0.26s ease-out, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 340ms var(--wv-ease-silk), transform 420ms var(--wv-ease-silk);
 }
 .wv-reveal[data-open='true'] > * {
   opacity: 1;
@@ -1293,11 +1311,21 @@ textarea {
      slivers around a scaling image — starting at 1.01 keeps every edge
      covered through the whole zoom. */
   transform: scale(1.01);
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 950ms var(--wv-ease-silk), opacity 650ms var(--wv-ease-silk);
   backface-visibility: hidden;
 }
 @media (hover: hover) {
-  .wv-zoom:hover img { transform: scale(1.05); }
+  .wv-zoom:hover img,
+  .wv-card:hover .wv-zoom img,
+  .group:hover .wv-zoom img {
+    transform: scale(1.045);
+  }
+}
+.wv-card:has(.wv-card-link:active) .wv-zoom img,
+a.wv-zoom:active img,
+a.group:active .wv-zoom img {
+  transform: scale(1.028);
+  transition-duration: 240ms;
 }
 
 /* Quiet text links draw a hairline underline. The rule lives on the inner
@@ -1320,7 +1348,7 @@ textarea {
   background: currentColor;
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 440ms var(--wv-ease-silk);
 }
 /* Touch has no real hover; without the guard a tap latches the wipe on. */
 @media (hover: hover) {
@@ -1346,7 +1374,7 @@ textarea {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   text-decoration-color: transparent;
-  transition: text-decoration-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: text-decoration-color 440ms var(--wv-ease-silk);
 }
 @media (hover: hover) {
   .wv-link-inline:hover {
@@ -1368,7 +1396,11 @@ textarea {
      кнопки размеров нет. Теперь это свойство самого класса. */
   position: relative;
   border-radius: 9999px;
-  transition: background-color 0.25s ease;
+  transition: background-color 320ms var(--wv-ease-silk),
+    color 280ms ease,
+    border-color 300ms var(--wv-ease-silk),
+    opacity 300ms var(--wv-ease-silk),
+    transform 260ms var(--wv-ease-silk);
 }
 @media (hover: hover) {
   .wv-tap:hover {
@@ -1392,19 +1424,25 @@ textarea {
   top: 50%;
   width: 34px;
   height: 34px;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(0.84);
+  opacity: 0;
   border-radius: 9999px;
   background-color: transparent;
-  transition: background-color 0.25s ease;
+  transition: transform 320ms var(--wv-ease-silk), opacity 260ms var(--wv-ease-silk), background-color 320ms var(--wv-ease-silk);
   z-index: -1;
 }
 @media (hover: hover) {
   .wv-tap-sm:hover::after {
     background-color: var(--wv-surface-hover, #f1ece4);
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
   }
 }
 .wv-tap-sm:active::after {
   background-color: var(--wv-surface-active, #e9e2d7);
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+  transition-duration: 180ms;
 }
 
 /* Opt-in scroll-driven entrance (add wv-scrub next to wv-rise): the block
@@ -1499,7 +1537,7 @@ textarea {
    worth making an event of. The label keeps its own layer so the fill goes
    behind it rather than over it. */
 .wv-cta {
-  transition: color 0.34s ease;
+  transition: color 380ms var(--wv-ease-silk), transform 240ms var(--wv-ease-silk);
 }
 .wv-cta::after {
   content: '';
@@ -1507,7 +1545,7 @@ textarea {
   inset: 0;
   background: var(--wv-btn-fill, #1c1714);
   transform: translateY(101%);
-  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 520ms var(--wv-ease-silk);
 }
 @media (hover: hover) {
   .wv-cta:hover {
@@ -1528,11 +1566,15 @@ textarea {
 }
 .wv-cta:active {
   color: var(--wv-btn-text, #fff) !important;
+  transform: scale(0.985);
 }
 @media (prefers-reduced-motion: reduce) {
   .wv-cta,
   .wv-cta::after {
     transition: none;
+  }
+  .wv-cta:active {
+    transform: none;
   }
 }
 
@@ -1550,7 +1592,7 @@ textarea {
      блок-предок, тем дальше промах, поэтому в шторке дефект не проявлялся и
      класс выглядел исправным. */
   position: relative;
-  transition: color 0.2s ease;
+  transition: color 320ms var(--wv-ease-silk), opacity 220ms var(--wv-ease-silk);
 }
 .wv-menu-link::before {
   content: '';
@@ -1562,12 +1604,20 @@ textarea {
   background: currentColor;
   transform: translateY(-50%) scaleX(0);
   transform-origin: left center;
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 520ms var(--wv-ease-silk);
 }
 .wv-menu-label {
   display: inline-block;
   transform-origin: left center;
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 520ms var(--wv-ease-silk);
+}
+.wv-menu-link:active {
+  color: var(--wv-ink, #1c1714);
+  opacity: 0.72;
+}
+.wv-menu-link:active .wv-menu-label {
+  transform: translateX(8px);
+  transition-duration: 180ms;
 }
 /* Pointer only: on touch, :hover latches after a tap and the link sticks
    shifted — the same trap as the tap discs. Keyboard focus keeps it. */
@@ -1606,11 +1656,11 @@ textarea {
 /* A single celebratory pop when something is saved. */
 @keyframes wv-pop {
   0% { transform: scale(1); }
-  40% { transform: scale(1.3); }
+  40% { transform: scale(1.22); }
   100% { transform: scale(1); }
 }
 .wv-pop {
-  animation: wv-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: wv-pop 440ms var(--wv-ease-silk);
 }
 
 /* Drawer items slide smoothly in on open and recede on close — bidirectional
@@ -1618,31 +1668,49 @@ textarea {
    via transitionDelay per item. */
 .wv-menu-item {
   opacity: 0;
-  transform: translate3d(-10px, 0, 0);
-  transition: opacity 160ms ease,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(-12px, 0, 0);
+  transition: opacity 220ms var(--wv-ease-silk),
+    transform 280ms var(--wv-ease-silk);
 }
 [data-drawer-state="open"] .wv-menu-item {
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 400ms var(--wv-ease-silk),
+    transform 460ms var(--wv-ease-silk);
 }
 [data-drawer-state="closing"] .wv-menu-item {
   opacity: 0;
-  transform: translate3d(-10px, 0, 0);
-  transition: opacity 160ms ease,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(-12px, 0, 0);
+  transition: opacity 220ms var(--wv-ease-silk),
+    transform 280ms var(--wv-ease-silk);
   transition-delay: 0ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .wv-rise { animation: none; opacity: 1; }
   .wv-quickadd { transition: opacity 0.2s ease; transform: none; }
+  .wv-panel-in { animation: none; }
   .wv-drift { animation: none; }
-  .wv-zoom img { transition: none; transform: scale(1.01); }
+  .wv-zoom img,
+  .wv-zoom:hover img,
+  .wv-card:hover .wv-zoom img,
+  .group:hover .wv-zoom img,
+  .wv-card:has(.wv-card-link:active) .wv-zoom img,
+  a.wv-zoom:active img,
+  a.group:active .wv-zoom img {
+    transition: none;
+    transform: scale(1.01);
+  }
   .wv-link-ink::after { transition: none; }
   .wv-link-inline { transition: none; }
+  .wv-tap,
+  .wv-tap-sm::after,
+  .wv-tap-sm:active::after { transition: none; }
+  .wv-tap-sm::after,
+  .wv-tap-sm:active::after {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
   .wv-menu-item,
   [data-drawer-state="open"] .wv-menu-item,
   [data-drawer-state="closing"] .wv-menu-item {
@@ -1653,6 +1721,14 @@ textarea {
   .wv-pop { animation: none; }
   .wv-gem { animation: none; }
   .wv-menu-link { transition: none; }
+  .wv-menu-link:active { opacity: 1; }
+  .wv-menu-link:active .wv-menu-label {
+    transform: none;
+    transition: none;
+  }
+  .wv-menu-link[aria-current='page']:active .wv-menu-label {
+    transform: translateX(34px);
+  }
   .wv-menu-link:hover, .wv-menu-link:focus-visible { transform: none; }
 }
 
@@ -1686,10 +1762,10 @@ textarea {
 .wv-arrow-link .wv-arrow-shaft {
   transform: scaleX(0.34);
   transform-origin: left center;
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 560ms var(--wv-ease-silk);
 }
 .wv-arrow-link .wv-arrow-head {
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 560ms var(--wv-ease-silk);
 }
 .wv-arrow-link:hover .wv-arrow-shaft,
 .wv-arrow-link:focus-visible .wv-arrow-shaft {
@@ -1741,10 +1817,10 @@ textarea {
    same way. Short and shallow: it appears without being asked for, so the
    movement should register and then get out of the way. */
 .wv-bagpop {
-  animation: wv-bagpop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wv-bagpop-in 420ms var(--wv-ease-silk) both;
 }
 .wv-bagpop-out {
-  animation: wv-bagpop-leave 0.26s ease-in both;
+  animation: wv-bagpop-leave 300ms var(--wv-ease-silk) both;
 }
 @keyframes wv-bagpop-in {
   from { opacity: 0; transform: translateY(-10px); }
@@ -1912,15 +1988,15 @@ html[data-vt-active="1"] footer[data-white-footer] {
 
 /* Soft fade on footer during Editorial Silk transitions. */
 ::view-transition-group(wv-footer) {
-  animation-duration: 200ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-duration: 280ms;
+  animation-timing-function: var(--wv-ease-silk);
 }
 ::view-transition-old(wv-footer) {
-  animation: wvVtFadeOut 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtFadeOut 280ms var(--wv-ease-silk) both;
   mix-blend-mode: normal;
 }
 ::view-transition-new(wv-footer) {
-  animation: wvVtFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtFadeIn 280ms var(--wv-ease-silk) both;
   mix-blend-mode: normal;
 }
 
@@ -1936,72 +2012,72 @@ html[data-vt-active="1"] footer[data-white-footer] {
 }
 @keyframes wvVtForwardOut {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(-18px, 0, 0); }
+  to { opacity: 0; transform: translate3d(-14px, 0, 0); }
 }
 @keyframes wvVtForwardIn {
-  from { opacity: 0; transform: translate3d(24px, 0, 0); }
+  from { opacity: 0; transform: translate3d(18px, 0, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes wvVtBackwardOut {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(18px, 0, 0); }
+  to { opacity: 0; transform: translate3d(14px, 0, 0); }
 }
 @keyframes wvVtBackwardIn {
-  from { opacity: 0; transform: translate3d(-24px, 0, 0); }
+  from { opacity: 0; transform: translate3d(-18px, 0, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes wvVtDrillInOut {
   from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.985); }
+  to { opacity: 0; transform: scale(0.988); }
 }
 @keyframes wvVtDrillInIn {
-  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.992); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.994); }
   to { opacity: 1; transform: none; }
 }
 @keyframes wvVtDrillBackOut {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 0; transform: translate3d(0, 8px, 0); }
 }
 @keyframes wvVtDrillBackIn {
-  from { opacity: 0; transform: scale(0.988); }
+  from { opacity: 0; transform: scale(0.99); }
   to { opacity: 1; transform: scale(1); }
 }
 
 ::view-transition-group(wv-page) {
-  animation-duration: 300ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-duration: 400ms;
+  animation-timing-function: var(--wv-ease-silk);
 }
 ::view-transition-old(wv-page) {
-  animation: wvVtFadeOut 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtFadeOut 320ms var(--wv-ease-silk) both;
   mix-blend-mode: normal;
 }
 ::view-transition-new(wv-page) {
-  animation: wvVtFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtFadeIn 360ms var(--wv-ease-silk) both;
   mix-blend-mode: normal;
 }
 html[data-nav-direction="forward"]::view-transition-old(wv-page) {
-  animation: wvVtForwardOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtForwardOut 300ms var(--wv-ease-silk) both;
 }
 html[data-nav-direction="forward"]::view-transition-new(wv-page) {
-  animation: wvVtForwardIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtForwardIn 400ms var(--wv-ease-silk) both;
 }
 html[data-nav-direction="backward"]::view-transition-old(wv-page) {
-  animation: wvVtBackwardOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtBackwardOut 300ms var(--wv-ease-silk) both;
 }
 html[data-nav-direction="backward"]::view-transition-new(wv-page) {
-  animation: wvVtBackwardIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtBackwardIn 400ms var(--wv-ease-silk) both;
 }
 html[data-nav-direction="drill-in"]::view-transition-old(wv-page) {
-  animation: wvVtDrillInOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtDrillInOut 320ms var(--wv-ease-silk) both;
 }
 html[data-nav-direction="drill-in"]::view-transition-new(wv-page) {
-  animation: wvVtDrillInIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtDrillInIn 440ms var(--wv-ease-silk) both;
 }
 html[data-nav-direction="drill-back"]::view-transition-old(wv-page) {
-  animation: wvVtDrillBackOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtDrillBackOut 300ms var(--wv-ease-silk) both;
 }
 html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
-  animation: wvVtDrillBackIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wvVtDrillBackIn 400ms var(--wv-ease-silk) both;
 }
 
 /* Active-tab underline bar inside WhiteHeaderActions 44x44 icon span. */
@@ -2024,7 +2100,7 @@ html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
   border-radius: 9999px;
   background: currentColor;
   transform: translateX(-50%);
-  animation: wvNavBarIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: wvNavBarIn 320ms var(--wv-ease-silk) backwards;
   pointer-events: none;
 }
 
@@ -2033,7 +2109,12 @@ html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
    Telegram» и низ подвала — подписку и ссылки, — пока не нажмёшь «Хорошо»
    (вычистка 26.09). Отступ снизу ничего выше не сдвигает. */
 .wv-root {
+  --wv-ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
   padding-bottom: var(--wv-cookie-h, 0px);
+}
+.wv-root a,
+.wv-root button {
+  -webkit-tap-highlight-color: transparent;
 }
 
 @keyframes pageEnter {
@@ -2049,7 +2130,7 @@ html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
 @keyframes pageEnterForward {
   from {
     opacity: 0;
-    transform: translate3d(18px, 0, 0);
+    transform: translate3d(14px, 0, 0);
   }
   to {
     opacity: 1;
@@ -2059,7 +2140,7 @@ html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
 @keyframes pageEnterBackward {
   from {
     opacity: 0;
-    transform: translate3d(-18px, 0, 0);
+    transform: translate3d(-14px, 0, 0);
   }
   to {
     opacity: 1;
@@ -2069,7 +2150,7 @@ html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
 @keyframes pageEnterDrillIn {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.992);
+    transform: translate3d(0, 10px, 0) scale(0.994);
   }
   to {
     opacity: 1;
@@ -2079,7 +2160,7 @@ html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
 @keyframes pageEnterDrillBack {
   from {
     opacity: 0;
-    transform: scale(0.988);
+    transform: scale(0.99);
   }
   to {
     opacity: 1;
@@ -2112,19 +2193,19 @@ body:has([data-edit-bar='full']) [data-edit-bar='intent'] {
    кадр, который браузер может нарисовать до первого шага анимации. Вперёд он
    не заливает ничего, и в этом вся разница. */
 .page-enter {
-  animation: pageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pageEnter 340ms var(--wv-ease-silk) backwards;
 }
 html[data-nav-direction="forward"] .page-enter {
-  animation: pageEnterForward 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pageEnterForward 380ms var(--wv-ease-silk) backwards;
 }
 html[data-nav-direction="backward"] .page-enter {
-  animation: pageEnterBackward 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pageEnterBackward 380ms var(--wv-ease-silk) backwards;
 }
 html[data-nav-direction="drill-in"] .page-enter {
-  animation: pageEnterDrillIn 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pageEnterDrillIn 420ms var(--wv-ease-silk) backwards;
 }
 html[data-nav-direction="drill-back"] .page-enter {
-  animation: pageEnterDrillBack 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pageEnterDrillBack 380ms var(--wv-ease-silk) backwards;
 }
 /* Avoid double animation while a View Transition is running. */
 html[data-vt-active="1"] .page-enter,
@@ -2145,7 +2226,7 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
   background: currentColor;
   opacity: 0.06;
   transform: translateX(-101%);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 340ms var(--wv-ease-silk);
 }
 .wv-owner-link:focus-visible::before { transform: none; }
 .wv-owner-link:active:not(:disabled) { opacity: 0.75; }

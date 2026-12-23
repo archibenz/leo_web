@@ -52,7 +52,7 @@ export default function WhiteLookbookShowcase({locale, looks}: {locale: string; 
                 <Link
                   href={href}
                   aria-label={name}
-                  className={`wv-rise wv-ph relative block aspect-[3/4] w-full overflow-hidden ${reversed ? 'lg:order-2' : ''}`}
+                  className={`wv-rise wv-ph wv-zoom relative block aspect-[3/4] w-full overflow-hidden ${reversed ? 'lg:order-2' : ''}`}
                 >
                   {lookImage && (
                     <Image src={lookImage} alt={name} fill priority={i === 0} sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
@@ -68,7 +68,7 @@ export default function WhiteLookbookShowcase({locale, looks}: {locale: string; 
                       CTA); mt-4 trims the visual gap the taller box would add. */}
                   <Link
                     href={href}
-                    className="mt-4 inline-flex min-h-11 items-center text-[12px] uppercase tracking-[0.2em] transition-opacity hover:opacity-60"
+                    className="mt-4 inline-flex min-h-11 items-center text-[12px] uppercase tracking-[0.2em] transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-65 active:opacity-65 motion-reduce:transition-none"
                     style={{color: INK}}
                   >
                     {t('shopLook')} →

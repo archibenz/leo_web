@@ -165,7 +165,7 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], i
               aria-label={t('searchProducts')}
               aria-expanded={searchOpen}
               aria-controls="wv-shop-search-region"
-              className="flex h-11 w-11 items-center justify-center sm:hidden"
+              className="flex h-11 w-11 items-center justify-center transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-60 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 sm:hidden"
               style={{color: INK}}
             >
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" aria-hidden="true">
@@ -216,7 +216,7 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], i
                   searchRef.current?.focus();
                 }}
                 aria-label={t('clearSearch')}
-                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-[16px] leading-none transition-opacity hover:opacity-60"
+                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-[16px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-60 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
                 style={{color: MUTED}}
               >
                 ×
@@ -250,7 +250,7 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], i
                 type="button"
                 onClick={() => pickCat(c)}
                 aria-pressed={cat === c}
-                className="inline-flex min-h-11 shrink-0 items-center pr-5 text-[12px] uppercase tracking-[0.16em] transition-colors"
+                className="inline-flex min-h-11 shrink-0 items-center pr-5 text-[12px] uppercase tracking-[0.16em] transition-[color,opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-75 active:opacity-65 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
                 style={{color: cat === c ? INK : MUTED, fontWeight: cat === c ? 600 : 400}}
               >
                 {catLabel(c)}
@@ -295,7 +295,7 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], i
             <button
               type="button"
               onClick={clearFilters}
-              className="-my-3 inline-flex min-h-11 items-center text-[12px] uppercase tracking-[0.16em] underline decoration-1 underline-offset-2 transition-opacity hover:opacity-60"
+              className="-my-3 inline-flex min-h-11 items-center text-[12px] uppercase tracking-[0.16em] underline decoration-1 underline-offset-2 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-60 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
               style={{color: INK}}
             >
               {t('clearFilters')} ×

@@ -336,11 +336,11 @@ export default function WhitePdpShowcase({
             same line. The box stays exactly text-height; only the touch target
             is larger. */}
         <nav className="py-2 text-[11px] uppercase tracking-[0.18em] sm:py-5" style={{color: MUTED}} aria-label={t('breadcrumb')}>
-          <Link href={`/${locale}`} className="wv-tap relative transition-opacity hover:opacity-60">REINASLEO</Link>
+          <Link href={`/${locale}`} className="wv-tap relative transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-60 motion-reduce:transition-none">REINASLEO</Link>
           <span className="mx-2">/</span>
           {/* size 11 matches the type: the default 13 drew a head taller than the
               caps beside it. Alignment is in globals.css — see .wv-crumb-arrow. */}
-          <Link href={`/${locale}/shop`} className="wv-arrow-link wv-crumb-arrow wv-tap relative whitespace-nowrap transition-opacity hover:opacity-60">
+          <Link href={`/${locale}/shop`} className="wv-arrow-link wv-crumb-arrow wv-tap relative whitespace-nowrap transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-60 motion-reduce:transition-none">
             <WhiteArrow back size={11} />
             <span className="ml-2">{t('shop')}</span>
           </Link>
@@ -454,7 +454,7 @@ export default function WhitePdpShowcase({
                   >
                     <span
                       aria-hidden="true"
-                      className="h-8 w-8 rounded-full transition-transform motion-safe:group-hover:scale-105"
+                      className="h-8 w-8 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:[@media(hover:hover)]:group-hover:scale-105 group-active:scale-95 active:scale-95 motion-reduce:transition-none motion-reduce:group-active:scale-100 motion-reduce:active:scale-100"
                       style={{background: c.hex, outline: color === c.key ? `1.5px solid ${INK}` : `1px solid ${HAIR}`, outlineOffset: '3px'}}
                     />
                   </button>
@@ -477,7 +477,7 @@ export default function WhitePdpShowcase({
                     onClick={() => setSize(s)}
                     disabled={!inStock && !hasOzonVariants(product.key)}
                     aria-pressed={size === s}
-                    className="wv-tap h-11 min-w-11 rounded-full px-4 text-[13px] tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+                    className="wv-tap h-11 min-w-11 rounded-full px-4 text-[13px] tracking-wide transition-[background-color,border-color,color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100"
                     style={{
                       border: `1px solid ${size === s ? INK : HAIR}`,
                       background: size === s ? INK : 'transparent',
@@ -522,7 +522,7 @@ export default function WhitePdpShowcase({
                 }}
                 aria-pressed={favourited}
                 aria-label={favourited ? t('removeFav') : t('addFav')}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--wv-surface-hover)] sm:h-[52px] sm:w-[52px]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,border-color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:bg-[var(--wv-surface-hover)] active:bg-[var(--wv-surface-active)] active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100 sm:h-[52px] sm:w-[52px]"
                 style={{border: `1px solid ${favourited ? SIGNAL : HAIR}`}}
               >
                 <WhiteFavHeart filled={favourited} size={18} />
@@ -640,7 +640,7 @@ export default function WhitePdpShowcase({
             type="button"
             onClick={() => setZoomed(false)}
             aria-label={t('close')}
-            className="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center transition-opacity hover:opacity-60"
+            className="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-60 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
             style={{color: INK}}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="square" aria-hidden="true">
@@ -652,7 +652,7 @@ export default function WhitePdpShowcase({
           <div
             ref={lbTrackRef}
             className={`relative h-[88%] w-[92%] overflow-hidden ${
-              lbDismissing ? '' : 'transition-transform duration-300 ease-out motion-reduce:transition-none'
+              lbDismissing ? '' : 'transition-transform duration-[340ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none'
             }`}
             style={{transform: `translateY(${lbDismissY}px)`}}
             onClick={(e) => e.stopPropagation()}
@@ -707,7 +707,7 @@ export default function WhitePdpShowcase({
           transform it glides with the same 300ms as the slide-in. */}
       {!marketplaceOnly && <div
         aria-hidden={!showSticky}
-        className={`fixed inset-x-0 bottom-0 z-[60] border-t px-6 pt-3 backdrop-blur-sm transition-transform duration-300 ease-out lg:hidden motion-reduce:transition-none ${
+        className={`fixed inset-x-0 bottom-0 z-[60] border-t px-6 pt-3 backdrop-blur-sm transition-transform duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden motion-reduce:transition-none ${
           showSticky ? '' : 'pointer-events-none'
         }`}
         style={{

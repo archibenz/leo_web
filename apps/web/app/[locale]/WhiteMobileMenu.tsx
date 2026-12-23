@@ -23,7 +23,7 @@ import styles from './WhiteMobileMenu.module.css';
 // reduced-motion safe. Focus-trapped; ESC + scroll-lock (restores the white
 // portal's own lock); focus returns to the hamburger on close (WCAG 2.4.3).
 
-const SLIDE_MS = 280;
+const SLIDE_MS = 380;
 
 type TriggerBox = {left: number; top: number; width: number; height: number};
 
@@ -86,8 +86,8 @@ function WhiteMobileMenuDrawer({
       <div
         aria-hidden="true"
         onClick={onBackdropClose}
-        className={`fixed inset-0 z-[1200] backdrop-blur-[1px] transition-opacity ease-out motion-reduce:transition-none ${open ? '' : 'pointer-events-none'}`}
-        style={{background: 'var(--wv-scrim, rgba(28,23,20,0.30))', opacity: entered ? 1 : 0, transitionDuration: '250ms', transitionDelay: '20ms'}}
+        className={`fixed inset-0 z-[1200] backdrop-blur-[1px] transition-opacity motion-reduce:transition-none ${open ? '' : 'pointer-events-none'}`}
+        style={{background: 'var(--wv-scrim, rgba(28,23,20,0.30))', opacity: entered ? 1 : 0, transitionDuration: entered ? '380ms' : '300ms', transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)'}}
       />
       <aside
         ref={panelRef}
@@ -115,7 +115,7 @@ function WhiteMobileMenuDrawer({
             width: triggerBox && triggerBox.width > 0 ? `${triggerBox.width}px` : undefined,
             height: triggerBox && triggerBox.height > 0 ? `${triggerBox.height}px` : undefined,
           }}
-          className="wv-twin fixed z-10 flex h-11 w-11 items-center justify-center active:scale-90 motion-reduce:active:scale-100"
+          className="wv-twin fixed z-10 flex h-11 w-11 items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           <BurgerIcon open={entered} />
         </button>
@@ -129,8 +129,8 @@ function WhiteMobileMenuDrawer({
             boxShadow: '30px 0 60px -30px var(--wv-shadow, rgba(28,23,20,0.5))',
             transform: entered ? 'translate3d(0, 0, 0)' : 'translate3d(-100%, 0, 0)',
             transitionProperty: 'transform',
-            transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            transitionDuration: entered ? '340ms' : '260ms',
+            transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+            transitionDuration: entered ? '460ms' : '340ms',
           }}
         >
           <div aria-hidden="true" className={styles.rail} style={{height: `${Math.max(48, (triggerBox?.top ?? 0) + 48)}px`}} />
@@ -153,7 +153,7 @@ function WhiteMobileMenuDrawer({
               {/* A personal hello right under the brand — the account is one tap
                   away. The greeting reads larger and the sign-in sits below it on
                   its own line, roomier to the touch. */}
-              <div className={`wv-menu-item mt-4 flex flex-col items-center gap-3 ${styles.greeting}`} style={{transitionDelay: '20ms'}}>
+              <div className={`wv-menu-item mt-4 flex flex-col items-center gap-3 ${styles.greeting}`} style={{transitionDelay: '30ms'}}>
                 <span className="text-[17px] leading-snug md:text-[19px]" style={{color: INK}}>
                   {user ? t('welcomeName', {name: user.name}) : t('welcome')}
                 </span>
@@ -180,7 +180,7 @@ function WhiteMobileMenuDrawer({
                       onClick={onBackdropClose}
                       aria-current={active ? 'page' : undefined}
                       className="wv-menu-item wv-menu-link flex min-h-11 items-center font-display text-[26px] font-light tracking-[-0.01em] md:text-[30px]"
-                      style={{color: active ? INK : MUTED, fontWeight: active ? 500 : 300, transitionDelay: `${30 + links.indexOf(l) * 15}ms`}}
+                      style={{color: active ? INK : MUTED, fontWeight: active ? 500 : 300, transitionDelay: `${50 + links.indexOf(l) * 24}ms`}}
                     >
                       <span className="wv-menu-label">{l.label}</span>
                     </Link>
@@ -206,7 +206,7 @@ function WhiteMobileMenuDrawer({
                     // под буквами, а не под коробкой, поэтому на глаз строка
                     // осталась той же; шире стала только зона нажатия.
                     className="wv-menu-item wv-link flex min-h-11 items-center self-stretch text-[11px] uppercase tracking-[0.12em] md:text-[12px]"
-                    style={{color: active ? INK : MUTED, fontWeight: active ? 600 : 400, textDecoration: active ? 'underline' : 'none', textUnderlineOffset: '3px', textDecorationThickness: '1px', transitionDelay: `${105 + i * 15}ms`}}
+                    style={{color: active ? INK : MUTED, fontWeight: active ? 600 : 400, textDecoration: active ? 'underline' : 'none', textUnderlineOffset: '3px', textDecorationThickness: '1px', transitionDelay: `${150 + i * 20}ms`}}
                   >
                     <span className="wv-link-ink">{sc.label}</span>
                   </Link>
@@ -214,7 +214,7 @@ function WhiteMobileMenuDrawer({
               })}
             </div>
 
-            <div className={`wv-menu-item mx-6 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 border-t pb-6 pt-3 text-[12px] uppercase tracking-[0.12em] md:gap-6 md:text-[13px] ${styles.bottom}`} style={{transitionDelay: '180ms', borderColor: HAIR, color: INK}}>
+            <div className={`wv-menu-item mx-6 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 border-t pb-6 pt-3 text-[12px] uppercase tracking-[0.12em] md:gap-6 md:text-[13px] ${styles.bottom}`} style={{transitionDelay: '210ms', borderColor: HAIR, color: INK}}>
               <Link href={`/${locale}/account`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
                 <span className="wv-link-ink">{t('account')}</span>
               </Link>
@@ -314,7 +314,7 @@ export default function WhiteMobileMenu({locale, activeCat}: {locale: string; ac
         aria-expanded={open}
         aria-label={t('openMenu')}
         style={{WebkitTapHighlightColor: 'transparent'}}
-        className={`-ml-2 flex h-11 w-11 shrink-0 items-center justify-center active:scale-90 motion-reduce:active:scale-100 ${shown ? 'opacity-0 pointer-events-none' : ''}`}
+        className={`-ml-2 flex h-11 w-11 shrink-0 items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 ${shown ? 'opacity-0 pointer-events-none' : ''}`}
       >
         <BurgerIcon open={false} />
       </button>

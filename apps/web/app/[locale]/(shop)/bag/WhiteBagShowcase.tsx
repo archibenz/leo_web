@@ -73,7 +73,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                   <Link
                     href={href}
                     aria-label={(ru ? i.ru : i.en)}
-                    className="wv-ph relative row-span-2 aspect-[3/4] w-[88px] overflow-hidden sm:w-24"
+                    className="wv-ph wv-zoom relative row-span-2 aspect-[3/4] w-[88px] overflow-hidden sm:w-24"
                   >
                     <Image src={image} alt="" fill sizes="96px" className="object-cover" />
                   </Link>
@@ -95,7 +95,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                     type="button"
                     onClick={() => remove(i.id)}
                     aria-label={t('removeFromBag', {name: ru ? i.ru : i.en})}
-                    className="-mr-2 -mt-2 flex h-11 w-11 items-start justify-end self-start pr-2 pt-2 text-[18px] leading-none transition-opacity hover:opacity-60"
+                    className="-mr-2 -mt-2 flex h-11 w-11 items-start justify-end self-start pr-2 pt-2 text-[18px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-55 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
                     style={{color: MUTED}}
                   >
                     ×
@@ -109,7 +109,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                         onClick={() => setQty(i.id, i.qty - 1)}
                         disabled={i.qty <= 1}
                         aria-label={t('decreaseQty')}
-                        className="flex h-11 w-11 items-center justify-center text-[16px] leading-none transition-opacity hover:opacity-60 disabled:opacity-30"
+                        className="flex h-11 w-11 items-center justify-center text-[16px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-55 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-30 disabled:active:scale-100"
                         style={{color: INK}}
                       >
                         −
@@ -119,7 +119,7 @@ export default function WhiteBagShowcase({locale, products}: {locale: string; pr
                         type="button"
                         onClick={() => setQty(i.id, i.qty + 1)}
                         aria-label={t('increaseQty')}
-                        className="flex h-11 w-11 items-center justify-center text-[16px] leading-none transition-opacity hover:opacity-60"
+                        className="flex h-11 w-11 items-center justify-center text-[16px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:opacity-55 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
                         style={{color: INK}}
                       >
                         +

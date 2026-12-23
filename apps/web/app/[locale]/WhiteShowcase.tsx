@@ -233,11 +233,11 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
 
       {/* Lookbook — editorial brand statement */}
       <EditableSection section={setsTeaser} label="Блок образов">
-      <section id="wv-atelier" className="mt-8 scroll-mt-24 border-t sm:mt-12" style={{borderColor: HAIR}}>
+      <section id="wv-atelier" className="mt-8 scroll-mt-24 border-t pt-12 pb-16 sm:mt-12 sm:pt-16 sm:pb-24 lg:pt-20 lg:pb-28" style={{borderColor: HAIR}}>
         {/* Full-width: the photograph runs to the left edge of the screen with no
             frame around it; the copy column keeps its own padding so it stays
             readable however wide the display. */}
-        <div className="grid items-center gap-0 lg:grid-cols-2">
+        <div className="mx-auto grid max-w-[1400px] items-center gap-0 sm:px-10 lg:grid-cols-2 lg:gap-12">
           {/* 3:4 on both breakpoints — the film's own ratio, so it plays whole
               with nothing cropped away. A fixed ratio rather than stretching to
               the copy column: left to stretch, the cell grew wider with the
@@ -272,7 +272,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
               className="absolute inset-0"
             />
           </div>
-          <div className="wv-rise wv-scrub wv-delay-1 flex flex-col justify-center px-6 py-16 sm:px-12 lg:px-20 lg:py-24 xl:px-28">
+          <div className="wv-rise wv-scrub wv-delay-1 flex flex-col justify-center px-6 pt-12 pb-2 sm:px-2 lg:px-10 lg:py-12 xl:px-16">
             <p className="mb-7 text-[11px] uppercase tracking-[0.32em]" style={{color: MUTED}}>{setsEyebrow}</p>
             <h2 className="font-display text-[30px] font-light leading-[1.1] tracking-tight sm:text-[40px]">
               {setsLines.map((line, i) => (

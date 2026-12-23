@@ -66,7 +66,7 @@ export default function WhiteHeader({locale, left, right, activeCat, noticeBanne
   const headerHidden = !bannerModalOpen && hidden;
   return (
     <>
-    <header ref={headerRef} data-white-header="" data-header-hidden={headerHidden ? 'true' : 'false'} className="sticky top-0 z-50 backdrop-blur-md transition-transform duration-300 ease-out motion-reduce:transition-none" style={{background: 'var(--wv-header-bg, rgba(255,255,255,0.78))', borderBottom: `1px solid ${HAIR}`, transform: headerHidden ? 'translateY(-100%)' : 'translateY(0)', ...(bannerModalOpen ? {position: 'fixed', left: 0, width: 'calc(100% - var(--removed-body-scroll-bar-size, 0px))'} : {})}}>
+    <header ref={headerRef} data-white-header="" data-header-hidden={headerHidden ? 'true' : 'false'} className="sticky top-0 z-50 backdrop-blur-md transition-transform duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none" style={{background: 'var(--wv-header-bg, rgba(255,255,255,0.78))', borderBottom: `1px solid ${HAIR}`, transform: headerHidden ? 'translateY(-100%)' : 'translateY(0)', ...(bannerModalOpen ? {position: 'fixed', left: 0, width: 'calc(100% - var(--removed-body-scroll-bar-size, 0px))'} : {})}}>
       {/* Skip-link: first focusable element so keyboard users bypass the repeated
           nav straight to <main id="wv-main"> (WCAG 2.4.1). */}
       <Link

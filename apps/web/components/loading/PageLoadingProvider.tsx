@@ -7,7 +7,7 @@ import { PageLoadingController } from './page-loading-controller';
 import './page-loading.css';
 
 const VT_CAP_MS = 420;
-const DIRECTION_CLEAR_MS = 420;
+const DIRECTION_CLEAR_MS = 520;
 
 type ViewTransitionLike = {
   finished?: Promise<void>;
@@ -105,6 +105,35 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
     }, DIRECTION_CLEAR_MS);
   }, [clearDirectionTimer]);
 
+  const armDirectionClearOnCommit = useCallback((seq: number, id: number) => {
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    const cleanup = () => {
+      if (!active) return;
+      active = false;
+      unsubscribe?.();
+      unsubscribe = null;
+      if (pendingWaitCleanupRef.current === cleanup) {
+        pendingWaitCleanupRef.current = null;
+      }
+    };
+    const checkCommit = () => {
+      if (!active) return;
+      if (activeTransitionSeqRef.current !== seq) {
+        cleanup();
+        return;
+      }
+      const snap = controller.getSnapshot();
+      if (snap.id > id || (snap.id === id && snap.phase !== 'loading')) {
+        cleanup();
+        scheduleDirectionClear(seq);
+      }
+    };
+    pendingWaitCleanupRef.current = cleanup;
+    unsubscribe = controller.subscribe(checkCommit);
+    checkCommit();
+  }, [controller, scheduleDirectionClear]);
+
   const navigate = useCallback((action: () => void, target: string | null) => {
     const fromRoute = browserRoute();
     const direction = target ? resolveNavDirection(fromRoute, target) : 'fade';
@@ -130,6 +159,7 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
         delete document.documentElement.dataset.vtActive;
       }
       scheduleDirectionClear(seq);
+      armDirectionClearOnCommit(seq, id);
       runAction();
       return;
     }
@@ -140,6 +170,7 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
         delete document.documentElement.dataset.vtActive;
       }
       scheduleDirectionClear(seq);
+      armDirectionClearOnCommit(seq, id);
       runAction();
       return;
     }
@@ -215,6 +246,7 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
       if (!callbackCalled) runAction();
       if (activeTransitionSeqRef.current === seq) {
         scheduleDirectionClear(seq);
+        armDirectionClearOnCommit(seq, id);
       }
       return;
     }
@@ -246,7 +278,7 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
     } else {
       scheduleDirectionClear(seq);
     }
-  }, [cancelPendingWait, clearDirectionTimer, controller, scheduleDirectionClear]);
+  }, [armDirectionClearOnCommit, cancelPendingWait, clearDirectionTimer, controller, scheduleDirectionClear]);
 
   useEffect(() => {
     if (!pending && operation.current !== null) controller.transitionSettled(operation.current);
@@ -265,7 +297,8 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
           document.documentElement.dataset.navDirection = resolveNavDirection(lastRoute, target, { isPopState: true });
         }
         scheduleDirectionClear(seq);
-        controller.begin(lastRoute, target);
+        const id = controller.begin(lastRoute, target);
+        armDirectionClearOnCommit(seq, id);
       }
       lastRoute = target;
     };
@@ -273,7 +306,7 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
     const unsubscribe = controller.subscribe(updateRoute);
     window.addEventListener('popstate', onPopState);
     return () => { unsubscribe(); window.removeEventListener('popstate', onPopState); };
-  }, [cancelPendingWait, clearDirectionTimer, controller, scheduleDirectionClear]);
+  }, [armDirectionClearOnCommit, cancelPendingWait, clearDirectionTimer, controller, scheduleDirectionClear]);
 
   useEffect(() => {
     return () => {

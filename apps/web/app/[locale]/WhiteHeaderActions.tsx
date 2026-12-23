@@ -50,7 +50,7 @@ function Action({
       <span className="sr-only">{ariaLabel}</span>
     </span>
   ) : (
-    <Link href={href} aria-label={ariaLabel} className={`${WRAP} transition-colors duration-200`}>
+    <Link href={href} aria-label={ariaLabel} className={`${WRAP} transition-[color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100`}>
       {inner}
     </Link>
   );
@@ -79,7 +79,7 @@ export default function WhiteHeaderActions({
         <Link
           href={`/${locale}/shop?focus=search`}
           aria-label={t('searchCollection')}
-          className={`${WRAP} hidden transition-colors duration-200 md:flex`}
+          className={`${WRAP} hidden transition-[color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 md:flex`}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
