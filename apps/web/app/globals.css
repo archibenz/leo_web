@@ -795,127 +795,46 @@ h2.font-display:not(.wv-root *) {
 }
 
 /* ============================================
-   Hamburger → X animation - SYMMETRIC CROSS
-   ============================================ */
-
-/* 
- * Use fill-box so transform-origin: center is relative to each line's bounding box.
- * This ensures rotation happens around the center of each line after translation.
- */
-.hamburger-line {
-  transform-box: fill-box;
-  transform-origin: center center;
-  will-change: transform, opacity;
+   Interruptible Burger ↔ Cross (CSS transitions)
+   ============================================
+   No permanent will-change at rest (Chrome Skia Graphite/Metal safety). */
+.wv-burger {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
 }
-
-/* Hamburger → X: top line moves to center then rotates 45° */
-@keyframes hamburgerToX-top {
-  0% { 
-    transform: translateY(0) rotate(0deg); 
-  }
-  50% { 
-    transform: translateY(5px) rotate(0deg); 
-  }
-  100% { 
-    transform: translateY(5px) rotate(45deg); 
-  }
+.wv-burger-bar {
+  position: absolute;
+  left: 1px;
+  width: 18px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform-origin: center;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-
-/* Hamburger → X: middle line fades out */
-@keyframes hamburgerToX-middle {
-  0% { 
-    opacity: 1; 
-  }
-  100% { 
-    opacity: 0; 
-  }
+.wv-burger-top { top: 4px; }
+.wv-burger-mid { top: 9.25px; }
+.wv-burger-bot { top: 14.5px; }
+.wv-burger[data-open="true"] .wv-burger-top {
+  transform: translate3d(0, 5.25px, 0) rotate(45deg);
 }
-
-/* Hamburger → X: bottom line moves to center then rotates -45° */
-@keyframes hamburgerToX-bottom {
-  0% { 
-    transform: translateY(0) rotate(0deg); 
-  }
-  50% { 
-    transform: translateY(-5px) rotate(0deg); 
-  }
-  100% { 
-    transform: translateY(-5px) rotate(-45deg); 
-  }
+.wv-burger[data-open="true"] .wv-burger-mid {
+  opacity: 0;
+  transform: scaleX(0);
 }
-
-/* X → Hamburger: reverse animations */
-@keyframes XToHamburger-top {
-  0% { 
-    transform: translateY(5px) rotate(45deg); 
-  }
-  50% { 
-    transform: translateY(5px) rotate(0deg); 
-  }
-  100% { 
-    transform: translateY(0) rotate(0deg); 
-  }
-}
-
-@keyframes XToHamburger-middle {
-  0% { 
-    opacity: 0; 
-  }
-  100% { 
-    opacity: 1; 
-  }
-}
-
-@keyframes XToHamburger-bottom {
-  0% { 
-    transform: translateY(-5px) rotate(-45deg); 
-  }
-  50% { 
-    transform: translateY(-5px) rotate(0deg); 
-  }
-  100% { 
-    transform: translateY(0) rotate(0deg); 
-  }
-}
-
-/* OPEN state - animate to X */
-.hamburger-open .hamburger-top {
-  animation: hamburgerToX-top 350ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.hamburger-open .hamburger-middle {
-  animation: hamburgerToX-middle 200ms ease-out forwards;
-}
-
-.hamburger-open .hamburger-bottom {
-  animation: hamburgerToX-bottom 350ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-/* CLOSE state - animate back to hamburger */
-.hamburger-close .hamburger-top {
-  animation: XToHamburger-top 350ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.hamburger-close .hamburger-middle {
-  animation: XToHamburger-middle 200ms ease-out 150ms forwards;
-}
-
-.hamburger-close .hamburger-bottom {
-  animation: XToHamburger-bottom 350ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.wv-burger[data-open="true"] .wv-burger-bot {
+  transform: translate3d(0, -5.25px, 0) rotate(-45deg);
 }
 
 /* Reduced motion: instant transitions */
 @media (prefers-reduced-motion: reduce) {
-  .hamburger-open .hamburger-top,
-  .hamburger-open .hamburger-middle,
-  .hamburger-open .hamburger-bottom,
-  .hamburger-close .hamburger-top,
-  .hamburger-close .hamburger-middle,
-  .hamburger-close .hamburger-bottom {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
+  .wv-burger-bar {
+    transition: none;
   }
-  
+
   .search-expand-input {
     transition-duration: 0.01ms !important;
   }
@@ -1541,17 +1460,6 @@ textarea {
   .wv-tiles { display: none; }
 }
 
-/* The closing accent belongs to the burger: inside the drawer's twin the
-   X unfolds back into lines over the whole ride home, not in a blink. */
-.wv-twin .hamburger-close .hamburger-top,
-.wv-twin .hamburger-close .hamburger-bottom {
-  animation-duration: 250ms;
-}
-.wv-twin .hamburger-close .hamburger-middle {
-  animation-duration: 170ms;
-  animation-delay: 80ms;
-}
-
 /* The dialog container takes focus on open (instead of its first link) —
    it needs no ring of its own. */
 .wv-root aside[role="dialog"]:focus,
@@ -1705,15 +1613,27 @@ textarea {
   animation: wv-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Drawer items arrive one after another — a short slide from the panel's
-   direction, cadence set inline per item. */
-@keyframes wv-menu-in {
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 1; transform: none; }
-}
+/* Drawer items slide smoothly in on open and recede on close — bidirectional
+   CSS transitions driven by parent [data-drawer-state], cadence set inline
+   via transitionDelay per item. */
 .wv-menu-item {
   opacity: 0;
-  animation: wv-menu-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform: translate3d(-10px, 0, 0);
+  transition: opacity 160ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-drawer-state="open"] .wv-menu-item {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-drawer-state="closing"] .wv-menu-item {
+  opacity: 0;
+  transform: translate3d(-10px, 0, 0);
+  transition: opacity 160ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1723,7 +1643,13 @@ textarea {
   .wv-zoom img { transition: none; transform: scale(1.01); }
   .wv-link-ink::after { transition: none; }
   .wv-link-inline { transition: none; }
-  .wv-menu-item { animation: none; opacity: 1; }
+  .wv-menu-item,
+  [data-drawer-state="open"] .wv-menu-item,
+  [data-drawer-state="closing"] .wv-menu-item {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
   .wv-pop { animation: none; }
   .wv-gem { animation: none; }
   .wv-menu-link { transition: none; }
@@ -1954,8 +1880,152 @@ a.wv-ticker-link:focus-visible {
 /* Пока страница витрины стримится и вместо неё стоит заглушка (loading.tsx,
    data-shop-loading), подвала нет в раскладке: иначе он ждёт под заглушкой во
    весь экран и прыгает вверх, когда страница приходит короче (CLS). */
-.wv-root:has([data-shop-loading]) > footer {
+html:not([data-vt-active="1"]) .wv-root:has([data-shop-loading]) > footer {
   display: none;
+}
+
+/* Scoped View Transition names — applied ONLY while VT is active. Never apply
+   view-transition-name at rest (Chrome Skia Graphite/Metal compositor flicker). */
+html[data-vt-active="1"] header[data-white-header] {
+  view-transition-name: wv-header;
+}
+html[data-vt-active="1"] #wv-page {
+  view-transition-name: wv-page;
+}
+html[data-vt-active="1"] footer[data-white-footer] {
+  view-transition-name: wv-footer;
+}
+
+/* Pin the sticky header solidly above transitioning content (zero fade/flicker). */
+::view-transition-group(wv-header) {
+  z-index: 100;
+  animation: none;
+}
+::view-transition-old(wv-header) {
+  animation: none;
+  display: none;
+}
+::view-transition-new(wv-header) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Soft fade on footer during Editorial Silk transitions. */
+::view-transition-group(wv-footer) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(wv-footer) {
+  animation: wvVtFadeOut 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(wv-footer) {
+  animation: wvVtFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+
+/* Editorial Silk directional View Transitions on #wv-page (pseudo-elements in
+   top layer; `both` here prevents 1-frame snap without affecting DOM layout). */
+@keyframes wvVtFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes wvVtFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes wvVtForwardOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(-18px, 0, 0); }
+}
+@keyframes wvVtForwardIn {
+  from { opacity: 0; transform: translate3d(24px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes wvVtBackwardOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(18px, 0, 0); }
+}
+@keyframes wvVtBackwardIn {
+  from { opacity: 0; transform: translate3d(-24px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes wvVtDrillInOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.985); }
+}
+@keyframes wvVtDrillInIn {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.992); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wvVtDrillBackOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(0, 10px, 0); }
+}
+@keyframes wvVtDrillBackIn {
+  from { opacity: 0; transform: scale(0.988); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+::view-transition-group(wv-page) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(wv-page) {
+  animation: wvVtFadeOut 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(wv-page) {
+  animation: wvVtFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+html[data-nav-direction="forward"]::view-transition-old(wv-page) {
+  animation: wvVtForwardOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-direction="forward"]::view-transition-new(wv-page) {
+  animation: wvVtForwardIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-direction="backward"]::view-transition-old(wv-page) {
+  animation: wvVtBackwardOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-direction="backward"]::view-transition-new(wv-page) {
+  animation: wvVtBackwardIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-direction="drill-in"]::view-transition-old(wv-page) {
+  animation: wvVtDrillInOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-direction="drill-in"]::view-transition-new(wv-page) {
+  animation: wvVtDrillInIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-direction="drill-back"]::view-transition-old(wv-page) {
+  animation: wvVtDrillBackOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-direction="drill-back"]::view-transition-new(wv-page) {
+  animation: wvVtDrillBackIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Active-tab underline bar inside WhiteHeaderActions 44x44 icon span. */
+@keyframes wvNavBarIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scaleX(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scaleX(1);
+  }
+}
+.wv-nav-active-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 16px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: translateX(-50%);
+  animation: wvNavBarIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  pointer-events: none;
 }
 
 /* Пока видна плашка cookie (WhiteCookieNotice, фиксирована снизу), под неё
@@ -1970,6 +2040,46 @@ a.wv-ticker-link:focus-visible {
   from {
     opacity: 0;
     transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pageEnterForward {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pageEnterBackward {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pageEnterDrillIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pageEnterDrillBack {
+  from {
+    opacity: 0;
+    transform: scale(0.988);
   }
   to {
     opacity: 1;
@@ -2002,7 +2112,24 @@ body:has([data-edit-bar='full']) [data-edit-bar='intent'] {
    кадр, который браузер может нарисовать до первого шага анимации. Вперёд он
    не заливает ничего, и в этом вся разница. */
 .page-enter {
-  animation: pageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: pageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+html[data-nav-direction="forward"] .page-enter {
+  animation: pageEnterForward 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+html[data-nav-direction="backward"] .page-enter {
+  animation: pageEnterBackward 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+html[data-nav-direction="drill-in"] .page-enter {
+  animation: pageEnterDrillIn 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+html[data-nav-direction="drill-back"] .page-enter {
+  animation: pageEnterDrillBack 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* Avoid double animation while a View Transition is running. */
+html[data-vt-active="1"] .page-enter,
+html[data-vt-active="1"][data-nav-direction] .page-enter {
+  animation: none;
 }
 
 .wv-owner-link {
@@ -2170,7 +2297,16 @@ body:has([data-edit-bar='full']) [data-edit-bar='intent'] {
 /* Двадцать четвёртое место, где сайт слушает эту настройку. Анимация здесь
    украшение: без неё страница просто появляется, и ничего не теряется. */
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   .page-enter {
+    animation: none;
+  }
+  html[data-nav-direction] .page-enter,
+  .wv-nav-active-bar {
     animation: none;
   }
 }

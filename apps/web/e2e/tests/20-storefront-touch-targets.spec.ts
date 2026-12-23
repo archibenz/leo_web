@@ -202,9 +202,11 @@ test.describe('витрина на телефоне: по каждой цели 
 
     const панель = page.getByRole('dialog', {name: copy('menu', 'menu')});
     await expect(панель).toBeVisible();
-    // Ждём КОНЦА выезда, а не времени: панель едет 560 мс, и обход на полпути
-    // мерил бы цели, часть которых ещё за левым краем экрана.
-    await expect(панель).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+    // Ждём КОНЦА выезда, а не времени: двигается внутренняя поверхность
+    // `[data-drawer-surface]` (сам dialog остаётся без transform, чтобы
+    // фиксированная кнопка закрытия не улетала за край экрана).
+    await expect(панель).toHaveAttribute('data-drawer-state', 'open');
+    await expect(панель.locator('[data-drawer-surface]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
 
     const {список, измерено} = await промахи(page, '[role="dialog"]');
     expect(измерено, 'обход меню не нашёл ни одной цели — сломан он, а не вёрстка').toBeGreaterThanOrEqual(16); // замер 17.09: ровно 16

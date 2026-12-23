@@ -41,7 +41,10 @@ export default function WhiteHeroVideo({source, desktopSource, nonce}: {
       if (!revealed) {
         const page = video.closest('.page-enter');
         const animations = page?.getAnimations?.().filter((animation) =>
-          'animationName' in animation && animation.animationName === 'pageEnter' && animation.playState !== 'finished',
+          'animationName' in animation
+          && typeof animation.animationName === 'string'
+          && animation.animationName.startsWith('pageEnter')
+          && animation.playState !== 'finished',
         ) ?? [];
         if (animations.length) {
           revealing = true;

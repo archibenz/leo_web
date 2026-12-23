@@ -1,4 +1,6 @@
-import type {ReactNode} from 'react';
+'use client';
+
+import {useState, type ReactNode} from 'react';
 import {PageContentReady} from '../../../components/loading/PageLoadingProvider';
 
 // Переход между страницами витрины.
@@ -18,5 +20,12 @@ import {PageContentReady} from '../../../components/loading/PageLoadingProvider'
 // Проверено замером на живом стенде: при переходе между разделами админки
 // обращений к `/api/auth/me` не прибавляется.
 export default function ShopTemplate({children}: {children: ReactNode}) {
-  return <PageContentReady><div className="page-enter">{children}</div></PageContentReady>;
+  const [skipPageEnter] = useState(
+    () => typeof document !== 'undefined' && document.documentElement.dataset.vtActive === '1',
+  );
+  return (
+    <PageContentReady>
+      <div className={skipPageEnter ? undefined : 'page-enter'}>{children}</div>
+    </PageContentReady>
+  );
 }

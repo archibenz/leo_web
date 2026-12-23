@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useSyncExternalStore} from 'react';
 
 // Variant 2 "White" — client-only wishlist, backed by localStorage. Mirrors
 // useWhiteBag (module store + pub/sub) so every useWhiteFavourites() instance on
@@ -9,9 +9,33 @@ import {useEffect, useState} from 'react';
 
 const KEY = 'wv-favourites';
 
+type FavouritesSnapshot = {
+  readonly ready: boolean;
+  readonly keys: readonly number[];
+};
+const EMPTY_KEYS: readonly number[] = Object.freeze([]);
+const SERVER_SNAPSHOT: FavouritesSnapshot = Object.freeze({ready: false, keys: EMPTY_KEYS});
+
 let keys: number[] = [];
 let loaded = false;
-const listeners = new Set<(_next: readonly number[]) => void>();
+let hydrated = false;
+let clientSnapshot: FavouritesSnapshot = SERVER_SNAPSHOT;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  clientSnapshot = {ready: hydrated, keys: [...keys]};
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const getClientSnapshot = () => clientSnapshot;
+const getServerSnapshot = () => SERVER_SNAPSHOT;
 
 // Persisted data may be malformed (old shape, strings, duplicates) — keep only
 // finite numbers, deduped, order preserved.
@@ -49,8 +73,7 @@ function persist(): void {
   } catch {
     /* storage unavailable — keep in-memory only */
   }
-  const snapshot = [...keys];
-  for (const listener of listeners) listener(snapshot);
+  emit();
 }
 
 // Re-read favourites from localStorage and broadcast — used when another tab
@@ -62,8 +85,8 @@ function syncFromStorage(): void {
   } catch {
     keys = [];
   }
-  const snapshot = [...keys];
-  for (const listener of listeners) listener(snapshot);
+  loaded = true;
+  emit();
 }
 
 // Bind the cross-tab listener once for the page lifetime (key===null on clear).
@@ -93,27 +116,31 @@ export function removeWhiteFavourite(key: number): void {
   persist();
 }
 
+export function __resetWhiteFavouritesForTests(): void {
+  keys = [];
+  loaded = false;
+  hydrated = false;
+  clientSnapshot = SERVER_SNAPSHOT;
+  listeners.clear();
+}
+
 export function useWhiteFavourites() {
-  const [ready, setReady] = useState(false);
-  const [snapshot, setSnapshot] = useState<readonly number[]>([]);
+  const snapshot = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    load();
     ensureStorageSync();
-    setSnapshot([...keys]);
-    setReady(true);
-    const listener = (next: readonly number[]) => setSnapshot(next);
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
+    if (!hydrated || !loaded) {
+      load();
+      hydrated = true;
+      emit();
+    }
   }, []);
 
   return {
-    ready,
-    keys: snapshot,
-    count: snapshot.length,
-    has: (key: number) => snapshot.includes(key),
+    ready: snapshot.ready,
+    keys: snapshot.keys,
+    count: snapshot.keys.length,
+    has: (key: number) => snapshot.keys.includes(key),
     toggle: toggleWhiteFavourite,
     remove: removeWhiteFavourite,
   };

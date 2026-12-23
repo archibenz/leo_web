@@ -17,11 +17,13 @@ import type {SocialLink} from '../../lib/site/socials';
 function WhiteChromeHeaderWithQuery({
   locale,
   onShop,
+  currentAction,
   favCount,
   count,
 }: {
   locale: string;
   onShop: boolean;
+  currentAction?: 'favourites' | 'bag';
   favCount: number;
   count: number;
 }) {
@@ -32,7 +34,7 @@ function WhiteChromeHeaderWithQuery({
       locale={locale}
       activeCat={activeCat ?? undefined}
       left={null}
-      right={<WhiteHeaderActions locale={locale} favCount={favCount} count={count} search={!onShop} />}
+      right={<WhiteHeaderActions locale={locale} favCount={favCount} count={count} current={currentAction} search={!onShop} />}
     />
   );
 }
@@ -42,18 +44,24 @@ export default function WhiteChrome({locale, socials, children}: {locale: string
   const {count: favCount} = useWhiteFavourites();
   const pathname = usePathname();
   const onShop = /^\/[^/]+\/shop(?:\/|$)/.test(pathname);
+  const currentAction: 'favourites' | 'bag' | undefined =
+    /^\/[^/]+\/favourites(?:\/|$)/.test(pathname)
+      ? 'favourites'
+      : /^\/[^/]+\/bag(?:\/|$)/.test(pathname)
+        ? 'bag'
+        : undefined;
   const headerFallback = (
     <WhiteHeader
       locale={locale}
       left={null}
-      right={<WhiteHeaderActions locale={locale} favCount={favCount} count={count} search={!onShop} />}
+      right={<WhiteHeaderActions locale={locale} favCount={favCount} count={count} current={currentAction} search={!onShop} />}
     />
   );
 
   return (
     <div className="wv-root relative flex min-h-screen flex-col font-sans antialiased" style={{background: BG, color: INK}}>
       <Suspense fallback={headerFallback}>
-        <WhiteChromeHeaderWithQuery locale={locale} onShop={onShop} favCount={favCount} count={count} />
+        <WhiteChromeHeaderWithQuery locale={locale} onShop={onShop} currentAction={currentAction} favCount={favCount} count={count} />
       </Suspense>
       {/* wv-page: граница «страница, не шапка и не подвал» для e2e (см.
           e2e/tests/12-edit-switch.spec.ts) — режим правки не имеет права

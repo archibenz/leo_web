@@ -23,14 +23,27 @@ import styles from './WhiteMobileMenu.module.css';
 // reduced-motion safe. Focus-trapped; ESC + scroll-lock (restores the white
 // portal's own lock); focus returns to the hamburger on close (WCAG 2.4.3).
 
-const SLIDE_MS = 300;
+const SLIDE_MS = 280;
+
+type TriggerBox = {left: number; top: number; width: number; height: number};
+
+function BurgerIcon({open}: {open: boolean}) {
+  return (
+    <span aria-hidden="true" className="wv-burger" data-open={open ? 'true' : 'false'}>
+      <span className="wv-burger-bar wv-burger-top" />
+      <span className="wv-burger-bar wv-burger-mid" />
+      <span className="wv-burger-bar wv-burger-bot" />
+    </span>
+  );
+}
 
 function WhiteMobileMenuDrawer({
   locale,
   activeCat,
   panelRef,
+  closeRef,
+  open,
   entered,
-  everEntered,
   triggerBox,
   onClose,
   onBackdropClose,
@@ -38,9 +51,10 @@ function WhiteMobileMenuDrawer({
   locale: string;
   activeCat?: string | null;
   panelRef: RefObject<HTMLDivElement | null>;
+  closeRef: RefObject<HTMLButtonElement | null>;
+  open: boolean;
   entered: boolean;
-  everEntered: boolean;
-  triggerBox: {left: number; top: number} | null;
+  triggerBox: TriggerBox | null;
   onClose: (byKeyboard: boolean) => void;
   onBackdropClose: () => void;
 }) {
@@ -72,7 +86,7 @@ function WhiteMobileMenuDrawer({
       <div
         aria-hidden="true"
         onClick={onBackdropClose}
-        className="fixed inset-0 z-[1200] backdrop-blur-[1px] transition-opacity ease-out motion-reduce:transition-none"
+        className={`fixed inset-0 z-[1200] backdrop-blur-[1px] transition-opacity ease-out motion-reduce:transition-none ${open ? '' : 'pointer-events-none'}`}
         style={{background: 'var(--wv-scrim, rgba(28,23,20,0.30))', opacity: entered ? 1 : 0, transitionDuration: '250ms', transitionDelay: '20ms'}}
       />
       <aside
@@ -81,129 +95,138 @@ function WhiteMobileMenuDrawer({
         tabIndex={-1}
         aria-modal="true"
         aria-label={t('menu')}
-        className={`wv-root fixed inset-y-0 left-0 z-[1201] flex w-[87%] max-w-[420px] flex-col font-sans antialiased transition-transform motion-reduce:transition-none ${styles.panel}`}
-        style={{
-          background: BG,
-          color: INK,
-          boxShadow: '30px 0 60px -30px var(--wv-shadow, rgba(28,23,20,0.5))',
-          transform: entered ? 'translateX(0)' : 'translateX(-100%)',
-          transitionDuration: '250ms',
-          transitionDelay: '20ms',
-          transitionTimingFunction: entered ? 'cubic-bezier(0.16, 1, 0.3, 1)' : 'cubic-bezier(0.55, 0.05, 0.25, 1)',
-        }}
+        data-drawer-state={entered ? 'open' : 'closing'}
+        className={`wv-root fixed inset-y-0 left-0 z-[1201] flex w-[87%] max-w-[420px] flex-col font-sans antialiased ${styles.panel} ${open ? '' : 'pointer-events-none'}`}
+        style={{color: INK}}
       >
-        {/* Keep the close control inside the dialog and outside its scroller. */}
+        {/* Keep the close control pinned to the trigger coordinates on top of
+            the sliding surface (z-10) and first in DOM order so Tab from the
+            dialog lands on Close first (WCAG 2.4.3). Because <aside> carries no
+            transform, the fixed button stays anchored while .surface slides. */}
         <button
+          ref={closeRef}
           type="button"
           onClick={(event) => onClose(event.detail === 0)}
           aria-label={t('close')}
           style={{
             WebkitTapHighlightColor: 'transparent',
             left: triggerBox ? `${triggerBox.left}px` : '16px',
-            top: triggerBox ? `${triggerBox.top}px` : undefined,
+            top: triggerBox ? `${triggerBox.top}px` : '4px',
+            width: triggerBox && triggerBox.width > 0 ? `${triggerBox.width}px` : undefined,
+            height: triggerBox && triggerBox.height > 0 ? `${triggerBox.height}px` : undefined,
           }}
-          className="wv-twin absolute z-[2] flex h-11 w-11 items-center justify-center active:scale-90 motion-reduce:active:scale-100"
+          className="wv-twin fixed z-10 flex h-11 w-11 items-center justify-center active:scale-90 motion-reduce:active:scale-100"
         >
-          <svg viewBox="0 0 24 24" className={`h-5 w-5 ${entered ? 'hamburger-open' : everEntered ? 'hamburger-close' : ''}`} fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="square">
-            <line x1="4" y1="7" x2="20" y2="7" className="hamburger-line hamburger-top" />
-            <line x1="4" y1="12" x2="20" y2="12" className="hamburger-line hamburger-middle" />
-            <line x1="4" y1="17" x2="20" y2="17" className="hamburger-line hamburger-bottom" />
-          </svg>
+          <BurgerIcon open={entered} />
         </button>
 
-        <div aria-hidden="true" className={styles.rail} style={{height: `${Math.max(48, (triggerBox?.top ?? 0) + 48)}px`}} />
-        <ScrollFade className={styles.scroller}>
-          {/* The mark over the wordmark, both centred. Left-aligned it shared
-              the corner with the X and had to be pushed down the panel to
-              clear it; centred it has the width to itself, and the drawer
-              opens on the house rather than on a corner of it. */}
-          <div className={`flex shrink-0 flex-col px-6 pb-1 pt-4 ${styles.brand}`}>
-            <div className={`flex flex-col items-center gap-3 ${styles.brandMarks}`}>
-              <Image src="/logos/icon-black.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-light h-12 w-12 ${styles.brandIcon}`} />
-              <Image src="/logos/icon-white.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-dark h-12 w-12 ${styles.brandIcon}`} />
-              <Image src="/logos/name-black.svg" alt="REINASLEO" width={1026} height={162} className={`wv-logo-light h-[25px] w-auto ${styles.brandName}`} />
-              <Image src="/logos/name-white.svg" alt="" aria-hidden="true" width={1026} height={162} className={`wv-logo-dark h-[25px] w-auto ${styles.brandName}`} />
+        <div
+          data-drawer-surface=""
+          className={`${styles.surface} flex flex-col motion-reduce:transition-none`}
+          style={{
+            background: BG,
+            color: INK,
+            boxShadow: '30px 0 60px -30px var(--wv-shadow, rgba(28,23,20,0.5))',
+            transform: entered ? 'translate3d(0, 0, 0)' : 'translate3d(-100%, 0, 0)',
+            transitionProperty: 'transform',
+            transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            transitionDuration: entered ? '340ms' : '260ms',
+          }}
+        >
+          <div aria-hidden="true" className={styles.rail} style={{height: `${Math.max(48, (triggerBox?.top ?? 0) + 48)}px`}} />
+          <ScrollFade className={styles.scroller}>
+            {/* The mark over the wordmark, both centred. Left-aligned it shared
+                the corner with the X and had to be pushed down the panel to
+                clear it; centred it has the width to itself, and the drawer
+                opens on the house rather than on a corner of it. */}
+            <div className={`flex shrink-0 flex-col px-6 pb-1 pt-4 ${styles.brand}`}>
+              <div className={`flex flex-col items-center gap-3 ${styles.brandMarks}`}>
+                <Image src="/logos/icon-black.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-light h-12 w-12 ${styles.brandIcon}`} />
+                <Image src="/logos/icon-white.svg" alt="" aria-hidden="true" width={1000} height={1000} className={`wv-logo-dark h-12 w-12 ${styles.brandIcon}`} />
+                <Image src="/logos/name-black.svg" alt="REINASLEO" width={1026} height={162} className={`wv-logo-light h-[25px] w-auto ${styles.brandName}`} />
+                <Image src="/logos/name-white.svg" alt="" aria-hidden="true" width={1026} height={162} className={`wv-logo-dark h-[25px] w-auto ${styles.brandName}`} />
+              </div>
+              {/* A short rule between the house and the hello. Without it the two
+                  ran together as one line — "REINASLEO добро пожаловать" — when
+                  the second is a greeting that carries the visitor's own name. */}
+              <span aria-hidden="true" className={`mx-auto mt-4 block h-px w-8 ${styles.brandRule}`} style={{background: INK, opacity: 0.28}} />
+              {/* A personal hello right under the brand — the account is one tap
+                  away. The greeting reads larger and the sign-in sits below it on
+                  its own line, roomier to the touch. */}
+              <div className={`wv-menu-item mt-4 flex flex-col items-center gap-3 ${styles.greeting}`} style={{transitionDelay: '20ms'}}>
+                <span className="text-[17px] leading-snug md:text-[19px]" style={{color: INK}}>
+                  {user ? t('welcomeName', {name: user.name}) : t('welcome')}
+                </span>
+                <Button asChild variant="white" size="white" className={`w-full ${styles.accountButton}`}>
+                  <Link href={`/${locale}/account`} onClick={onBackdropClose}>
+                    <span>{user ? t('toAccount') : t('signIn')}</span>
+                  </Link>
+                </Button>
+              </div>
             </div>
-            {/* A short rule between the house and the hello. Without it the two
-                ran together as one line — "REINASLEO добро пожаловать" — when
-                the second is a greeting that carries the visitor's own name. */}
-            <span aria-hidden="true" className={`mx-auto mt-4 block h-px w-8 ${styles.brandRule}`} style={{background: INK, opacity: 0.28}} />
-            {/* A personal hello right under the brand — the account is one tap
-                away. The greeting reads larger and the sign-in sits below it on
-                its own line, roomier to the touch. */}
-            <div className={`wv-menu-item mt-4 flex flex-col items-center gap-3 ${styles.greeting}`} style={{animationDelay: '20ms'}}>
-              <span className="text-[17px] leading-snug md:text-[19px]" style={{color: INK}}>
-                {user ? t('welcomeName', {name: user.name}) : t('welcome')}
-              </span>
-              <Button asChild variant="white" size="white" className={`w-full ${styles.accountButton}`}>
-                <Link href={`/${locale}/account`} onClick={onBackdropClose}>
-                  <span>{user ? t('toAccount') : t('signIn')}</span>
-                </Link>
-              </Button>
-            </div>
-          </div>
 
-          {/* The category rows share spare height; the whole menu scrolls
-              together when the viewport cannot fit every minimum target. */}
-          <nav className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-6 ${styles.nav}`}>
-            <div className={`flex w-full flex-col pb-6 pt-1 ${styles.primary}`}>
-              {links.map((l) => {
-                // Sets is a page of its own, so it answers to the path; the
-                // rest are filters on the shop and answer to the category.
-                const active = l.key === 'sets' ? pathname === l.href : activeCat != null && l.key === activeCat;
+            {/* The category rows share spare height; the whole menu scrolls
+                together when the viewport cannot fit every minimum target. */}
+            <nav className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-6 ${styles.nav}`}>
+              <div className={`flex w-full flex-col pb-6 pt-1 ${styles.primary}`}>
+                {links.map((l) => {
+                  // Sets is a page of its own, so it answers to the path; the
+                  // rest are filters on the shop and answer to the category.
+                  const active = l.key === 'sets' ? pathname === l.href : activeCat != null && l.key === activeCat;
+                  return (
+                    <Link
+                      key={l.key}
+                      href={l.href}
+                      onClick={onBackdropClose}
+                      aria-current={active ? 'page' : undefined}
+                      className="wv-menu-item wv-menu-link flex min-h-11 items-center font-display text-[26px] font-light tracking-[-0.01em] md:text-[30px]"
+                      style={{color: active ? INK : MUTED, fontWeight: active ? 500 : 300, transitionDelay: `${30 + links.indexOf(l) * 15}ms`}}
+                    >
+                      <span className="wv-menu-label">{l.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </nav>
+
+            {/* Service pages — small stacked rows, each arriving on the same
+                cadence as the categories above. */}
+            <div className={`mx-6 flex shrink-0 flex-col border-t pb-1 pt-2 ${styles.secondary}`} style={{borderColor: HAIR}}>
+              {secondary.map((sc, i) => {
+                const active = pathname === sc.href;
                 return (
                   <Link
-                    key={l.key}
-                    href={l.href}
+                    key={sc.key}
+                    href={sc.href}
                     onClick={onBackdropClose}
                     aria-current={active ? 'page' : undefined}
-                    className="wv-menu-item wv-menu-link flex min-h-11 items-center font-display text-[26px] font-light tracking-[-0.01em] md:text-[30px]"
-                    style={{color: active ? INK : MUTED, fontWeight: active ? 500 : 300, animationDelay: `${30 + links.indexOf(l) * 15}ms`}}
+                    // Строка во всю ширину панели, а не по ширине слова:
+                    // «FAQ» занимал 24×32, и мимо него промахивались в обе
+                    // стороны. Кегль и вид не трогаем — подчёркивание рисуется
+                    // под буквами, а не под коробкой, поэтому на глаз строка
+                    // осталась той же; шире стала только зона нажатия.
+                    className="wv-menu-item wv-link flex min-h-11 items-center self-stretch text-[11px] uppercase tracking-[0.12em] md:text-[12px]"
+                    style={{color: active ? INK : MUTED, fontWeight: active ? 600 : 400, textDecoration: active ? 'underline' : 'none', textUnderlineOffset: '3px', textDecorationThickness: '1px', transitionDelay: `${105 + i * 15}ms`}}
                   >
-                    <span className="wv-menu-label">{l.label}</span>
+                    <span className="wv-link-ink">{sc.label}</span>
                   </Link>
                 );
               })}
             </div>
-          </nav>
 
-          {/* Service pages — small stacked rows, each arriving on the same
-              cadence as the categories above. */}
-          <div className={`mx-6 flex shrink-0 flex-col border-t pb-1 pt-2 ${styles.secondary}`} style={{borderColor: HAIR}}>
-            {secondary.map((sc, i) => {
-              const active = pathname === sc.href;
-              return (
-                <Link
-                  key={sc.key}
-                  href={sc.href}
-                  onClick={onBackdropClose}
-                  aria-current={active ? 'page' : undefined}
-                  // Строка во всю ширину панели, а не по ширине слова:
-                  // «FAQ» занимал 24×32, и мимо него промахивались в обе
-                  // стороны. Кегль и вид не трогаем — подчёркивание рисуется
-                  // под буквами, а не под коробкой, поэтому на глаз строка
-                  // осталась той же; шире стала только зона нажатия.
-                  className="wv-menu-item wv-link flex min-h-11 items-center self-stretch text-[11px] uppercase tracking-[0.12em] md:text-[12px]"
-                  style={{color: active ? INK : MUTED, fontWeight: active ? 600 : 400, textDecoration: active ? 'underline' : 'none', textUnderlineOffset: '3px', textDecorationThickness: '1px', animationDelay: `${105 + i * 15}ms`}}
-                >
-                  <span className="wv-link-ink">{sc.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-
-          <div className={`wv-menu-item mx-6 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 border-t pb-6 pt-3 text-[12px] uppercase tracking-[0.12em] md:gap-6 md:text-[13px] ${styles.bottom}`} style={{animationDelay: '180ms', borderColor: HAIR, color: INK}}>
-            <Link href={`/${locale}/account`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
-              <span className="wv-link-ink">{t('account')}</span>
-            </Link>
-            <Link href={`/${locale}/favourites`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
-              <span className="wv-link-ink">{t('saved')}</span>
-            </Link>
-            <Link href={`/${locale}/bag`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
-              <span className="wv-link-ink">{t('bag')}</span>
-            </Link>
-          </div>
-        </ScrollFade>
+            <div className={`wv-menu-item mx-6 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 border-t pb-6 pt-3 text-[12px] uppercase tracking-[0.12em] md:gap-6 md:text-[13px] ${styles.bottom}`} style={{transitionDelay: '180ms', borderColor: HAIR, color: INK}}>
+              <Link href={`/${locale}/account`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
+                <span className="wv-link-ink">{t('account')}</span>
+              </Link>
+              <Link href={`/${locale}/favourites`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
+                <span className="wv-link-ink">{t('saved')}</span>
+              </Link>
+              <Link href={`/${locale}/bag`} onClick={onBackdropClose} className="wv-link inline-flex min-h-11 items-center">
+                <span className="wv-link-ink">{t('bag')}</span>
+              </Link>
+            </div>
+          </ScrollFade>
+        </div>
       </aside>
     </>
   );
@@ -212,28 +235,41 @@ function WhiteMobileMenuDrawer({
 export default function WhiteMobileMenu({locale, activeCat}: {locale: string; activeCat?: string | null}) {
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [portalReady, setPortalReady] = useState(false);
   // Where the header's burger actually is, so the stand-in can sit on top of it
   // rather than at a hardcoded offset that drifts with the header's padding.
-  const [triggerBox, setTriggerBox] = useState<{left: number; top: number} | null>(null);
+  const [triggerBox, setTriggerBox] = useState<TriggerBox | null>(null);
   // Focus returns to the burger only for keyboard closes; a pointer close would
   // paint the focus ring for no reason.
   const closedByKeyboard = useRef(false);
-  // The twin's morph must not fire on mount — closing plays only after the
-  // drawer has actually been open, otherwise the two keyframes race and the
-  // icon collapses into a single bar for the first frames.
-  const everEntered = useRef(false);
   const {mounted: shown, entered} = useMountTransition(open, SLIDE_MS);
   const t = useTranslations('white.menu');
 
   useFocusTrap(panelRef, open, {returnFocus: false});
 
-  useEffect(() => {
-    if (entered) everEntered.current = true;
-    if (!shown) everEntered.current = false;
-  }, [entered, shown]);
   useEffect(() => setPortalReady(true), []);
+
+  useEffect(() => {
+    if (shown) {
+      document.documentElement.dataset.drawerOpen = '1';
+      return () => {
+        delete document.documentElement.dataset.drawerOpen;
+      };
+    }
+    delete document.documentElement.dataset.drawerOpen;
+  }, [shown]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const measureTrigger = () => {
+      const r = triggerRef.current?.getBoundingClientRect();
+      if (r) setTriggerBox({left: r.left, top: r.top, width: r.width, height: r.height});
+    };
+    window.addEventListener('resize', measureTrigger);
+    return () => window.removeEventListener('resize', measureTrigger);
+  }, [shown]);
 
   useEffect(() => {
     if (!open) return;
@@ -272,19 +308,15 @@ export default function WhiteMobileMenu({locale, activeCat}: {locale: string; ac
         type="button"
         onClick={() => {
           const r = triggerRef.current?.getBoundingClientRect();
-          if (r) setTriggerBox({left: r.left, top: r.top});
+          if (r) setTriggerBox({left: r.left, top: r.top, width: r.width, height: r.height});
           setOpen(true);
         }}
         aria-expanded={open}
         aria-label={t('openMenu')}
         style={{WebkitTapHighlightColor: 'transparent'}}
-        className={`-ml-2 flex h-11 w-11 shrink-0 items-center justify-center transition-opacity duration-200 active:scale-90 motion-reduce:active:scale-100 ${shown ? 'opacity-0' : ''}`}
+        className={`-ml-2 flex h-11 w-11 shrink-0 items-center justify-center active:scale-90 motion-reduce:active:scale-100 ${shown ? 'opacity-0 pointer-events-none' : ''}`}
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="square">
-          <line x1="4" y1="7" x2="20" y2="7" />
-          <line x1="4" y1="12" x2="20" y2="12" />
-          <line x1="4" y1="17" x2="20" y2="17" />
-        </svg>
+        <BurgerIcon open={false} />
       </button>
 
       {portalReady && shown && createPortal(
@@ -292,8 +324,9 @@ export default function WhiteMobileMenu({locale, activeCat}: {locale: string; ac
           locale={locale}
           activeCat={activeCat}
           panelRef={panelRef}
+          closeRef={closeRef}
+          open={open}
           entered={entered}
-          everEntered={everEntered.current}
           triggerBox={triggerBox}
           onClose={(byKeyboard) => {
             if (byKeyboard) closedByKeyboard.current = true;

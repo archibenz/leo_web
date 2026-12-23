@@ -115,7 +115,15 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .page-skeleton[data-shop-loading] {
+    opacity: 0;
+    animation: page-skeleton-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+  }
   .page-skeleton__block { animation: page-skeleton-breathe 2.4s ease-in-out infinite; }
 }
 
+@keyframes page-skeleton-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes page-skeleton-breathe { 50% { opacity: 0.55; } }
