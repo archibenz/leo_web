@@ -1,7 +1,7 @@
 import type {AnchorHTMLAttributes, ReactNode, Ref} from 'react';
 import {useEffect} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {NextIntlClientProvider} from 'next-intl';
 import {
   QUICK_SEARCH_SUGGESTIONS,
@@ -342,9 +342,9 @@ describe('WhiteSearchDrawer', () => {
     expect(mockPush).toHaveBeenCalledWith('/ru/product/plate-bordovoe');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    // Reopen and verify Escape stops propagation and restores focus to the trigger button.
+    // Reopen via keyboard (⌘K) and verify Escape stops propagation and restores focus to the trigger button.
     trigger.focus();
-    fireEvent.click(trigger);
+    fireEvent.keyDown(document, {key: 'k', metaKey: true});
     await screen.findByRole('searchbox');
     const windowKeySpy = vi.fn();
     window.addEventListener('keydown', windowKeySpy);
@@ -523,5 +523,167 @@ describe('WhiteSearchDrawer', () => {
     expect(resultCard).not.toBeNull();
     expect(document.querySelector('mark.wv-search-mark')).toHaveTextContent(/шифон/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('positions scrim and clip container below header[data-white-header] and slides panel at z-[1101]', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({items: FIXTURE_ITEMS}), {status: 200})),
+    );
+
+    const header = document.createElement('header');
+    header.setAttribute('data-white-header', '');
+    vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1280,
+      bottom: 56,
+      width: 1280,
+      height: 56,
+      toJSON: () => ({}),
+    });
+    document.body.appendChild(header);
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+    try {
+      renderWithProvider();
+      fireEvent.click(screen.getByRole('button', {name: ru.white.header.searchCollection}));
+
+      const dialog = await screen.findByRole('dialog');
+      const clipWrapper = dialog.parentElement as HTMLElement;
+      const scrim = clipWrapper.previousElementSibling as HTMLElement;
+
+      expect(scrim.style.top).toBe('0px');
+      expect(scrim.className).toContain('z-[1100]');
+      expect(clipWrapper.style.top).toBe('56px');
+      expect(clipWrapper.className).toContain('z-[1101]');
+      expect(clipWrapper.className).toContain('overflow-hidden');
+      expect(dialog.className).toContain('-translate-y-full');
+      expect(dialog.className).not.toContain('motion-reduce:transform-none');
+      expect(dialog.className).toContain('motion-reduce:transition-none');
+      expect(dialog.style.maxHeight).toBe('calc(100dvh - 56px)');
+
+      // Flush both rAFs used by useMountTransition to flip `entered` to true.
+      const flushRafs = async () => {
+        await act(async () => {
+          const pending = rafCallbacks.splice(0);
+          pending.forEach((cb) => cb(performance.now()));
+          await Promise.resolve();
+        });
+      };
+      await flushRafs();
+      await flushRafs();
+
+      await waitFor(() => expect(dialog.className).toContain('translate-y-0'));
+    } finally {
+      header.remove();
+    }
+  });
+
+  it('toggles search open and closed when toggleSearch is called repeatedly', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({items: FIXTURE_ITEMS}), {status: 200})),
+    );
+
+    function ToggleHarness() {
+      const {open, drawerMounted, toggleSearch} = useWhiteSearch();
+      return (
+        <button
+          type="button"
+          data-open={String(open)}
+          data-mounted={String(drawerMounted)}
+          onClick={(e) => toggleSearch({byKeyboard: e.detail === 0})}
+        >
+          Переключить поиск
+        </button>
+      );
+    }
+
+    renderWithProvider(<ToggleHarness />);
+    const btn = screen.getByRole('button', {name: 'Переключить поиск'});
+    expect(btn).toHaveAttribute('data-open', 'false');
+    expect(btn).toHaveAttribute('data-mounted', 'false');
+
+    fireEvent.click(btn, {detail: 1});
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await screen.findByText('Платье бордовое');
+    expect(btn).toHaveAttribute('data-open', 'true');
+    expect(btn).toHaveAttribute('data-mounted', 'true');
+
+    fireEvent.click(btn, {detail: 1});
+    expect(btn).toHaveAttribute('data-open', 'false');
+    // Still mounted in the DOM while the 460ms exit transition runs.
+    expect(btn).toHaveAttribute('data-mounted', 'true');
+    expect(document.querySelector('[data-search-dialog="1"]')).not.toBeNull();
+    await waitFor(() => expect(btn).toHaveAttribute('data-mounted', 'false'));
+    expect(document.querySelector('[data-search-dialog="1"]')).toBeNull();
+
+    fireEvent.click(btn, {detail: 0});
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(btn).toHaveAttribute('data-open', 'true');
+    expect(btn).toHaveAttribute('data-mounted', 'true');
+  });
+
+  it('only restores focus on Escape for keyboard-opened drawers, and always for keyboard Close button', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({items: FIXTURE_ITEMS}), {status: 200})),
+    );
+
+    function FocusHarness() {
+      const {openSearch} = useWhiteSearch();
+      return (
+        <button
+          type="button"
+          onClick={(e) => openSearch(undefined, {byKeyboard: e.detail === 0})}
+        >
+          Открыть поиск
+        </button>
+      );
+    }
+
+    renderWithProvider(<FocusHarness />);
+    const trigger = screen.getByRole('button', {name: 'Открыть поиск'});
+
+    // 1. Pointer open (detail: 1) + Escape -> closes WITHOUT returning focus to opener.
+    trigger.focus();
+    fireEvent.click(trigger, {detail: 1});
+    await screen.findByRole('searchbox');
+    fireEvent.keyDown(document, {key: 'Escape'});
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).not.toBe(trigger);
+
+    // 2. Keyboard open (detail: 0) + Escape -> DOES return focus to opener.
+    trigger.focus();
+    fireEvent.click(trigger, {detail: 0});
+    await screen.findByRole('searchbox');
+    fireEvent.keyDown(document, {key: 'Escape'});
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(trigger);
+
+    // 3. Keyboard open (⌘K) + Escape -> DOES return focus to opener.
+    trigger.focus();
+    fireEvent.keyDown(document, {key: 'k', metaKey: true});
+    await screen.findByRole('searchbox');
+    fireEvent.keyDown(document, {key: 'Escape'});
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(trigger);
+
+    // 4. Pointer open (detail: 1) + keyboard Close × (detail: 0) -> DOES return focus to opener.
+    trigger.focus();
+    fireEvent.click(trigger, {detail: 1});
+    const closeBtn = await screen.findByRole('button', {name: ru.white.search.close});
+    fireEvent.click(closeBtn, {detail: 0});
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(trigger);
   });
 });

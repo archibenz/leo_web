@@ -13,6 +13,7 @@ import {useWhiteAuth} from '../../hooks/useWhiteAuth';
 import {useMountTransition} from '../../lib/useMountTransition';
 import {WHITE_CATS, whiteCatLabel} from '../../lib/catalogue/select';
 import {BG, INK, MUTED, HAIR} from './wv-palette';
+import {useWhiteSearch} from './WhiteSearchContext';
 import styles from './WhiteMobileMenu.module.css';
 
 // Variant 2 "White" — a left side drawer (owner redesign). Slides in over a
@@ -234,6 +235,7 @@ function WhiteMobileMenuDrawer({
 
 export default function WhiteMobileMenu({locale, activeCat}: {locale: string; activeCat?: string | null}) {
   const [open, setOpen] = useState(false);
+  const {open: searchOpen, closeSearch} = useWhiteSearch();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -307,6 +309,7 @@ export default function WhiteMobileMenu({locale, activeCat}: {locale: string; ac
         ref={triggerRef}
         type="button"
         onClick={() => {
+          if (searchOpen) closeSearch(false);
           const r = triggerRef.current?.getBoundingClientRect();
           if (r) setTriggerBox({left: r.left, top: r.top, width: r.width, height: r.height});
           setOpen(true);

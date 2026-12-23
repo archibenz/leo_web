@@ -75,7 +75,7 @@ export default function WhiteHeaderActions({
   searchOpen?: boolean;
 }) {
   const t = useTranslations('white.header');
-  const {openSearch, open: contextOpen, isProviderMounted} = useWhiteSearch();
+  const {toggleSearch, open: contextOpen, isProviderMounted} = useWhiteSearch();
   const isSearchExpanded = searchOpen ?? contextOpen;
   return (
     <div className="flex shrink-0 items-center gap-1" style={{color: MUTED}}>
@@ -83,20 +83,21 @@ export default function WhiteHeaderActions({
         /* Same glyph language as the heart/bag; opens the global search drawer. */
         <button
           type="button"
-          onClick={() => {
+          onClick={(e) => {
             if (onSearchClick) onSearchClick();
-            else if (isProviderMounted) openSearch();
+            else if (isProviderMounted) toggleSearch({byKeyboard: e.detail === 0});
           }}
           aria-label={t('searchCollection')}
           aria-haspopup="dialog"
           aria-expanded={isSearchExpanded}
-          style={{WebkitTapHighlightColor: 'transparent'}}
-          className={`${WRAP} hidden transition-[color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 md:flex`}
+          style={{color: isSearchExpanded ? INK : undefined, WebkitTapHighlightColor: 'transparent'}}
+          className={`${WRAP} wv-header-icon-btn hidden transition-[color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 md:flex`}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="M16.5 16.5 21 21" />
           </svg>
+          {isSearchExpanded && <span aria-hidden="true" className="wv-nav-active-bar" />}
         </button>
       )}
       {/* Account is reached through the drawer at every width — no bar icon. */}

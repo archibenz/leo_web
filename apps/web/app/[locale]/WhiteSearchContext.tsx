@@ -12,12 +12,17 @@ import {
 } from 'react';
 import {toSearchItem, type WhiteSearchItem} from '../../lib/catalogue/search';
 import type {WhiteProduct} from '../../lib/catalogue/types';
+import {useMountTransition} from '../../lib/useMountTransition';
 import WhiteSearchDrawer from './WhiteSearchDrawer';
+
+const SEARCH_TRANSITION_MS = 460;
 
 export interface WhiteSearchContextValue {
   open: boolean;
-  openSearch: (initialQuery?: string) => void;
-  closeSearch: () => void;
+  drawerMounted: boolean;
+  openSearch: (initialQuery?: string, options?: {byKeyboard?: boolean}) => void;
+  closeSearch: (byKeyboard?: boolean, options?: {viaCloseButton?: boolean}) => void;
+  toggleSearch: (options?: {byKeyboard?: boolean}) => void;
   seedSearchProducts: (
     products: readonly WhiteProduct[],
     searchMetaByKey?: Readonly<Record<number, string>>,
@@ -29,8 +34,10 @@ export type SearchIndexStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 const DEFAULT_CONTEXT: WhiteSearchContextValue = {
   open: false,
+  drawerMounted: false,
   openSearch: () => {},
   closeSearch: () => {},
+  toggleSearch: () => {},
   seedSearchProducts: () => {},
   isProviderMounted: false,
 };
@@ -101,7 +108,10 @@ export function WhiteSearchProvider({
   openRef.current = open;
   const mountedRef = useRef(true);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const openedByKeyboardRef = useRef(false);
   const closedByKeyboardRef = useRef(false);
+  const closedViaButtonKeyboardRef = useRef(false);
+  const {mounted: drawerMounted, entered} = useMountTransition(open, SEARCH_TRANSITION_MS);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -138,28 +148,48 @@ export function WhiteSearchProvider({
   }, []);
 
   const openSearch = useCallback(
-    (initialQuery?: string) => {
+    (initialQuery?: string, options?: {byKeyboard?: boolean}) => {
       if (!openRef.current && typeof document !== 'undefined') {
         previousFocusRef.current = document.activeElement as HTMLElement | null;
       }
       if (typeof initialQuery === 'string') {
         setQuery(initialQuery);
       }
+      openedByKeyboardRef.current = Boolean(options?.byKeyboard);
       closedByKeyboardRef.current = false;
+      closedViaButtonKeyboardRef.current = false;
       setOpen(true);
       void loadIndex();
     },
     [loadIndex],
   );
 
-  const closeSearch = useCallback((byKeyboard = false) => {
-    closedByKeyboardRef.current = byKeyboard;
-    setOpen(false);
-  }, []);
+  const closeSearch = useCallback(
+    (byKeyboard = false, options?: {viaCloseButton?: boolean}) => {
+      closedByKeyboardRef.current = byKeyboard;
+      closedViaButtonKeyboardRef.current = Boolean(options?.viaCloseButton && byKeyboard);
+      setOpen(false);
+    },
+    [],
+  );
 
-  const publicCloseSearch = useCallback(() => {
-    closeSearch(false);
-  }, [closeSearch]);
+  const toggleSearch = useCallback(
+    (options?: {byKeyboard?: boolean}) => {
+      if (openRef.current) {
+        closeSearch(Boolean(options?.byKeyboard));
+      } else {
+        openSearch(undefined, options);
+      }
+    },
+    [closeSearch, openSearch],
+  );
+
+  const publicCloseSearch = useCallback(
+    (byKeyboard = false, options?: {viaCloseButton?: boolean}) => {
+      closeSearch(byKeyboard, options);
+    },
+    [closeSearch],
+  );
 
   const seedSearchProducts = useCallback(
     (
@@ -196,11 +226,7 @@ export function WhiteSearchProvider({
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         if (!openRef.current && hasActiveOtherModal()) return;
         e.preventDefault();
-        if (openRef.current) {
-          closeSearch(true);
-        } else {
-          openSearch();
-        }
+        toggleSearch({byKeyboard: true});
         return;
       }
       if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -214,22 +240,24 @@ export function WhiteSearchProvider({
         }
         if (hasActiveOtherModal()) return;
         e.preventDefault();
-        openSearch();
+        openSearch(undefined, {byKeyboard: true});
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [openSearch, closeSearch]);
+  }, [openSearch, toggleSearch]);
 
   const contextValue = useMemo<WhiteSearchContextValue>(
     () => ({
       open,
+      drawerMounted,
       openSearch,
       closeSearch: publicCloseSearch,
+      toggleSearch,
       seedSearchProducts,
       isProviderMounted: true,
     }),
-    [open, openSearch, publicCloseSearch, seedSearchProducts],
+    [open, drawerMounted, openSearch, publicCloseSearch, toggleSearch, seedSearchProducts],
   );
 
   return (
@@ -238,6 +266,8 @@ export function WhiteSearchProvider({
       <WhiteSearchDrawer
         locale={locale}
         open={open}
+        mounted={drawerMounted}
+        entered={entered}
         query={query}
         onQueryChange={setQuery}
         items={items}
@@ -247,7 +277,9 @@ export function WhiteSearchProvider({
         }}
         onClose={closeSearch}
         previousFocusRef={previousFocusRef}
+        openedByKeyboardRef={openedByKeyboardRef}
         closedByKeyboardRef={closedByKeyboardRef}
+        closedViaButtonKeyboardRef={closedViaButtonKeyboardRef}
       />
     </WhiteSearchContext.Provider>
   );

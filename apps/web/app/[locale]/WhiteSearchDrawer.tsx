@@ -28,12 +28,10 @@ import {WHITE_CATS, whiteCatLabel, whitePriceRange, whiteProductHref} from '../.
 import {isRenderableImageSrc} from '../../lib/imageHost';
 import {isMultiMarketplaceOnly, isOzonOnly} from '../../lib/ozon';
 import {useFocusTrap} from '../../lib/useFocusTrap';
-import {useMountTransition} from '../../lib/useMountTransition';
 import type {SearchIndexStatus} from './WhiteSearchContext';
 import {whiteItemNoun} from './wv-i18n';
 import {HAIR, INK, MUTED} from './wv-palette';
 
-const TRANSITION_MS = 380;
 const MAX_VISIBLE_RESULTS = 8;
 
 function SearchCard({
@@ -152,6 +150,8 @@ function SearchCard({
 export default function WhiteSearchDrawer({
   locale,
   open,
+  mounted,
+  entered,
   query,
   onQueryChange,
   items,
@@ -159,18 +159,24 @@ export default function WhiteSearchDrawer({
   onRetry,
   onClose,
   previousFocusRef,
+  openedByKeyboardRef,
   closedByKeyboardRef,
+  closedViaButtonKeyboardRef,
 }: {
   locale: string;
   open: boolean;
+  mounted: boolean;
+  entered: boolean;
   query: string;
   onQueryChange: (q: string) => void;
   items: readonly WhiteSearchItem[];
   status: SearchIndexStatus;
   onRetry: () => void;
-  onClose: (byKeyboard: boolean) => void;
+  onClose: (byKeyboard: boolean, options?: {viaCloseButton?: boolean}) => void;
   previousFocusRef: RefObject<HTMLElement | null>;
+  openedByKeyboardRef: RefObject<boolean>;
   closedByKeyboardRef: RefObject<boolean>;
+  closedViaButtonKeyboardRef: RefObject<boolean>;
 }) {
   const t = useTranslations('white.search');
   const tShop = useTranslations('white.shop');
@@ -178,6 +184,7 @@ export default function WhiteSearchDrawer({
   const router = useRouter();
 
   const [portalReady, setPortalReady] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -186,13 +193,28 @@ export default function WhiteSearchDrawer({
   const cardRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const prevPathnameRef = useRef(pathname);
 
-  const {mounted, entered} = useMountTransition(open, TRANSITION_MS);
-
   useFocusTrap(panelRef, open && portalReady, {returnFocus: false});
 
   useEffect(() => {
     setPortalReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const header = document.querySelector<HTMLElement>('header[data-white-header]');
+    const measure = () => {
+      setHeaderHeight(header ? Math.round(header.getBoundingClientRect().height) : 0);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const observer =
+      typeof ResizeObserver !== 'undefined' && header ? new ResizeObserver(measure) : null;
+    if (header && observer) observer.observe(header);
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
+  }, [mounted]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -224,6 +246,7 @@ export default function WhiteSearchDrawer({
   useEffect(() => {
     if (!open) return;
     const previousFocusEl = previousFocusRef.current;
+    const openedByKeyboard = openedByKeyboardRef.current;
     const prevBodyOverflow = document.body.style.overflow;
     const prevRootOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -240,12 +263,16 @@ export default function WhiteSearchDrawer({
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevRootOverflow;
       document.removeEventListener('keydown', onKeyDown);
-      if (closedByKeyboardRef.current) {
+      if (
+        closedByKeyboardRef.current &&
+        (openedByKeyboard || closedViaButtonKeyboardRef.current)
+      ) {
         previousFocusEl?.focus?.({preventScroll: true});
       }
       closedByKeyboardRef.current = false;
+      closedViaButtonKeyboardRef.current = false;
     };
-  }, [open, onClose, previousFocusRef, closedByKeyboardRef]);
+  }, [open, onClose, previousFocusRef, openedByKeyboardRef, closedByKeyboardRef, closedViaButtonKeyboardRef]);
 
   const trimmedQuery = query.trim();
   const {matches, correctedQuery} = useMemo(
@@ -346,26 +373,38 @@ export default function WhiteSearchDrawer({
       <div
         aria-hidden="true"
         onClick={() => onClose(false)}
-        className={`fixed inset-0 z-[1200] backdrop-blur-[2px] transition-opacity duration-[340ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${entered ? 'opacity-100' : 'opacity-0'} ${!open ? 'pointer-events-none' : ''}`}
-        style={{background: 'var(--wv-scrim, rgba(28, 23, 20, 0.42))'}}
+        className={`fixed inset-x-0 bottom-0 z-[1100] backdrop-blur-[2px] transition-opacity duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${entered ? 'opacity-100' : 'opacity-0'} ${!open ? 'pointer-events-none' : ''}`}
+        style={{top: 0, background: 'var(--wv-scrim, rgba(28, 23, 20, 0.42))'}}
       />
       <div
-        ref={panelRef}
-        role="dialog"
-        data-search-dialog="1"
-        tabIndex={-1}
-        aria-modal="true"
-        aria-labelledby="wv-global-search-title"
-        aria-hidden={!open || undefined}
-        inert={!open}
-        className={`fixed inset-x-0 top-0 z-[1201] flex max-h-[88dvh] flex-col border-b shadow-[0_24px_60px_-24px_rgba(28,23,20,0.22)] transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transform-none motion-reduce:transition-none ${entered ? 'translate-y-0 opacity-100' : '-translate-y-5 opacity-0'} ${!open ? 'pointer-events-none' : ''}`}
-        style={{background: 'var(--wv-bg, #ffffff)', borderColor: HAIR, color: INK}}
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[1101] overflow-hidden"
+        style={{top: headerHeight}}
       >
-        <h2 id="wv-global-search-title" className="sr-only">
-          {t('title')}
-        </h2>
+        <div
+          ref={panelRef}
+          data-search-dialog="1"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wv-global-search-title"
+          aria-hidden={!open || undefined}
+          inert={!open}
+          tabIndex={-1}
+          className={`flex w-full flex-col border-b shadow-[0_24px_60px_-24px_rgba(28,23,20,0.22)] transition-transform duration-[460ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${entered ? 'translate-y-0' : '-translate-y-full'} ${open ? 'pointer-events-auto' : 'pointer-events-none'}`}
+          style={{
+            background: 'var(--wv-bg, #ffffff)',
+            borderColor: HAIR,
+            color: INK,
+            maxHeight: `calc(100dvh - ${headerHeight}px)`,
+          }}
+        >
+          <div
+            className={`flex min-h-0 flex-1 flex-col transition-opacity duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${entered ? 'opacity-100' : 'opacity-0'}`}
+          >
+            <h2 id="wv-global-search-title" className="sr-only">
+              {t('title')}
+            </h2>
 
-        <div className="mx-auto w-full max-w-[1240px] px-5 pt-4 sm:px-10 sm:pt-6">
+            <div className="mx-auto w-full max-w-[1240px] px-5 pt-4 sm:px-10 sm:pt-6">
           <form onSubmit={handleSubmit} role="search">
             <div className="wv-fieldline flex items-center gap-3 border-b pb-3" style={{borderColor: HAIR}}>
               <svg
@@ -419,7 +458,7 @@ export default function WhiteSearchDrawer({
               </span>
               <button
                 type="button"
-                onClick={(e) => onClose(e.detail === 0)}
+                onClick={(e) => onClose(e.detail === 0, {viaCloseButton: true})}
                 aria-label={t('close')}
                 style={{color: INK, WebkitTapHighlightColor: 'transparent'}}
                 className="flex h-11 w-11 shrink-0 items-center justify-center text-[20px] leading-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:opacity-60 active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
@@ -430,7 +469,7 @@ export default function WhiteSearchDrawer({
           </form>
         </div>
 
-        <div className="mx-auto w-full max-w-[1240px] flex-1 overflow-y-auto overscroll-contain px-5 py-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-10 sm:py-8">
+        <div className="mx-auto w-full max-w-[1240px] min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-10 sm:py-8">
           {status === 'loading' ? (
             <div aria-busy="true" className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
               {[0, 1, 2, 3].map((idx) => (
@@ -683,6 +722,8 @@ export default function WhiteSearchDrawer({
               )}
             </div>
           )}
+          </div>
+          </div>
         </div>
       </div>
     </div>,

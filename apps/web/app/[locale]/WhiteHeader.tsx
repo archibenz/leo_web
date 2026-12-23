@@ -10,6 +10,7 @@ import WhiteMobileMenu from './WhiteMobileMenu';
 import GiveawayBanner from './GiveawayBanner';
 import {SITE_NOTICE_BANNER_ENABLED} from './siteNotice';
 import {HAIR} from './wv-palette';
+import {useWhiteSearch} from './WhiteSearchContext';
 
 // Variant 2 "White" — shared sticky header. Owns the chrome (blur, hairline,
 // padding) and the flex-1 left/right slots that keep the REINASLEO wordmark
@@ -25,11 +26,14 @@ export default function WhiteHeader({locale, left, mobileLeft, right, activeCat,
   const [hidden, setHidden] = useState(false);
   const [giveawayOpen, setGiveawayOpen] = useState(false);
   const bannerModalOpen = noticeBannerEnabled && giveawayOpen;
+  const {open: searchOpen, drawerMounted: searchDrawerMounted} = useWhiteSearch();
+  const searchActive = searchOpen || searchDrawerMounted;
+  const pinned = bannerModalOpen || searchActive;
   const [headerHeight, setHeaderHeight] = useState(0);
   const headerRef = useRef<HTMLElement>(null);
   const lastY = useRef(0);
   useLayoutEffect(() => {
-    if (!noticeBannerEnabled) return;
+    if (!noticeBannerEnabled && !pinned) return;
     const header = headerRef.current;
     if (!header) return;
     const measure = () => setHeaderHeight(header.getBoundingClientRect().height);
@@ -37,13 +41,13 @@ export default function WhiteHeader({locale, left, mobileLeft, right, activeCat,
     const observer = new ResizeObserver(measure);
     observer.observe(header);
     return () => observer.disconnect();
-  }, [noticeBannerEnabled]);
+  }, [noticeBannerEnabled, pinned]);
   useEffect(() => {
     setHidden(false);
     lastY.current = typeof window !== 'undefined' ? window.scrollY : 0;
   }, [pathname]);
   useEffect(() => {
-    if (bannerModalOpen) { setHidden(false); return; }
+    if (pinned) { setHidden(false); return; }
     let raf = 0;
     const onScroll = () => {
       if (raf) return;
@@ -62,11 +66,11 @@ export default function WhiteHeader({locale, left, mobileLeft, right, activeCat,
       window.removeEventListener('scroll', onScroll);
       if (raf) window.cancelAnimationFrame(raf);
     };
-  }, [bannerModalOpen]);
-  const headerHidden = !bannerModalOpen && hidden;
+  }, [pinned]);
+  const headerHidden = !pinned && hidden;
   return (
     <>
-    <header ref={headerRef} data-white-header="" data-header-hidden={headerHidden ? 'true' : 'false'} className="sticky top-0 z-50 backdrop-blur-md transition-transform duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none" style={{background: 'var(--wv-header-bg, rgba(255,255,255,0.78))', borderBottom: `1px solid ${HAIR}`, transform: headerHidden ? 'translateY(-100%)' : 'translateY(0)', ...(bannerModalOpen ? {position: 'fixed', left: 0, width: 'calc(100% - var(--removed-body-scroll-bar-size, 0px))'} : {})}}>
+    <header ref={headerRef} data-white-header="" data-header-hidden={headerHidden ? 'true' : 'false'} className={`sticky top-0 ${searchActive ? 'z-[1110]' : 'z-50'} backdrop-blur-md transition-[transform,background-color] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none`} style={{background: searchActive ? 'var(--wv-bg, #ffffff)' : 'var(--wv-header-bg, rgba(255,255,255,0.78))', borderBottom: `1px solid ${HAIR}`, transform: headerHidden ? 'translateY(-100%)' : 'translateY(0)', ...(pinned ? {position: 'fixed', left: 0, width: 'calc(100% - var(--removed-body-scroll-bar-size, 0px))'} : {})}}>
       {/* Skip-link: first focusable element so keyboard users bypass the repeated
           nav straight to <main id="wv-main"> (WCAG 2.4.1). */}
       <Link
@@ -112,7 +116,7 @@ export default function WhiteHeader({locale, left, mobileLeft, right, activeCat,
         <div className="flex flex-1 items-center justify-end">{right}</div>
       </div>
     </header>
-    {bannerModalOpen && <div aria-hidden="true" style={{height: headerHeight}} />}
+    {pinned && <div aria-hidden="true" style={{height: headerHeight}} />}
     </>
   );
 }
