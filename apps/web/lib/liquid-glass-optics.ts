@@ -1,10 +1,10 @@
 'use client';
 
 export const CRYSTAL_GLASS_SPEC = {
-  strength: 0.58,
-  refractionPower: 3.6,
-  domeStrength: 0.055,
-  verticalRefractionGain: 1.45,
+  strength: 0.5,
+  refractionPower: 4.0,
+  domeStrength: 0.024,
+  verticalRefractionGain: 1.35,
   edgeAlphaDark: 0.15,
   edgeAlphaLight: 0.18,
   featherPx: 4.2,
@@ -104,26 +104,18 @@ export function computeRatio6Displacement(
   r: number,
   strength: number = CRYSTAL_GLASS_SPEC.strength,
 ): CrystalDisplacementSample {
-  const hw = w / 2;
-  const hh = h / 2;
-  const qx = Math.abs(px) - (hw - r);
-  const qy = Math.abs(py) - (hh - r);
-  const ox = Math.max(qx, 0);
-  const oy = Math.max(qy, 0);
-  const len = Math.hypot(ox, oy);
-  const d = r - (len + Math.min(Math.max(qx, qy), 0));
-
+  const { d, nx, ny } = evaluateRoundedRect(px, py, w, h, r);
   const sdOut = -d;
-  const minHalf = Math.min(hw, hh);
+  const minHalf = Math.min(w / 2, h / 2);
   const ratio = clamp(1 - Math.abs(sdOut) / Math.max(0.0001, minHalf), 0, 1);
-  const rLen = Math.max(Math.hypot(px, py), 0.0001);
   const rimK = 0.24 * strength * Math.pow(ratio, CRYSTAL_GLASS_SPEC.refractionPower);
   const domeK = CRYSTAL_GLASS_SPEC.domeStrength * strength * Math.pow(ratio, 1.35);
   const k = (rimK + domeK) * smoothstep(2.0, -1.0, sdOut);
+  const dispScale = minHalf * 2 * CRYSTAL_GLASS_SPEC.verticalRefractionGain;
 
   return {
-    vx: normalizeZero((-px / rLen) * k * w),
-    vy: normalizeZero((-py / rLen) * k * (h * CRYSTAL_GLASS_SPEC.verticalRefractionGain)),
+    vx: normalizeZero(-nx * k * dispScale),
+    vy: normalizeZero(-ny * k * dispScale),
     d: normalizeZero(d),
   };
 }
