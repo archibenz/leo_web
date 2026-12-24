@@ -16,22 +16,22 @@ import {
 } from '@/lib/liquid-glass-optics';
 
 export const LIQUID_LENS_PHYSICS = {
-  stiffness: 250,
-  damping: 13.4,
-  stretchGain: 0.0006,
-  maxStretch: 0.34,
+  stiffness: 270,
+  damping: 18.0,
+  stretchGain: 0.00054,
+  maxStretch: 0.26,
   holdScaleX: 1.07,
   holdScaleY: 1.15,
-  windupDuration: 0.052,
-  windupPullMaxPx: 4.5,
-  slingshotLaunchMin: 220,
-  slingshotLaunchGain: 2.4,
-  slingshotLaunchMax: 520,
-  slingshotSquash: 0.1,
-  wallRestitution: 0.48,
-  wallCushionPx: 2.5,
-  wallImpactSquashGain: 0.0003,
-  maxWallSquash: 0.14,
+  windupDuration: 0.042,
+  windupPullMaxPx: 2.5,
+  slingshotLaunchMin: 160,
+  slingshotLaunchGain: 1.6,
+  slingshotLaunchMax: 360,
+  slingshotSquash: 0.09,
+  wallRestitution: 0.28,
+  wallCushionPx: 0,
+  wallImpactSquashGain: 0.00028,
+  maxWallSquash: 0.11,
 } as const;
 
 export interface LiquidLensRect {
@@ -112,14 +112,14 @@ export function stepLiquidLensSpring(
   if (inWindup) {
     nextWindup = Math.max(0, prevWindup - clampedDt);
     const actualDt = prevWindup - nextWindup;
-    const windupPullCap = Math.min(physics.windupPullMaxPx, Math.max(2, w * 0.12));
-    const pullTotal = Math.min(windupPullCap, Math.max(2.5, launchDist * 0.075));
+    const windupPullCap = Math.min(physics.windupPullMaxPx, Math.max(1.5, w * 0.06));
+    const pullTotal = Math.min(windupPullCap, Math.max(1.5, launchDist * 0.04));
     const pullStep =
       physics.windupDuration > 0 ? (actualDt / physics.windupDuration) * pullTotal : pullTotal;
     x -= windupDir * pullStep;
     if (opts?.bounds) {
-      const leftLimit = opts.bounds.minX - windupPullCap;
-      const rightLimit = Math.max(opts.bounds.minX, opts.bounds.maxRight - w) + windupPullCap;
+      const leftLimit = opts.bounds.minX;
+      const rightLimit = Math.max(opts.bounds.minX, opts.bounds.maxRight - w);
       x = Math.max(leftLimit, Math.min(rightLimit, x));
     }
     if (nextWindup === 0) {
@@ -147,28 +147,44 @@ export function stepLiquidLensSpring(
   w = Math.max(0, w + vw * clampedDt);
   h = Math.max(0, h + vh * clampedDt);
 
+  if (opts?.bounds && !opts?.dragging && nextWindup > 0) {
+    const leftLimit = opts.bounds.minX;
+    const rightLimit = Math.max(opts.bounds.minX, opts.bounds.maxRight - w);
+    x = Math.max(leftLimit, Math.min(rightLimit, x));
+  }
+
   if (opts?.bounds && !opts?.dragging && nextWindup <= 0) {
     const leftLimit = opts.bounds.minX - physics.wallCushionPx;
     const rightLimit = Math.max(opts.bounds.minX, opts.bounds.maxRight - w) + physics.wallCushionPx;
-    if (x < leftLimit && vx < 0) {
-      const impactSpeed = Math.abs(vx);
+    if (x < leftLimit) {
+      const impactSpeed = vx < 0 ? Math.abs(vx) : 0;
       x = leftLimit;
-      vx = impactSpeed * physics.wallRestitution;
-      if (impactSpeed > 70) {
-        const squash = Math.min(physics.maxWallSquash, Math.max(0.05, impactSpeed * physics.wallImpactSquashGain));
-        sx = 1 - squash;
-        sy = 1 + squash * 0.85;
-        hitWall = true;
+      if (vx < 0) {
+        vx = impactSpeed * physics.wallRestitution;
+        if (impactSpeed > 70) {
+          const squash = Math.min(
+            physics.maxWallSquash,
+            Math.max(0.05, impactSpeed * physics.wallImpactSquashGain),
+          );
+          sx = 1 - squash;
+          sy = 1 + squash * 0.7;
+          hitWall = true;
+        }
       }
-    } else if (x > rightLimit && vx > 0) {
-      const impactSpeed = Math.abs(vx);
+    } else if (x > rightLimit) {
+      const impactSpeed = vx > 0 ? Math.abs(vx) : 0;
       x = rightLimit;
-      vx = -impactSpeed * physics.wallRestitution;
-      if (impactSpeed > 70) {
-        const squash = Math.min(physics.maxWallSquash, Math.max(0.05, impactSpeed * physics.wallImpactSquashGain));
-        sx = 1 - squash;
-        sy = 1 + squash * 0.85;
-        hitWall = true;
+      if (vx > 0) {
+        vx = -impactSpeed * physics.wallRestitution;
+        if (impactSpeed > 70) {
+          const squash = Math.min(
+            physics.maxWallSquash,
+            Math.max(0.05, impactSpeed * physics.wallImpactSquashGain),
+          );
+          sx = 1 - squash;
+          sy = 1 + squash * 0.7;
+          hitWall = true;
+        }
       }
     }
   }
@@ -177,7 +193,7 @@ export function stepLiquidLensSpring(
     const scaleLerp = 1 - Math.exp(-clampedDt * 22);
     if (inWindup && nextWindup > 0) {
       const targetSx = 1 - physics.slingshotSquash;
-      const targetSy = 1 + physics.slingshotSquash;
+      const targetSy = 1 + physics.slingshotSquash * 0.8;
       sx += (targetSx - sx) * scaleLerp;
       sy += (targetSy - sy) * scaleLerp;
     } else {
@@ -188,6 +204,14 @@ export function stepLiquidLensSpring(
       const targetSy = holdBaseY - velocityStretch * 0.55;
       sx += (targetSx - sx) * scaleLerp;
       sy += (targetSy - sy) * scaleLerp;
+    }
+  }
+
+  if (opts?.bounds && !opts?.dragging && !opts?.holding) {
+    const edgeMargin = Math.max(0, Math.min(x - opts.bounds.minX, opts.bounds.maxRight - (x + w)));
+    const maxSafeSx = w > 0 ? 1 + (edgeMargin * 2) / w : 1;
+    if (sx > maxSafeSx) {
+      sx = maxSafeSx;
     }
   }
 
@@ -651,13 +675,8 @@ export function useLiquidLens<T extends string>(options: UseLiquidLensOptions<T>
           let seededX = Number.isFinite(handoff.state.x) ? handoff.state.x : rect.x;
           const seededY = Number.isFinite(handoff.state.y) ? handoff.state.y : rect.y;
           if (boundsRef.current) {
-            const pullCap = Math.min(
-              LIQUID_LENS_PHYSICS.windupPullMaxPx,
-              Math.max(2, seededW * 0.12),
-            );
-            const leftLimit = boundsRef.current.minX - pullCap;
-            const rightLimit =
-              Math.max(boundsRef.current.minX, boundsRef.current.maxRight - seededW) + pullCap;
+            const leftLimit = boundsRef.current.minX;
+            const rightLimit = Math.max(boundsRef.current.minX, boundsRef.current.maxRight - seededW);
             seededX = Math.max(leftLimit, Math.min(rightLimit, seededX));
           }
           const seeded: LiquidLensSpringState = {
@@ -986,7 +1005,7 @@ export function useLiquidLens<T extends string>(options: UseLiquidLensOptions<T>
         const currentW = stateRef.current.w;
         const rawX = startThumbX + dx;
         const maxX = Math.max(minX, maxRight - currentW);
-        const clampedX = applyRubberBand(rawX, minX, maxX, 0.25);
+        const clampedX = applyRubberBand(rawX, minX, maxX, 0.08);
 
         const now = performance.now();
         const dt = Math.max(0.008, (now - lastMoveTime) / 1000);
