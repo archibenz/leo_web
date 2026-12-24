@@ -242,9 +242,12 @@ afterEach(() => {
 });
 
 describe('liquid-glass-optics', () => {
-  it('CRYSTAL_GLASS_SPEC matches approved Crystal Liquid Glass optics (ratio^6, 30%, 15% soft rim, 0px blur)', () => {
+  it('CRYSTAL_GLASS_SPEC matches Phase 67.2 optical eye Liquid Glass spec (58%, power 3.6, dome 0.055, vGain 1.45, 15% soft rim, 0px blur)', () => {
     expect(CRYSTAL_GLASS_SPEC).toEqual({
-      strength: 0.30,
+      strength: 0.58,
+      refractionPower: 3.6,
+      domeStrength: 0.055,
+      verticalRefractionGain: 1.45,
       edgeAlphaDark: 0.15,
       edgeAlphaLight: 0.18,
       featherPx: 4.2,
@@ -256,7 +259,7 @@ describe('liquid-glass-optics', () => {
     });
   });
 
-  it('computeRatio6Displacement produces zero displacement at center and steep inward pull at rim', () => {
+  it('computeRatio6Displacement produces zero displacement at center, noticeable mid-pill eye curvature, and steeper rim pull', () => {
     const w = 120;
     const h = 36;
     const r = h / 2;
@@ -268,8 +271,14 @@ describe('liquid-glass-optics', () => {
 
     const mid = computeRatio6Displacement(0, 9, w, h, r);
     const rim = computeRatio6Displacement(0, 16.5, w, h, r);
+    const capRim = computeRatio6Displacement(w / 2 - 1.5, 0, w, h, r);
+    expect(Math.abs(mid.vy)).toBeGreaterThan(0.5);
     expect(rim.vy).toBeLessThan(0);
-    expect(Math.abs(rim.vy)).toBeGreaterThan(Math.abs(mid.vy) * 10);
+    expect(Math.abs(rim.vy)).toBeGreaterThan(Math.abs(mid.vy) * 3);
+    expect((Math.abs(rim.vy) / h) / (Math.abs(capRim.vx) / w)).toBeCloseTo(
+      CRYSTAL_GLASS_SPEC.verticalRefractionGain,
+      6,
+    );
 
     const outside = computeRatio6Displacement(0, 22, w, h, r);
     expect(outside.vx).toBe(0);

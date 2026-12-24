@@ -460,25 +460,31 @@ function readTranslateX(transform: string): number {
   return Number(m![1]);
 }
 
+function readScaleX(transform: string): number {
+  const m = /scale\((-?[\d.]+),/.exec(transform);
+  expect(m, `expected scale transform, got "${transform}"`).not.toBeNull();
+  return Number(m![1]);
+}
+
 describe('use-liquid-lens', () => {
   it('LIQUID_LENS_PHYSICS matches slingshot and soft wall-bounce specification', () => {
     expect(LIQUID_LENS_PHYSICS).toEqual({
-      stiffness: 250,
-      damping: 13.4,
-      stretchGain: 0.0006,
-      maxStretch: 0.34,
+      stiffness: 270,
+      damping: 18.0,
+      stretchGain: 0.00054,
+      maxStretch: 0.26,
       holdScaleX: 1.07,
       holdScaleY: 1.15,
-      windupDuration: 0.052,
-      windupPullMaxPx: 4.5,
-      slingshotLaunchMin: 220,
-      slingshotLaunchGain: 2.4,
-      slingshotLaunchMax: 520,
-      slingshotSquash: 0.1,
-      wallRestitution: 0.48,
-      wallCushionPx: 2.5,
-      wallImpactSquashGain: 0.0003,
-      maxWallSquash: 0.14,
+      windupDuration: 0.042,
+      windupPullMaxPx: 2.5,
+      slingshotLaunchMin: 160,
+      slingshotLaunchGain: 1.6,
+      slingshotLaunchMax: 360,
+      slingshotSquash: 0.09,
+      wallRestitution: 0.28,
+      wallCushionPx: 0,
+      wallImpactSquashGain: 0.00028,
+      maxWallSquash: 0.11,
     });
   });
 
@@ -588,8 +594,8 @@ describe('use-liquid-lens', () => {
     expect(frame2.state.x).toBeLessThan(frame1.state.x);
 
     const launchFrame = stepLiquidLensSpring(frame2.state, target, 0.024);
-    const expectedPullCap = Math.min(LIQUID_LENS_PHYSICS.windupPullMaxPx, Math.max(2, start.w * 0.12));
-    const expectedPull = Math.min(expectedPullCap, Math.max(2.5, launchDist * 0.075));
+    const expectedPullCap = Math.min(LIQUID_LENS_PHYSICS.windupPullMaxPx, Math.max(1.5, start.w * 0.06));
+    const expectedPull = Math.min(expectedPullCap, Math.max(1.5, launchDist * 0.04));
     const expectedSpeed = Math.min(
       LIQUID_LENS_PHYSICS.slingshotLaunchMax,
       LIQUID_LENS_PHYSICS.slingshotLaunchMin + launchDist * LIQUID_LENS_PHYSICS.slingshotLaunchGain,
@@ -611,9 +617,8 @@ describe('use-liquid-lens', () => {
     expect(reverseLaunch.state.vx).toBe(-LIQUID_LENS_PHYSICS.slingshotLaunchMax);
   });
 
-  it('stepLiquidLensSpring allows full windup pullback past wallCushionPx on edge tabs', () => {
+  it('stepLiquidLensSpring strictly clamps windup pullback inside track bounds on edge tabs', () => {
     const bounds = { minX: 4, maxRight: 204 };
-    const expectedPullCap = Math.min(LIQUID_LENS_PHYSICS.windupPullMaxPx, Math.max(2, 80 * 0.12));
     const leftEdge = makeState({
       x: 4,
       w: 80,
@@ -621,11 +626,13 @@ describe('use-liquid-lens', () => {
       windupDir: 1,
       launchDist: 120,
     });
-    const midLeft = stepLiquidLensSpring(leftEdge, { x: 124, y: 0, w: 80, h: 32 }, 0.05, { bounds });
-    expect(midLeft.state.x).toBeLessThan(bounds.minX - LIQUID_LENS_PHYSICS.wallCushionPx);
-    const pulledLeft = stepLiquidLensSpring(midLeft.state, { x: 124, y: 0, w: 80, h: 32 }, 0.016, { bounds });
-    expect(Math.abs(pulledLeft.state.x - (bounds.minX - expectedPullCap))).toBeLessThan(1e-6);
-    expect(pulledLeft.state.vx).toBeGreaterThan(0);
+    const midLeft = stepLiquidLensSpring(leftEdge, { x: 124, y: 0, w: 80, h: 32 }, 0.03, { bounds });
+    expect(midLeft.state.x, 'left edge windup must not protrude below minX').toBe(bounds.minX);
+    expect(midLeft.state.sx, `expected in-place horizontal squash during windup, got sx=${midLeft.state.sx}`).toBeLessThan(1);
+    expect(midLeft.state.sy, `expected in-place vertical stretch during windup, got sy=${midLeft.state.sy}`).toBeGreaterThan(1);
+    const pulledLeft = stepLiquidLensSpring(midLeft.state, { x: 124, y: 0, w: 80, h: 32 }, 0.02, { bounds });
+    expect(pulledLeft.state.x).toBe(bounds.minX);
+    expect(pulledLeft.state.vx, 'launch should move right without spurious left-wall bounce').toBeGreaterThan(0);
 
     const rightEdge = makeState({
       x: 124,
@@ -634,24 +641,26 @@ describe('use-liquid-lens', () => {
       windupDir: -1,
       launchDist: 120,
     });
-    const midRight = stepLiquidLensSpring(rightEdge, { x: 4, y: 0, w: 80, h: 32 }, 0.05, { bounds });
-    expect(midRight.state.x).toBeGreaterThan(bounds.maxRight - 80 + LIQUID_LENS_PHYSICS.wallCushionPx);
-    const pulledRight = stepLiquidLensSpring(midRight.state, { x: 4, y: 0, w: 80, h: 32 }, 0.016, { bounds });
-    expect(Math.abs(pulledRight.state.x - (bounds.maxRight - 80 + expectedPullCap))).toBeLessThan(1e-6);
-    expect(pulledRight.state.vx).toBeLessThan(0);
+    const midRight = stepLiquidLensSpring(rightEdge, { x: 4, y: 0, w: 80, h: 32 }, 0.03, { bounds });
+    expect(midRight.state.x, 'right edge windup must not protrude past maxRight').toBe(bounds.maxRight - 80);
+    expect(midRight.state.sx).toBeLessThan(1);
+    expect(midRight.state.sy).toBeGreaterThan(1);
+    const pulledRight = stepLiquidLensSpring(midRight.state, { x: 4, y: 0, w: 80, h: 32 }, 0.02, { bounds });
+    expect(pulledRight.state.x).toBe(bounds.maxRight - 80);
+    expect(pulledRight.state.vx, 'launch should move left without spurious right-wall bounce').toBeLessThan(0);
 
-    // Narrow pill caps pullback to max(2, w * 0.12).
-    const narrowCap = Math.max(2, 24 * 0.12);
-    const narrowEdge = makeState({
-      x: 4,
+    // Interior windup still pulls back, and narrow pill caps pullback to max(1.5, w * 0.06).
+    const narrowCap = Math.max(1.5, 24 * 0.06);
+    const narrowInterior = makeState({
+      x: 60,
       w: 24,
       windup: LIQUID_LENS_PHYSICS.windupDuration,
       windupDir: 1,
       launchDist: 120,
     });
-    const narrowMid = stepLiquidLensSpring(narrowEdge, { x: 124, y: 0, w: 24, h: 32 }, 0.05, { bounds });
-    const narrowDone = stepLiquidLensSpring(narrowMid.state, { x: 124, y: 0, w: 24, h: 32 }, 0.016, { bounds });
-    expect(Math.abs(narrowDone.state.x - (bounds.minX - narrowCap))).toBeLessThan(1e-6);
+    const narrowMid = stepLiquidLensSpring(narrowInterior, { x: 160, y: 0, w: 24, h: 32 }, 0.03, { bounds });
+    const narrowDone = stepLiquidLensSpring(narrowMid.state, { x: 160, y: 0, w: 24, h: 32 }, 0.02, { bounds });
+    expect(Math.abs(narrowDone.state.x - (60 - narrowCap))).toBeLessThan(1e-6);
   });
 
   it('stepLiquidLensSpring bounces softly off left and right walls with restitution and squash', () => {
@@ -677,7 +686,7 @@ describe('use-liquid-lens', () => {
     expect(leftRes.state.x).toBe(leftLimit);
     expect(Math.abs(leftRes.state.vx - leftImpact * LIQUID_LENS_PHYSICS.wallRestitution)).toBeLessThan(1e-6);
     expect(Math.abs(leftRes.state.sx - (1 - leftExpectedSquash))).toBeLessThan(1e-6);
-    expect(Math.abs(leftRes.state.sy - (1 + leftExpectedSquash * 0.85))).toBeLessThan(1e-6);
+    expect(Math.abs(leftRes.state.sy - (1 + leftExpectedSquash * 0.7))).toBeLessThan(1e-6);
 
     // Right wall high-speed impact
     const rightRes = stepLiquidLensSpring(
@@ -697,10 +706,28 @@ describe('use-liquid-lens', () => {
     expect(rightRes.state.x).toBe(rightLimit);
     expect(Math.abs(rightRes.state.vx + rightImpact * LIQUID_LENS_PHYSICS.wallRestitution)).toBeLessThan(1e-6);
     expect(Math.abs(rightRes.state.sx - (1 - rightExpectedSquash))).toBeLessThan(1e-6);
-    expect(Math.abs(rightRes.state.sy - (1 + rightExpectedSquash * 0.85))).toBeLessThan(1e-6);
+    expect(Math.abs(rightRes.state.sy - (1 + rightExpectedSquash * 0.7))).toBeLessThan(1e-6);
 
-    // Trajectory stays within windupPullCap during pullback and wallCushionPx after launch.
-    const windupPullCap = Math.min(LIQUID_LENS_PHYSICS.windupPullMaxPx, Math.max(2, 80 * 0.12));
+    // Low-speed out-of-bounds position is still clamped strictly inside limits without rebound.
+    const lowSpeedLeft = stepLiquidLensSpring(
+      makeState({ x: -0.5, w: 80, vx: 5, sx: 1, sy: 1 }),
+      { x: 0, y: 0, w: 80, h: 32 },
+      1 / 60,
+      { bounds },
+    );
+    expect(lowSpeedLeft.state.x).toBe(leftLimit);
+    expect(lowSpeedLeft.state.vx).toBeGreaterThanOrEqual(0);
+
+    const lowSpeedRight = stepLiquidLensSpring(
+      makeState({ x: rightLimit + 0.5, w: 80, vx: -5, sx: 1, sy: 1 }),
+      { x: rightLimit, y: 0, w: 80, h: 32 },
+      1 / 60,
+      { bounds },
+    );
+    expect(lowSpeedRight.state.x).toBe(rightLimit);
+    expect(lowSpeedRight.state.vx).toBeLessThanOrEqual(0);
+
+    // Trajectory stays strictly within [minX, maxRight - w] on every frame including windup.
     let state = makeState({
       x: 0,
       w: 80,
@@ -709,27 +736,210 @@ describe('use-liquid-lens', () => {
       launchDist: 120,
     });
     let settled = false;
-    let enteredInterior = false;
     for (let i = 0; i < 240; i += 1) {
       const res = stepLiquidLensSpring(state, { x: 120, y: 0, w: 80, h: 32 }, 1 / 60, { bounds });
       state = res.state;
-      if ((state.windup ?? 0) > 0) {
-        expect(state.x).toBeGreaterThanOrEqual(bounds.minX - windupPullCap - 1e-6);
-        expect(state.x).toBeLessThanOrEqual(bounds.maxRight - 80 + windupPullCap + 1e-6);
-      } else if (state.x >= leftLimit && state.x <= rightLimit) {
-        enteredInterior = true;
-      }
-      if (enteredInterior) {
-        expect(state.x).toBeGreaterThanOrEqual(leftLimit - 1e-6);
-        expect(state.x).toBeLessThanOrEqual(rightLimit + 1e-6);
-      }
+      expect(
+        state.x,
+        `frame ${i}: x=${state.x} escaped [${leftLimit}, ${rightLimit}]`,
+      ).toBeGreaterThanOrEqual(leftLimit - 1e-6);
+      expect(
+        state.x,
+        `frame ${i}: x=${state.x} escaped [${leftLimit}, ${rightLimit}]`,
+      ).toBeLessThanOrEqual(rightLimit + 1e-6);
       if (res.settled) {
         settled = true;
         break;
       }
     }
     expect(settled).toBe(true);
-    expect(enteredInterior).toBe(true);
+  });
+
+  it('stepLiquidLensSpring maintains zero visual protrusion across all 4 track geometries', () => {
+    const scenarios = [
+      { name: '2-segment', startX: 4, targetX: 86, w: 80, bounds: { minX: 4, maxRight: 166 }, hitsEdgeWall: true },
+      { name: '3-segment adjacent', startX: 4, targetX: 94, w: 88, bounds: { minX: 4, maxRight: 294 }, hitsEdgeWall: false },
+      { name: '3-segment far', startX: 4, targetX: 200, w: 94, bounds: { minX: 4, maxRight: 294 }, hitsEdgeWall: true },
+      { name: 'ThemeToggle narrow 3-segment', startX: 0, targetX: 82, w: 41, bounds: { minX: 0, maxRight: 124 }, hitsEdgeWall: true },
+    ] as const;
+
+    for (const s of scenarios) {
+      const target = { x: s.targetX, y: 0, w: s.w, h: 32 };
+      let state = makeState({
+        x: s.startX,
+        w: s.w,
+        windup: LIQUID_LENS_PHYSICS.windupDuration,
+        windupDir: Math.sign(s.targetX - s.startX),
+        launchDist: Math.abs(s.targetX - s.startX),
+      });
+      let minSx = state.sx;
+      let settled = false;
+
+      for (let i = 0; i < 300; i += 1) {
+        const res = stepLiquidLensSpring(state, target, 1 / 60, { bounds: s.bounds });
+        state = res.state;
+        minSx = Math.min(minSx, state.sx);
+
+        const visualLeft = state.x + state.w / 2 - (state.w * state.sx) / 2;
+        const visualRight = state.x + state.w / 2 + (state.w * state.sx) / 2;
+        expect(
+          state.x,
+          `${s.name} frame ${i}: box [${state.x}, ${state.x + state.w}] escaped [${s.bounds.minX}, ${s.bounds.maxRight}]`,
+        ).toBeGreaterThanOrEqual(s.bounds.minX - 1e-6);
+        expect(
+          state.x + state.w,
+          `${s.name} frame ${i}: box [${state.x}, ${state.x + state.w}] escaped [${s.bounds.minX}, ${s.bounds.maxRight}]`,
+        ).toBeLessThanOrEqual(s.bounds.maxRight + 1e-6);
+        expect(
+          visualLeft,
+          `${s.name} frame ${i}: visualLeft=${visualLeft} protruded past minX=${s.bounds.minX}`,
+        ).toBeGreaterThanOrEqual(s.bounds.minX - 1e-6);
+        expect(
+          visualRight,
+          `${s.name} frame ${i}: visualRight=${visualRight} protruded past maxRight=${s.bounds.maxRight}`,
+        ).toBeLessThanOrEqual(s.bounds.maxRight + 1e-6);
+        if (res.settled) {
+          settled = true;
+          break;
+        }
+      }
+
+      // Edge-wall impacts hit minSx < 0.95; interior adjacent hops squash via windup only (~0.953 at 60fps).
+      const maxAllowedMinSx = s.hitsEdgeWall ? 0.95 : 0.96;
+      expect(
+        minSx,
+        `${s.name}: expected inward squash minSx < ${maxAllowedMinSx}, got ${minSx}`,
+      ).toBeLessThan(maxAllowedMinSx);
+      expect(settled, `${s.name}: expected trajectory to settle`).toBe(true);
+    }
+  });
+
+  it('stepLiquidLensSpring maintains zero visual protrusion when right-edge windup grows wider', () => {
+    const bounds = { minX: 4, maxRight: 204 };
+    const target = { x: 4, y: 0, w: 80, h: 32 };
+    let state = makeState({
+      x: 154,
+      w: 50,
+      vw: 0,
+      sx: 1,
+      sy: 1,
+      windup: LIQUID_LENS_PHYSICS.windupDuration,
+      windupDir: -1,
+      launchDist: 150,
+    });
+    let settled = false;
+
+    for (let i = 0; i < 300; i += 1) {
+      const res = stepLiquidLensSpring(state, target, 1 / 60, { bounds });
+      state = res.state;
+
+      const visualLeft = state.x + state.w / 2 - (state.w * state.sx) / 2;
+      const visualRight = state.x + state.w / 2 + (state.w * state.sx) / 2;
+      expect(
+        state.x,
+        `frame ${i}: box [${state.x}, ${state.x + state.w}] escaped [4, 204]`,
+      ).toBeGreaterThanOrEqual(4 - 1e-6);
+      expect(
+        state.x + state.w,
+        `frame ${i}: box [${state.x}, ${state.x + state.w}] escaped [4, 204]`,
+      ).toBeLessThanOrEqual(204 + 1e-6);
+      expect(
+        visualLeft,
+        `frame ${i}: visualLeft=${visualLeft} protruded past 4`,
+      ).toBeGreaterThanOrEqual(4 - 1e-6);
+      expect(
+        visualRight,
+        `frame ${i}: visualRight=${visualRight} protruded past 204`,
+      ).toBeLessThanOrEqual(204 + 1e-6);
+      if (res.settled) {
+        settled = true;
+        break;
+      }
+    }
+
+    expect(settled, 'expected unequal-width right-edge windup trajectory to settle').toBe(true);
+  });
+
+  it('stepLiquidLensSpring enforces maxSafeSx unless holding and guards zero width', () => {
+    const bounds = { minX: 4, maxRight: 204 };
+    const noHold = stepLiquidLensSpring(
+      makeState({ x: 4, w: 80, vx: 0, sx: 1.25, sy: 0.9 }),
+      { x: 4, y: 0, w: 80, h: 32 },
+      1 / 60,
+      { bounds, holding: false },
+    );
+    expect(noHold.state.sx).toBe(1);
+
+    const holding = stepLiquidLensSpring(
+      makeState({ x: 4, w: 80, vx: 0, sx: 1.25, sy: 0.9 }),
+      { x: 4, y: 0, w: 80, h: 32 },
+      1 / 60,
+      { bounds, holding: true },
+    );
+    expect(holding.state.sx).toBeGreaterThan(1.07);
+
+    const zeroWidth = stepLiquidLensSpring(
+      makeState({ x: 4, w: 0, vx: 300, sx: 1.2, sy: 0.9 }),
+      { x: 100, y: 0, w: 0, h: 32 },
+      1 / 60,
+      { bounds },
+    );
+    expect(Number.isFinite(zeroWidth.state.sx)).toBe(true);
+    expect(zeroWidth.state.sx).toBe(1);
+  });
+
+  it('useLiquidLens applies 0.08 drag rubber-band and clamps out-of-bounds handoff seededX without pullCap', () => {
+    const rt = createLensRuntime();
+    rt.clearHandoffs();
+
+    // Left-edge drag overshoot uses factor 0.08 (100px past minX=4 -> -4, not -21).
+    const leftDrag = rt.mountNav({ value: 'a', navId: 'drag-left-clamp' });
+    leftDrag.trackHandlers.onPointerDown({
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 10,
+      clientX: 40,
+      target: leftDrag.itemEls.a,
+    });
+    rt.dispatchWindowEvent('pointermove', { pointerId: 10, clientX: -60 });
+    rt.stepFrame(16);
+    expect(readTranslateX(leftDrag.thumbEl.style.transform)).toBe(-4);
+
+    // Drag 25px past minX=4 -> x=2 (within old pullCap of 2.5..4.5).
+    // Unmounting mid-flight and remounting must clamp seededX strictly to minX=4 without pullCap.
+    rt.dispatchWindowEvent('pointermove', { pointerId: 10, clientX: 15 });
+    expect(rt.activeRafCount()).toBe(1);
+    leftDrag.unmount();
+
+    const leftRemount = rt.mountNav({ value: 'b', navId: 'drag-left-clamp' });
+    expect(rt.activeRafCount()).toBe(1);
+    expect(readTranslateX(leftRemount.thumbEl.style.transform)).toBe(4);
+    leftRemount.unmount();
+
+    // Right-edge drag overshoot uses factor 0.08 (100px past maxX=212 -> 220, not 237).
+    const rightDrag = rt.mountNav({ value: 'c', navId: 'drag-right-clamp' });
+    rightDrag.trackHandlers.onPointerDown({
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 11,
+      clientX: 250,
+      target: rightDrag.itemEls.c,
+    });
+    rt.dispatchWindowEvent('pointermove', { pointerId: 11, clientX: 350 });
+    rt.stepFrame(16);
+    expect(readTranslateX(rightDrag.thumbEl.style.transform)).toBe(220);
+
+    // Drag 25px past maxX=212 -> x=214; handoff must clamp seededX strictly to maxX=212 without pullCap.
+    rt.dispatchWindowEvent('pointermove', { pointerId: 11, clientX: 275 });
+    expect(rt.activeRafCount()).toBe(1);
+    rightDrag.unmount();
+
+    const rightRemount = rt.mountNav({ value: 'b', navId: 'drag-right-clamp' });
+    expect(rt.activeRafCount()).toBe(1);
+    expect(readTranslateX(rightRemount.thumbEl.style.transform)).toBe(212);
+    rightRemount.unmount();
+
+    rt.clearHandoffs();
   });
 
   it('useLiquidLens tracks isLensReady, data-moving, data-lifted, and does not cancel rAF on resize/fonts', async () => {
@@ -766,11 +976,14 @@ describe('use-liquid-lens', () => {
 
     rt.stepFrame(16);
     const midX = readTranslateX(nav.thumbEl.style.transform);
-    expect(midX).toBeLessThan(4);
-    expect(midX).toBeGreaterThan(3.8);
+    const midSx = readScaleX(nav.thumbEl.style.transform);
+    expect(midX, `left-edge windup must stay clamped at minX=4, got x=${midX}`).toBe(4);
+    expect(midSx, `first rAF tick should squash horizontally during windup, got sx=${midSx}`).toBeLessThan(1);
     rt.stepFrame(16);
     const pulledX = readTranslateX(nav.thumbEl.style.transform);
-    expect(pulledX).toBeLessThan(midX);
+    const pulledSx = readScaleX(nav.thumbEl.style.transform);
+    expect(pulledX, `left-edge windup must stay clamped at minX=4, got x=${pulledX}`).toBe(4);
+    expect(pulledSx, `expected deeper in-place squash during windup, got sx=${pulledSx}`).toBeLessThan(midSx);
 
     // ResizeObserver, window.resize, and fonts.ready during active animation MUST NOT cancel rAF.
     nav.itemEls.b.offsetLeft = 120;
@@ -851,7 +1064,7 @@ describe('use-liquid-lens', () => {
     expect(readTranslateX(nav6.thumbEl.style.transform)).toBe(100);
     nav6.unmount();
 
-    // Handoff to a different target key triggers fresh windup.
+    // Handoff to a different target key triggers fresh windup without protruding below minX.
     const nav7 = rt.mountNav({ value: 'a', navId: 'redirect-nav' });
     nav7.rerender('b');
     nav7.unmount();
@@ -859,7 +1072,8 @@ describe('use-liquid-lens', () => {
     expect(rt.activeRafCount()).toBe(1);
     rt.stepFrame(16);
     rt.stepFrame(16);
-    expect(readTranslateX(nav8.thumbEl.style.transform)).toBeLessThan(4);
+    expect(readTranslateX(nav8.thumbEl.style.transform), 'redirect handoff windup must stay clamped at minX').toBe(4);
+    expect(readScaleX(nav8.thumbEl.style.transform), 'redirect handoff should squash during windup').toBeLessThan(1);
     nav8.unmount();
 
     // Reduced motion consumes handoff and snaps without animating or setting data-moving.

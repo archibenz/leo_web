@@ -1,7 +1,10 @@
 'use client';
 
 export const CRYSTAL_GLASS_SPEC = {
-  strength: 0.30,
+  strength: 0.58,
+  refractionPower: 3.6,
+  domeStrength: 0.055,
+  verticalRefractionGain: 1.45,
   edgeAlphaDark: 0.15,
   edgeAlphaLight: 0.18,
   featherPx: 4.2,
@@ -114,11 +117,13 @@ export function computeRatio6Displacement(
   const minHalf = Math.min(hw, hh);
   const ratio = clamp(1 - Math.abs(sdOut) / Math.max(0.0001, minHalf), 0, 1);
   const rLen = Math.max(Math.hypot(px, py), 0.0001);
-  const k = 0.2 * strength * Math.pow(ratio, 6) * smoothstep(2.0, -1.0, sdOut);
+  const rimK = 0.24 * strength * Math.pow(ratio, CRYSTAL_GLASS_SPEC.refractionPower);
+  const domeK = CRYSTAL_GLASS_SPEC.domeStrength * strength * Math.pow(ratio, 1.35);
+  const k = (rimK + domeK) * smoothstep(2.0, -1.0, sdOut);
 
   return {
     vx: normalizeZero((-px / rLen) * k * w),
-    vy: normalizeZero((-py / rLen) * k * h),
+    vy: normalizeZero((-py / rLen) * k * (h * CRYSTAL_GLASS_SPEC.verticalRefractionGain)),
     d: normalizeZero(d),
   };
 }

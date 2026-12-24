@@ -122,8 +122,8 @@
   --glass-thumb-bg: hsl(0 0% 100% / 0.018);
   --glass-thumb-shadow: 0 8px 20px hsl(22 17% 9% / 0.12), 0 2px 5px hsl(22 17% 9% / 0.06), 0 0 0 0.5px hsl(22 17% 9% / 0.07);
   --glass-thumb-shadow-lifted: 0 12px 26px hsl(22 17% 9% / 0.16), 0 3px 8px hsl(22 17% 9% / 0.09), 0 0 0 0.5px hsl(22 17% 9% / 0.08);
-  --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
-  --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
+  --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
+  --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
   --analytics-motion-fast: 140ms;
   --analytics-motion-press: 80ms;
   --analytics-motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -203,8 +203,8 @@
     --glass-thumb-bg: hsl(0 0% 100% / 0.01);
     --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
     --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
-    --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
-    --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
+    --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
+    --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
   }
 
   /* Подложка за оболочкой (прокрутка за край, пустое место под экраном
@@ -299,8 +299,8 @@
     --glass-thumb-bg: hsl(0 0% 100% / 0.01);
     --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
     --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
-    --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
-    --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
+    --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
+    --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
   }
 
   html[data-theme="auto"] body {
@@ -395,8 +395,8 @@ html[data-theme="auto"][data-theme-time="dark"] {
   --glass-thumb-bg: hsl(0 0% 100% / 0.01);
   --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
   --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
-  --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
-  --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
+  --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
+  --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
 }
 
 html[data-theme="dark"] body,
@@ -484,8 +484,8 @@ html[data-theme="light"]:has([data-admin-shell]) {
   --glass-thumb-bg: hsl(0 0% 100% / 0.018);
   --glass-thumb-shadow: 0 8px 20px hsl(22 17% 9% / 0.12), 0 2px 5px hsl(22 17% 9% / 0.06), 0 0 0 0.5px hsl(22 17% 9% / 0.07);
   --glass-thumb-shadow-lifted: 0 12px 26px hsl(22 17% 9% / 0.16), 0 3px 8px hsl(22 17% 9% / 0.09), 0 0 0 0.5px hsl(22 17% 9% / 0.08);
-  --glass-thumb-filter: saturate(1.24) contrast(1.03) brightness(1.03);
-  --glass-thumb-filter-lifted: saturate(1.28) contrast(1.04) brightness(1.04);
+  --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
+  --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
 }
 
 html[data-theme="light"] body,
