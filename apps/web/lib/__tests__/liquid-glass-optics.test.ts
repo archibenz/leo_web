@@ -43,6 +43,12 @@ interface FakeDocument {
   querySelector(selector: string): FakeNode | null;
 }
 
+interface CapturedImageData {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
 function createFakeDom(opts?: {
   initialTheme?: 'light' | 'dark' | 'auto';
   initialThemeTime?: 'light' | 'dark';
@@ -67,12 +73,16 @@ function createFakeDom(opts?: {
   triggerThemeTimeAttr: (themeTime: 'light' | 'dark' | undefined) => void;
   getObservedInit: () => MutationObserverInit | null;
   getDefs: () => FakeNode | null;
+  getLastCreatedImageData: () => CapturedImageData | null;
+  getLastPutImageData: () => CapturedImageData | null;
 } {
   const byId = new Map<string, FakeNode>();
   const mqlListeners = new Set<() => void>();
   let prefersDark = false;
   let hasAdminShell = Boolean(opts?.hasAdminShell);
   let lastObservedInit: MutationObserverInit | null = null;
+  let lastCreatedImageData: CapturedImageData | null = null;
+  let lastPutImageData: CapturedImageData | null = null;
 
   const makeNode = (tagName: string, ownerDocument: FakeDocument): FakeNode => {
     const node: FakeNode = {
@@ -134,12 +144,18 @@ function createFakeDom(opts?: {
     node.getContext = (mode: string) => {
       if (mode !== '2d') return null;
       return {
-        createImageData: (w: number, h: number) => ({
-          width: w,
-          height: h,
-          data: new Uint8ClampedArray(w * h * 4),
-        }),
-        putImageData: () => {},
+        createImageData: (w: number, h: number) => {
+          const imageData: CapturedImageData = {
+            width: w,
+            height: h,
+            data: new Uint8ClampedArray(w * h * 4),
+          };
+          lastCreatedImageData = imageData;
+          return imageData;
+        },
+        putImageData: (imageData: CapturedImageData) => {
+          lastPutImageData = imageData;
+        },
       };
     };
     node.toDataURL = (mime: string) => `data:${mime};base64,QUFB`;
@@ -215,6 +231,8 @@ function createFakeDom(opts?: {
       const svg = doc.querySelector('svg[data-crystal-glass-defs="true"]');
       return svg ? svg.querySelector('defs') : null;
     },
+    getLastCreatedImageData: () => lastCreatedImageData,
+    getLastPutImageData: () => lastPutImageData,
   };
 }
 
@@ -241,13 +259,88 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function extractCssBlock(
+  css: string,
+  startMarker: string,
+  fromIndex = 0,
+): { header: string; block: string; endIndex: number } {
+  const start = css.indexOf(startMarker, fromIndex);
+  expect(start, `CSS marker not found: ${startMarker}`).toBeGreaterThanOrEqual(0);
+  const openBrace = css.indexOf('{', start);
+  expect(openBrace, `Opening brace not found after: ${startMarker}`).toBeGreaterThanOrEqual(0);
+  let depth = 0;
+  for (let i = openBrace; i < css.length; i += 1) {
+    if (css[i] === '{') depth += 1;
+    else if (css[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return {
+          header: css.slice(start, openBrace),
+          block: css.slice(openBrace + 1, i),
+          endIndex: i + 1,
+        };
+      }
+    }
+  }
+  throw new Error(`Unclosed CSS block for marker: ${startMarker}`);
+}
+
+function findCssBlockContaining(
+  css: string,
+  outerMarker: string,
+  innerSelector: string,
+): { header: string; block: string } {
+  let fromIndex = 0;
+  while (fromIndex < css.length) {
+    const start = css.indexOf(outerMarker, fromIndex);
+    if (start < 0) break;
+    const outer = extractCssBlock(css, outerMarker, start);
+    const match = extractCssRules(outer.block).find((rule) => rule.header === innerSelector);
+    if (match) {
+      return { header: match.header, block: match.body };
+    }
+    fromIndex = outer.endIndex;
+  }
+  throw new Error(`CSS block ${outerMarker} containing rule ${innerSelector} not found`);
+}
+
+function extractCssRules(block: string): Array<{ header: string; body: string }> {
+  const rules: Array<{ header: string; body: string }> = [];
+  let cursor = 0;
+  while (cursor < block.length) {
+    const openBrace = block.indexOf('{', cursor);
+    if (openBrace < 0) break;
+    let depth = 0;
+    let closeBrace = -1;
+    for (let i = openBrace; i < block.length; i += 1) {
+      if (block[i] === '{') depth += 1;
+      else if (block[i] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          closeBrace = i;
+          break;
+        }
+      }
+    }
+    if (closeBrace < 0) {
+      throw new Error(`Unclosed nested CSS rule starting at offset ${openBrace}`);
+    }
+    rules.push({
+      header: block.slice(cursor, openBrace).trim(),
+      body: block.slice(openBrace + 1, closeBrace),
+    });
+    cursor = closeBrace + 1;
+  }
+  return rules;
+}
+
 describe('liquid-glass-optics', () => {
-  it('CRYSTAL_GLASS_SPEC matches Phase 67.2 optical eye Liquid Glass spec (58%, power 3.6, dome 0.055, vGain 1.45, 15% soft rim, 0px blur)', () => {
+  it('CRYSTAL_GLASS_SPEC matches Phase 67.3 optical eye Liquid Glass spec (50%, power 4.0, dome 0.024, vGain 1.35, 15% soft rim, 0px blur)', () => {
     expect(CRYSTAL_GLASS_SPEC).toEqual({
-      strength: 0.58,
-      refractionPower: 3.6,
-      domeStrength: 0.055,
-      verticalRefractionGain: 1.45,
+      strength: 0.5,
+      refractionPower: 4.0,
+      domeStrength: 0.024,
+      verticalRefractionGain: 1.35,
       edgeAlphaDark: 0.15,
       edgeAlphaLight: 0.18,
       featherPx: 4.2,
@@ -274,16 +367,86 @@ describe('liquid-glass-optics', () => {
     const capRim = computeRatio6Displacement(w / 2 - 1.5, 0, w, h, r);
     expect(Math.abs(mid.vy)).toBeGreaterThan(0.5);
     expect(rim.vy).toBeLessThan(0);
-    expect(Math.abs(rim.vy)).toBeGreaterThan(Math.abs(mid.vy) * 3);
-    expect((Math.abs(rim.vy) / h) / (Math.abs(capRim.vx) / w)).toBeCloseTo(
-      CRYSTAL_GLASS_SPEC.verticalRefractionGain,
-      6,
-    );
+    expect(Math.abs(rim.vy)).toBeGreaterThan(Math.abs(mid.vy) * 5);
+    expect(Math.abs(rim.vy)).toBeCloseTo(Math.abs(capRim.vx), 6);
 
     const outside = computeRatio6Displacement(0, 22, w, h, r);
     expect(outside.vx).toBe(0);
     expect(outside.vy).toBe(0);
     expect(outside.d).toBeLessThan(0);
+  });
+
+  it('computeRatio6Displacement uses pill surface normal scaled by thickness on wide pills', () => {
+    const wide = computeRatio6Displacement(-20, 5, 280, 32, 16);
+    expect(wide.vx).toBe(0);
+    expect(Math.abs(wide.vy)).toBeLessThan(0.3);
+
+    const wideEnd = computeRatio6Displacement(280 / 2 - 1.5, 0, 280, 32, 16);
+    expect(wideEnd.vx).toBeLessThan(0);
+    expect(Math.abs(wideEnd.vx)).toBeGreaterThan(2.5);
+    expect(Math.abs(wideEnd.vx)).toBeLessThan(5);
+
+    const compactEnd = computeRatio6Displacement(112 / 2 - 1.5, 0, 112, 30, 15);
+    expect(compactEnd.vx).toBeLessThan(0);
+    expect(Math.abs(compactEnd.vx)).toBeGreaterThan(2.5);
+    expect(Math.abs(compactEnd.vx)).toBeLessThan(5);
+
+    const centerline = computeRatio6Displacement(-20, 0, 280, 32, 16);
+    expect(centerline.vx).toBe(0);
+    expect(centerline.vy).toBe(0);
+    expect(Object.is(centerline.vx, -0)).toBe(false);
+    expect(Object.is(centerline.vy, -0)).toBe(false);
+    expect(Number.isNaN(centerline.vx)).toBe(false);
+    expect(Number.isNaN(centerline.vy)).toBe(false);
+
+    const corner = computeRatio6Displacement(280 / 2 - 4, 12, 280, 32, 16);
+    expect(corner.vx).toBeLessThan(0);
+    expect(corner.vy).toBeLessThan(0);
+
+    const tallCenter = computeRatio6Displacement(0, 0, 30, 100, 15);
+    expect(tallCenter.vx).toBe(0);
+    expect(tallCenter.vy).toBe(0);
+    const tallBottom = computeRatio6Displacement(0, 100 / 2 - 1.5, 30, 100, 15);
+    const tallSide = computeRatio6Displacement(30 / 2 - 1.5, 0, 30, 100, 15);
+    expect(Number.isFinite(tallBottom.vy)).toBe(true);
+    expect(tallBottom.vy).toBeLessThan(0);
+    expect(Number.isFinite(tallSide.vx)).toBe(true);
+    expect(tallSide.vx).toBeLessThan(0);
+    expect(Number.isNaN(tallBottom.vx)).toBe(false);
+    expect(Number.isNaN(tallSide.vy)).toBe(false);
+
+    const d05 = computeRatio6Displacement(0, 17.5, 120, 36, 18);
+    const dm05 = computeRatio6Displacement(0, 18.5, 120, 36, 18);
+    const dm20 = computeRatio6Displacement(0, 20.0, 120, 36, 18);
+    const dm30 = computeRatio6Displacement(0, 21.0, 120, 36, 18);
+    expect(d05.d).toBe(0.5);
+    expect(dm05.d).toBe(-0.5);
+    expect(dm20.d).toBe(-2.0);
+    expect(d05.vy).toBeLessThan(dm05.vy);
+    expect(dm05.vy).toBeLessThan(0);
+    expect(dm20.vx).toBe(0);
+    expect(dm20.vy).toBe(0);
+    expect(dm30.vx).toBe(0);
+    expect(dm30.vy).toBe(0);
+
+    // Edge cases: sharp rect (r = 0), over-clamped radius (r > minHalf), min quantized pill, strength = 0.
+    const sharpEdge = computeRatio6Displacement(10, 16.5, 120, 36, 0);
+    const overRounded = computeRatio6Displacement(0, 16.5, 120, 36, 999);
+    const normalEdge = computeRatio6Displacement(0, 16.5, 120, 36, 18);
+    expect(sharpEdge.vx).toBe(0);
+    expect(sharpEdge.vy).toBeCloseTo(normalEdge.vy, 6);
+    expect(overRounded.vy).toBeCloseTo(normalEdge.vy, 6);
+
+    const tinyCenter = computeRatio6Displacement(0, 0, 28, 24, 12);
+    const tinyRim = computeRatio6Displacement(0, 10.5, 28, 24, 12);
+    expect(tinyCenter.vx).toBe(0);
+    expect(tinyCenter.vy).toBe(0);
+    expect(Number.isFinite(tinyRim.vy)).toBe(true);
+    expect(tinyRim.vy).toBeLessThan(0);
+
+    const zeroStrength = computeRatio6Displacement(0, 16.5, 120, 36, 18, 0);
+    expect(zeroStrength.vx).toBe(0);
+    expect(zeroStrength.vy).toBe(0);
   });
 
   it('computeSoftRimAlpha peaks near dPeak, favors top-left light over bounce, and stays bounded', () => {
@@ -378,6 +541,35 @@ describe('liquid-glass-optics', () => {
           getCrystalGlassAssets(40 + i * 4, 36);
         }
         expect(defs?.childNodes.length).toBe(64);
+
+        const pill = getCrystalGlassAssets(112, 30);
+        expect(pill?.filterUrl).toBeTruthy();
+        const disp = fake.getLastPutImageData();
+        expect(disp).not.toBeNull();
+        expect(fake.getLastCreatedImageData()).toBe(disp);
+        if (!disp) {
+          throw new Error('expected displacement ImageData buffer to be captured');
+        }
+        expect(disp.width).toBe(112);
+        expect(disp.height).toBe(30);
+
+        const centerOffset = (15 * disp.width + 56) * 4;
+        expect(disp.data[centerOffset]).toBe(128);
+        expect(disp.data[centerOffset + 1]).toBe(128);
+
+        const leftRimOffset = (15 * disp.width + 1) * 4;
+        const rightRimOffset = (15 * disp.width + (disp.width - 2)) * 4;
+        const topRimOffset = (1 * disp.width + 56) * 4;
+        const bottomRimOffset = ((disp.height - 2) * disp.width + 56) * 4;
+        expect(disp.data[leftRimOffset]).toBeGreaterThan(128);
+        expect(disp.data[rightRimOffset]).toBeLessThan(128);
+        expect(disp.data[topRimOffset + 1]).toBeGreaterThan(128);
+        expect(disp.data[bottomRimOffset + 1]).toBeLessThan(128);
+
+        for (let p = 0; p < disp.data.length; p += 4) {
+          expect(disp.data[p + 2]).toBe(128);
+          expect(disp.data[p + 3]).toBe(255);
+        }
       },
     );
   });
@@ -510,7 +702,8 @@ describe('liquid-glass-optics', () => {
   });
 
   it('globals.css enforces Crystal Liquid Glass tokens with zero blur and zero hard white strips', () => {
-    const css = readFileSync(join(WEB_ROOT, 'app/globals.css'), 'utf8');
+    const rawCss = readFileSync(join(WEB_ROOT, 'app/globals.css'), 'utf8');
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css.includes('--glass-thumb-rim:')).toBe(false);
     expect(css.includes('--glass-thumb-glint:')).toBe(false);
     expect(css.includes('--glass-sheen-bg:')).toBe(false);
@@ -523,6 +716,8 @@ describe('liquid-glass-optics', () => {
     expect(css.includes('.analytics-glass-sheen')).toBe(false);
     expect(css.includes('inset 0 2px 3px')).toBe(false);
     expect(css.includes('inset 0 2px 4px')).toBe(false);
+    expect(css.includes('saturate(1.36)')).toBe(false);
+    expect(css.includes('saturate(1.42)')).toBe(false);
     expect(css.includes('blur(18px)')).toBe(false);
     expect(css.includes('blur(20px)')).toBe(false);
     expect(css.includes('blur(22px)')).toBe(false);
@@ -532,5 +727,105 @@ describe('liquid-glass-optics', () => {
       true,
     );
     expect(css.includes('.analytics-glass-rim')).toBe(true);
+
+    const lightRoot = extractCssBlock(css, ':root {');
+    const darkMediaAdminBlock = findCssBlockContaining(
+      css,
+      '@media (prefers-color-scheme: dark)',
+      'html:has([data-admin-shell])',
+    );
+    const darkMediaAutoBlock = findCssBlockContaining(
+      css,
+      '@media (prefers-color-scheme: dark)',
+      'html[data-theme="auto"]',
+    );
+    const darkAttrBlock = extractCssBlock(css, 'html[data-theme="dark"],');
+    expect(darkAttrBlock.header).toContain('html[data-theme="auto"][data-theme-time="dark"]');
+    const lightAttrBlock = extractCssBlock(css, 'html[data-theme="light"],');
+    expect(lightAttrBlock.header).toContain('html[data-theme="light"]:has([data-admin-shell])');
+
+    for (const [name, block] of [
+      [':root', lightRoot.block],
+      ['@media (prefers-color-scheme: dark) html:has([data-admin-shell])', darkMediaAdminBlock.block],
+      ['@media (prefers-color-scheme: dark) html[data-theme="auto"]', darkMediaAutoBlock.block],
+      ['html[data-theme="dark"], html[data-theme="auto"][data-theme-time="dark"]', darkAttrBlock.block],
+      ['html[data-theme="light"], html[data-theme="light"]:has([data-admin-shell])', lightAttrBlock.block],
+    ] as const) {
+      expect(block.includes('--sidebar-active-bg:'), `${name} missing --sidebar-active-bg`).toBe(
+        true,
+      );
+      expect(
+        block.includes('--sidebar-active-shadow:'),
+        `${name} missing --sidebar-active-shadow`,
+      ).toBe(true);
+      expect(
+        block.includes('--glass-thumb-filter: saturate(1.32) contrast(1.05) brightness(1.05);'),
+        `${name} missing --glass-thumb-filter`,
+      ).toBe(true);
+      expect(
+        block.includes(
+          '--glass-thumb-filter-lifted: saturate(1.38) contrast(1.06) brightness(1.06);',
+        ),
+        `${name} missing --glass-thumb-filter-lifted`,
+      ).toBe(true);
+    }
+
+    const activeSelectorIdx = css.indexOf(".analytics-sidebar-nav-item[data-active='true'],");
+    expect(activeSelectorIdx).toBeGreaterThanOrEqual(0);
+    const activeRule = extractCssBlock(
+      css,
+      ".analytics-sidebar-nav-item[data-active='true'],",
+      activeSelectorIdx,
+    );
+    expect(activeRule.header).toContain(".analytics-sidebar-nav-item[data-active='true']:hover");
+    expect(activeRule.block).toContain('background: var(--sidebar-active-bg);');
+    expect(activeRule.block).toContain('--tw-shadow: var(--sidebar-active-shadow);');
+    expect(activeRule.block).toContain('--tw-ring-offset-shadow');
+    expect(activeRule.block).toContain('--tw-ring-shadow');
+    expect(activeRule.block).toContain('--tw-shadow');
+
+    let reducedMotionMatched = false;
+    let searchFrom = activeSelectorIdx;
+    while (searchFrom < css.length) {
+      const mediaIdx = css.indexOf('@media (prefers-reduced-motion: reduce)', searchFrom);
+      if (mediaIdx < 0) break;
+      const reducedMedia = extractCssBlock(
+        css,
+        '@media (prefers-reduced-motion: reduce)',
+        mediaIdx,
+      );
+      const rules = extractCssRules(reducedMedia.block);
+      if (
+        rules.some(
+          (rule) =>
+            rule.header.includes(".analytics-sidebar-nav-item[data-active='true']") &&
+            rule.body.includes('transform: none;'),
+        )
+      ) {
+        reducedMotionMatched = true;
+        break;
+      }
+      searchFrom = reducedMedia.endIndex;
+    }
+    expect(
+      reducedMotionMatched,
+      "prefers-reduced-motion must reset transform: none on .analytics-sidebar-nav-item[data-active='true']",
+    ).toBe(true);
+
+    const appShared = readFileSync(
+      join(WEB_ROOT, 'components/admin/shell/app-shared.tsx'),
+      'utf8',
+    );
+    expect(appShared).toContain('analytics-sidebar-nav-item');
+    expect(appShared).not.toContain('data-[active=true]:bg-sidebar-accent');
+
+    const navGroup = readFileSync(
+      join(WEB_ROOT, 'components/admin/shell/nav-group.tsx'),
+      'utf8',
+    );
+    expect(navGroup).toContain('analytics-sidebar-nav-item');
+    expect(navGroup).toContain('translate-x-0');
+    expect(navGroup).toContain('-mx-1 px-1');
+    expect(navGroup).toContain('py-0.5');
   });
 });

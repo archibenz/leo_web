@@ -208,7 +208,7 @@ export function NavGroup({
   }
 
   const menu = (
-    <SidebarMenu className="gap-1">
+    <SidebarMenu className={fold ? 'gap-1 py-0.5' : 'gap-1'}>
       {items.map((item) => (
         <NavItem
           activeItemId={activeItemId}
@@ -266,7 +266,7 @@ export function NavGroup({
             <ChevronRightIcon className="ml-auto !size-3.5 transition-transform duration-200 group-data-[state=open]/section:rotate-90" />
           </CollapsibleTrigger>
         </SidebarGroupLabel>
-        <CollapsibleContent className="analytics-nav-reveal" inert={!open}>
+        <CollapsibleContent className="analytics-nav-reveal -mx-1 px-1" inert={!open}>
           {menu}
         </CollapsibleContent>
       </SidebarGroup>
@@ -376,15 +376,15 @@ function NavLinkItem({
                 </button>
               </CollapsibleTrigger>
             </div>
-            <CollapsibleContent className="analytics-nav-reveal" inert={!open}>
-              <SidebarMenuSub className="mx-0 ml-3.5 gap-0.5 border-l-0 px-0 pb-1 pt-0.5">
+            <CollapsibleContent className="analytics-nav-reveal -mx-1 px-1" inert={!open}>
+              <SidebarMenuSub className="mx-0 -mr-1 ml-2.5 translate-x-0 gap-0.5 border-l-0 px-1 pb-1 pt-0.5">
                 {effectiveSubs.map((subItem) => {
                   const active = isSubActive(subItem);
                   return (
                     <SidebarMenuSubItem key={subItem.id}>
                       <SidebarMenuSubButton
                         asChild
-                        className="rounded-xl px-2.5 text-sidebar-foreground/70 hover:bg-sidebar-accent/70 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground md:h-8 [&>span:last-child]:text-clip"
+                        className="analytics-sidebar-nav-item translate-x-0 rounded-xl px-2.5 text-sidebar-foreground/70 transition-[background-color,color,box-shadow] duration-200 hover:bg-sidebar-accent/70 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none md:h-8 [&>span:last-child]:text-clip"
                         isActive={active}
                       >
                         <NavLinkTo
@@ -418,15 +418,15 @@ function NavLinkItem({
                 <ChevronRightIcon className="sidebar-label-fade ml-auto !size-3.5 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:opacity-0" />
               </CustomMenuButton>
             </CollapsibleTrigger>
-            <CollapsibleContent className="analytics-nav-reveal" inert={!open}>
-              <SidebarMenuSub className="mx-0 ml-3.5 gap-0.5 border-l-0 px-0 pb-1 pt-0.5">
+            <CollapsibleContent className="analytics-nav-reveal -mx-1 px-1" inert={!open}>
+              <SidebarMenuSub className="mx-0 -mr-1 ml-2.5 translate-x-0 gap-0.5 border-l-0 px-1 pb-1 pt-0.5">
                 {effectiveSubs.map((subItem) => {
                   const active = isSubActive(subItem);
                   return (
                     <SidebarMenuSubItem key={subItem.id}>
                       <SidebarMenuSubButton
                         asChild
-                        className="rounded-xl px-2.5 text-sidebar-foreground/70 hover:bg-sidebar-accent/70 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground md:h-8 [&>span:last-child]:text-clip"
+                        className="analytics-sidebar-nav-item translate-x-0 rounded-xl px-2.5 text-sidebar-foreground/70 transition-[background-color,color,box-shadow] duration-200 hover:bg-sidebar-accent/70 data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground motion-reduce:transition-none md:h-8 [&>span:last-child]:text-clip"
                         isActive={active}
                       >
                         <NavLinkTo

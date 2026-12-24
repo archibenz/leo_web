@@ -97,10 +97,10 @@ export function CustomMenuButton({
             }
       }
       className={cn(
-        'min-h-11 gap-2.5 rounded-xl px-[11px] text-sm font-normal text-sidebar-foreground/75 md:min-h-9',
+        'analytics-sidebar-nav-item min-h-11 gap-2.5 rounded-xl px-[11px] text-sm font-normal text-sidebar-foreground/75 md:min-h-9',
         '[&>span]:whitespace-nowrap [&>span:last-child]:text-clip [&>svg]:size-[18px] [&>svg]:stroke-[1.7] [&>svg]:text-muted-foreground',
         'hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
-        'data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[active=true]:shadow-[inset_0_1px_0_hsl(var(--sh-foreground)/0.06)] data-[active=true]:[&>svg]:text-sidebar-accent-foreground',
+        'data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[active=true]:[&>svg]:text-sidebar-accent-foreground',
         'transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100',
         className,
       )}

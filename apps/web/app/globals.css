@@ -68,6 +68,8 @@
   --sh-sidebar-accent-foreground: 22 17% 9%;
   --sh-sidebar-border: 35 20% 88%;      /* HAIR */
   --sh-sidebar-ring: 22 17% 9%;
+  --sidebar-active-bg: linear-gradient(180deg, hsl(35 20% 91.5%) 0%, hsl(35 20% 95%) 100%);
+  --sidebar-active-shadow: inset 0 2px 5px hsl(22 17% 9% / 0.11), inset 0 1px 1.5px hsl(22 17% 9% / 0.08), inset 0 -1px 0 hsl(0 0% 100% / 0.85), 0 1px 0 hsl(0 0% 100% / 0.92), 0 0 0 1px hsl(35 20% 82% / 0.72);
 
   /* Цвета линий на графиках дашборда. Блоки Efferd зовут их --chart-1…5;
      у нас приставка --sh-, как у всех заимствованных токенов.
@@ -122,8 +124,8 @@
   --glass-thumb-bg: hsl(0 0% 100% / 0.018);
   --glass-thumb-shadow: 0 8px 20px hsl(22 17% 9% / 0.12), 0 2px 5px hsl(22 17% 9% / 0.06), 0 0 0 0.5px hsl(22 17% 9% / 0.07);
   --glass-thumb-shadow-lifted: 0 12px 26px hsl(22 17% 9% / 0.16), 0 3px 8px hsl(22 17% 9% / 0.09), 0 0 0 0.5px hsl(22 17% 9% / 0.08);
-  --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
-  --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
+  --glass-thumb-filter: saturate(1.32) contrast(1.05) brightness(1.05);
+  --glass-thumb-filter-lifted: saturate(1.38) contrast(1.06) brightness(1.06);
   --analytics-motion-fast: 140ms;
   --analytics-motion-press: 80ms;
   --analytics-motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -189,6 +191,8 @@
     --sh-sidebar-accent-foreground: 0 0% 92%;
     --sh-sidebar-border: 0 0% 16%;
     --sh-sidebar-ring: 0 0% 55%;
+    --sidebar-active-bg: linear-gradient(180deg, hsl(0 0% 11%) 0%, hsl(0 0% 15.5%) 100%);
+    --sidebar-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.68), inset 0 1px 1.5px hsl(0 0% 0% / 0.56), inset 0 -1px 0 hsl(0 0% 100% / 0.05), 0 1px 0 hsl(0 0% 100% / 0.09), 0 0 0 1px hsl(0 0% 0% / 0.5);
     /* Свои, вне общего набора: смысл тот же, что в светлой, светлота
        перевёрнута — INK и песок на тёмном фоне не видны. */
     --sh-chart-1: 40 38% 93%;   /* главный ряд — светлый, как текст */
@@ -203,8 +207,8 @@
     --glass-thumb-bg: hsl(0 0% 100% / 0.01);
     --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
     --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
-    --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
-    --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
+    --glass-thumb-filter: saturate(1.32) contrast(1.05) brightness(1.05);
+    --glass-thumb-filter-lifted: saturate(1.38) contrast(1.06) brightness(1.06);
   }
 
   /* Подложка за оболочкой (прокрутка за край, пустое место под экраном
@@ -255,6 +259,8 @@
     --sh-sidebar-accent-foreground: 0 0% 92%;
     --sh-sidebar-border: 0 0% 16%;
     --sh-sidebar-ring: 0 0% 55%;
+    --sidebar-active-bg: linear-gradient(180deg, hsl(0 0% 11%) 0%, hsl(0 0% 15.5%) 100%);
+    --sidebar-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.68), inset 0 1px 1.5px hsl(0 0% 0% / 0.56), inset 0 -1px 0 hsl(0 0% 100% / 0.05), 0 1px 0 hsl(0 0% 100% / 0.09), 0 0 0 1px hsl(0 0% 0% / 0.5);
     --sh-chart-1: 40 38% 93%;
     --sh-chart-2: 31 53% 64%;
     --sh-chart-3: 32 9% 60%;
@@ -299,8 +305,8 @@
     --glass-thumb-bg: hsl(0 0% 100% / 0.01);
     --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
     --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
-    --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
-    --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
+    --glass-thumb-filter: saturate(1.32) contrast(1.05) brightness(1.05);
+    --glass-thumb-filter-lifted: saturate(1.38) contrast(1.06) brightness(1.06);
   }
 
   html[data-theme="auto"] body {
@@ -351,6 +357,8 @@ html[data-theme="auto"][data-theme-time="dark"] {
   --sh-sidebar-accent-foreground: 0 0% 92%;
   --sh-sidebar-border: 0 0% 16%;
   --sh-sidebar-ring: 0 0% 55%;
+  --sidebar-active-bg: linear-gradient(180deg, hsl(0 0% 11%) 0%, hsl(0 0% 15.5%) 100%);
+  --sidebar-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.68), inset 0 1px 1.5px hsl(0 0% 0% / 0.56), inset 0 -1px 0 hsl(0 0% 100% / 0.05), 0 1px 0 hsl(0 0% 100% / 0.09), 0 0 0 1px hsl(0 0% 0% / 0.5);
   --sh-chart-1: 40 38% 93%;
   --sh-chart-2: 31 53% 64%;
   --sh-chart-3: 32 9% 60%;
@@ -395,8 +403,8 @@ html[data-theme="auto"][data-theme-time="dark"] {
   --glass-thumb-bg: hsl(0 0% 100% / 0.01);
   --glass-thumb-shadow: 0 8px 22px hsl(0 0% 0% / 0.36), 0 2px 6px hsl(0 0% 0% / 0.22);
   --glass-thumb-shadow-lifted: 0 14px 28px hsl(0 0% 0% / 0.46), 0 3px 8px hsl(0 0% 0% / 0.28);
-  --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
-  --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
+  --glass-thumb-filter: saturate(1.32) contrast(1.05) brightness(1.05);
+  --glass-thumb-filter-lifted: saturate(1.38) contrast(1.06) brightness(1.06);
 }
 
 html[data-theme="dark"] body,
@@ -440,6 +448,8 @@ html[data-theme="light"]:has([data-admin-shell]) {
   --sh-sidebar-accent-foreground: 22 17% 9%;
   --sh-sidebar-border: 35 20% 88%;
   --sh-sidebar-ring: 22 17% 9%;
+  --sidebar-active-bg: linear-gradient(180deg, hsl(35 20% 91.5%) 0%, hsl(35 20% 95%) 100%);
+  --sidebar-active-shadow: inset 0 2px 5px hsl(22 17% 9% / 0.11), inset 0 1px 1.5px hsl(22 17% 9% / 0.08), inset 0 -1px 0 hsl(0 0% 100% / 0.85), 0 1px 0 hsl(0 0% 100% / 0.92), 0 0 0 1px hsl(35 20% 82% / 0.72);
   --sh-chart-1: 22 17% 9%;
   --sh-chart-2: 31 53% 64%;
   --sh-chart-3: 32 9% 43%;
@@ -484,8 +494,8 @@ html[data-theme="light"]:has([data-admin-shell]) {
   --glass-thumb-bg: hsl(0 0% 100% / 0.018);
   --glass-thumb-shadow: 0 8px 20px hsl(22 17% 9% / 0.12), 0 2px 5px hsl(22 17% 9% / 0.06), 0 0 0 0.5px hsl(22 17% 9% / 0.07);
   --glass-thumb-shadow-lifted: 0 12px 26px hsl(22 17% 9% / 0.16), 0 3px 8px hsl(22 17% 9% / 0.09), 0 0 0 0.5px hsl(22 17% 9% / 0.08);
-  --glass-thumb-filter: saturate(1.36) contrast(1.06) brightness(1.06);
-  --glass-thumb-filter-lifted: saturate(1.42) contrast(1.08) brightness(1.08);
+  --glass-thumb-filter: saturate(1.32) contrast(1.05) brightness(1.05);
+  --glass-thumb-filter-lifted: saturate(1.38) contrast(1.06) brightness(1.06);
 }
 
 html[data-theme="light"] body,
@@ -2799,6 +2809,26 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
 .analytics-glass-track .analytics-control:active,
 .analytics-sidebar-theme .analytics-control:is(:hover, :active):not(:disabled):not([aria-disabled="true"]) {
   transform: none;
+}
+.analytics-sidebar-nav-item[data-active='true'],
+.analytics-sidebar-nav-item[data-active='true']:hover {
+  background: var(--sidebar-active-bg);
+  --tw-shadow: var(--sidebar-active-shadow);
+  --tw-shadow-colored: var(--sidebar-active-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-sidebar-nav-item[data-active='true'] > span,
+.analytics-sidebar-nav-item[data-active='true'] > svg:first-child {
+  transform: translateY(0.5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .analytics-sidebar-nav-item[data-active='true'] > span,
+  .analytics-sidebar-nav-item[data-active='true'] > svg:first-child {
+    transform: none;
+  }
 }
 
 /* Phase 67.1: REINASLEO Crystal Liquid Glass (ratio^6 · 30%, 0px blur) */
