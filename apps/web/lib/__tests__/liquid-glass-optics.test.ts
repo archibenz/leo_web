@@ -259,6 +259,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function stripCssComments(rawCss: string): string {
+  return rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
 function extractCssBlock(
   css: string,
   startMarker: string,
@@ -703,7 +707,7 @@ describe('liquid-glass-optics', () => {
 
   it('globals.css enforces Crystal Liquid Glass tokens with zero blur and zero hard white strips', () => {
     const rawCss = readFileSync(join(WEB_ROOT, 'app/globals.css'), 'utf8');
-    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = stripCssComments(rawCss);
     expect(css.includes('--glass-thumb-rim:')).toBe(false);
     expect(css.includes('--glass-thumb-glint:')).toBe(false);
     expect(css.includes('--glass-sheen-bg:')).toBe(false);
@@ -827,5 +831,289 @@ describe('liquid-glass-optics', () => {
     expect(navGroup).toContain('translate-x-0');
     expect(navGroup).toContain('-mx-1 px-1');
     expect(navGroup).toContain('py-0.5');
+  });
+
+  it('Phase 69: Variant B depth buttons and L1→L2 sidebar expand pocket CSS & nav-group contract', () => {
+    const rawCss = readFileSync(join(WEB_ROOT, 'app/globals.css'), 'utf8');
+    const css = stripCssComments(rawCss);
+
+    // 1. All 5 leo_web theme blocks declare all 19 Phase 69 tokens with zero forbidden inset shadows
+    const lightRoot = extractCssBlock(css, ':root {');
+    const darkMediaAdminBlock = findCssBlockContaining(
+      css,
+      '@media (prefers-color-scheme: dark)',
+      'html:has([data-admin-shell])',
+    );
+    const darkMediaAutoBlock = findCssBlockContaining(
+      css,
+      '@media (prefers-color-scheme: dark)',
+      'html[data-theme="auto"]',
+    );
+    const darkAttrBlock = extractCssBlock(css, 'html[data-theme="dark"],');
+    expect(darkAttrBlock.header).toContain('html[data-theme="auto"][data-theme-time="dark"]');
+    const lightAttrBlock = extractCssBlock(css, 'html[data-theme="light"],');
+    expect(lightAttrBlock.header).toContain('html[data-theme="light"]:has([data-admin-shell])');
+
+    const requiredTokens = [
+      '--sidebar-l2-bg:',
+      '--sidebar-l2-shadow:',
+      '--sidebar-l2-open-bg:',
+      '--sidebar-l2-open-shadow:',
+      '--depth-btn-bg:',
+      '--depth-btn-hover-bg:',
+      '--depth-btn-shadow:',
+      '--depth-btn-active-shadow:',
+      '--depth-primary-bg:',
+      '--depth-primary-hover-bg:',
+      '--depth-primary-pressed-bg:',
+      '--depth-primary-shadow:',
+      '--depth-primary-pressed-shadow:',
+      '--depth-danger-bg:',
+      '--depth-danger-hover-bg:',
+      '--depth-danger-pressed-bg:',
+      '--depth-danger-fg:',
+      '--depth-danger-shadow:',
+      '--depth-danger-pressed-shadow:',
+    ] as const;
+
+    expect(css.includes('inset 0 2px 3px')).toBe(false);
+    expect(css.includes('inset 0 2px 4px')).toBe(false);
+
+    for (const [name, block] of [
+      [':root', lightRoot.block],
+      ['@media (prefers-color-scheme: dark) html:has([data-admin-shell])', darkMediaAdminBlock.block],
+      ['@media (prefers-color-scheme: dark) html[data-theme="auto"]', darkMediaAutoBlock.block],
+      ['html[data-theme="dark"], html[data-theme="auto"][data-theme-time="dark"]', darkAttrBlock.block],
+      ['html[data-theme="light"], html[data-theme="light"]:has([data-admin-shell])', lightAttrBlock.block],
+    ] as const) {
+      for (const token of requiredTokens) {
+        expect(block.includes(token), `${name} missing ${token}`).toBe(true);
+      }
+      const activeShadowLine = block.match(/--depth-btn-active-shadow:[^;]+;/)?.[0] ?? '';
+      expect(
+        activeShadowLine.includes('inset 0 2px 3px'),
+        `${name} --depth-btn-active-shadow must not use inset 0 2px 3px`,
+      ).toBe(false);
+      expect(
+        activeShadowLine.includes('inset 0 2px 4px'),
+        `${name} --depth-btn-active-shadow must not use inset 0 2px 4px`,
+      ).toBe(false);
+    }
+
+    // 2. Depth buttons and active L2 sidebar expand rules compose Tailwind ring shadows
+    const composedSelectors = [
+      ".analytics-depth-btn-surface:not([data-depth-tint='true']) {",
+      ".analytics-depth-btn-surface[data-depth-active='true']:not([data-depth-tint='true']),",
+      '.analytics-depth-btn-primary {',
+      '.analytics-depth-btn-destructive {',
+      ".analytics-sidebar-expand[data-parent-active='true'] {",
+      ".analytics-sidebar-expand[data-parent-active='true']:is(:active, [aria-expanded='true']) {",
+    ] as const;
+
+    for (const marker of composedSelectors) {
+      const rule = extractCssBlock(css, marker).block;
+      expect(rule, `${marker} must compose --tw-ring-offset-shadow`).toContain(
+        '--tw-ring-offset-shadow',
+      );
+      expect(rule, `${marker} must compose --tw-ring-shadow`).toContain('--tw-ring-shadow');
+      expect(rule, `${marker} must compose --tw-shadow`).toContain('--tw-shadow');
+      expect(rule, `${marker} must declare box-shadow`).toContain('box-shadow:');
+    }
+
+    // Slice depthSection from .analytics-depth-btn through the end of its standalone
+    // @media (prefers-reduced-motion: reduce) block (leo_web has no .analytics-scroll-fade).
+    const depthSectionIdx = css.indexOf('.analytics-depth-btn {');
+    expect(depthSectionIdx, 'missing .analytics-depth-btn section in globals.css').toBeGreaterThanOrEqual(
+      0,
+    );
+    const controlHoverIdx = css.indexOf('.analytics-control:hover');
+    expect(
+      depthSectionIdx,
+      '.analytics-depth-btn section must appear after .analytics-control:hover',
+    ).toBeGreaterThan(controlHoverIdx);
+
+    let depthReducedMotion: { header: string; block: string; endIndex: number } | null = null;
+    let depthMediaCursor = depthSectionIdx;
+    while (depthMediaCursor < css.length) {
+      const mediaIdx = css.indexOf('@media (prefers-reduced-motion: reduce)', depthMediaCursor);
+      if (mediaIdx < 0) break;
+      const extracted = extractCssBlock(
+        css,
+        '@media (prefers-reduced-motion: reduce)',
+        mediaIdx,
+      );
+      if (extracted.block.includes('.analytics-depth-btn > *')) {
+        depthReducedMotion = extracted;
+        break;
+      }
+      depthMediaCursor = extracted.endIndex;
+    }
+    expect(
+      depthReducedMotion,
+      'globals.css must include a standalone @media (prefers-reduced-motion: reduce) block for .analytics-depth-btn > *',
+    ).not.toBeNull();
+
+    const depthSection = css.slice(depthSectionIdx, depthReducedMotion!.endIndex);
+    const depthShadowBlocks = [...depthSection.matchAll(/([^{}]+)\{([^{}]*box-shadow:[^{}]*)\}/g)];
+    expect(
+      depthShadowBlocks.length,
+      `expected >= 9 depth button shadow blocks, got ${depthShadowBlocks.length}`,
+    ).toBeGreaterThanOrEqual(9);
+    for (const [, selector, body] of depthShadowBlocks) {
+      const label = selector.trim();
+      expect(body, `${label} must preserve --tw-ring-offset-shadow`).toContain(
+        '--tw-ring-offset-shadow',
+      );
+      expect(body, `${label} must preserve --tw-ring-shadow`).toContain('--tw-ring-shadow');
+      expect(body, `${label} must compose --tw-shadow`).toContain('--tw-shadow');
+    }
+
+    // 2b. Zero double border on non-tinted depth buttons, tint opt-out on surface rules,
+    //     and active highlight via --depth-btn-active-shadow.
+    const transparentBorderRule = extractCssBlock(
+      css,
+      ".analytics-depth-btn:not([data-depth-tint='true']),",
+    );
+    expect(transparentBorderRule.header).toContain(".analytics-depth-btn:not([data-depth-tint='true'])");
+    expect(transparentBorderRule.header).toContain(
+      ".analytics-depth-btn:not([data-depth-tint='true']):hover",
+    );
+    expect(transparentBorderRule.header).toContain(
+      ".group:hover .analytics-depth-btn-grouped:not([data-depth-tint='true'])",
+    );
+    expect(transparentBorderRule.header.includes(':not(.analytics-entry)')).toBe(false);
+    expect(transparentBorderRule.block).toContain('border-color: transparent;');
+
+    const surfaceBlocks = depthShadowBlocks.filter(([, sel]) =>
+      sel.includes('.analytics-depth-btn-surface'),
+    );
+    expect(
+      surfaceBlocks.length,
+      `expected >= 4 .analytics-depth-btn-surface shadow blocks, got ${surfaceBlocks.length}`,
+    ).toBeGreaterThanOrEqual(4);
+    for (const [, selector] of surfaceBlocks) {
+      expect(
+        selector,
+        `.analytics-depth-btn-surface rule must opt out semantic tints: ${selector.trim()}`,
+      ).toContain(":not([data-depth-tint='true'])");
+    }
+
+    const activeDepthRule = extractCssBlock(
+      css,
+      ".analytics-depth-btn-surface[data-depth-active='true']:not([data-depth-tint='true']),",
+    ).block;
+    expect(activeDepthRule).toContain('var(--sidebar-active-bg)');
+    expect(activeDepthRule).toContain('var(--depth-btn-active-shadow)');
+
+    // 2c. Sidebar expand button preserves all 5 transitions when animated
+    const sidebarExpandAnimatedRule = extractCssBlock(
+      css,
+      "[data-sidebar-animated='true'] .sidebar-label-fade.analytics-sidebar-expand {",
+    ).block;
+    for (const prop of ['opacity', 'transform', 'background-color', 'color', 'box-shadow']) {
+      expect(
+        sidebarExpandAnimatedRule,
+        `animated .sidebar-label-fade.analytics-sidebar-expand must preserve ${prop} transition`,
+      ).toContain(prop);
+    }
+
+    // 3. No upward hover -1px jump on .analytics-depth-btn, preserve rotate-180 on > *,
+    //    and standalone reduced-motion block resets --tw-translate-y: 0px without transform: none.
+    const noJumpRule = extractCssBlock(css, '.analytics-depth-btn:hover,');
+    expect(noJumpRule.header).toContain('.analytics-control.analytics-depth-btn:hover');
+    expect(noJumpRule.header).toContain('.analytics-control.analytics-depth-btn:active');
+    expect(noJumpRule.block).toContain('transform: none;');
+    expect(
+      /translateY\s*\(\s*-/.test(depthSection),
+      '.analytics-depth-btn rules must not apply negative translateY upward jump',
+    ).toBe(false);
+
+    const depthPressChildrenRule = extractCssBlock(
+      css,
+      `.analytics-depth-btn:is(:active, [data-state='open'], [aria-expanded='true']):not(:disabled):not([aria-disabled="true"]) > *`,
+    ).block;
+    expect(depthPressChildrenRule).toContain('--tw-translate-y: 0.5px;');
+    expect(depthPressChildrenRule).toContain('rotate(var(--tw-rotate, 0))');
+
+    const depthReducedMotionBlock = depthReducedMotion!.block;
+    expect(depthReducedMotionBlock).toContain('--tw-translate-y: 0px;');
+    expect(depthReducedMotionBlock).toContain('transition: none;');
+    expect(
+      depthReducedMotionBlock.includes('transform: none;'),
+      'standalone depth prefers-reduced-motion block must not wipe transform: none (preserves rotate-180)',
+    ).toBe(false);
+
+    const reducedMotionBlocks: string[] = [];
+    let cursor = 0;
+    while (cursor < css.length) {
+      const idx = css.indexOf('@media (prefers-reduced-motion: reduce)', cursor);
+      if (idx < 0) break;
+      const extracted = extractCssBlock(css, '@media (prefers-reduced-motion: reduce)', idx);
+      reducedMotionBlocks.push(extracted.block);
+      cursor = extracted.endIndex;
+    }
+    const combinedReducedMotion = reducedMotionBlocks.join('\n');
+    expect(combinedReducedMotion).toContain('.analytics-sidebar-expand > svg');
+    expect(combinedReducedMotion).toContain('--tw-translate-y: 0px;');
+    expect(combinedReducedMotion).toContain('transition: none;');
+
+    // 4. components/admin/shell/nav-group.tsx sets analytics-sidebar-expand + data-parent-active;
+    //    globals.css applies --sidebar-l2-* ONLY under [data-parent-active='true'] and uses
+    //    --sh-sidebar-accent on inactive hover.
+    const navGroup = readFileSync(
+      join(WEB_ROOT, 'components/admin/shell/nav-group.tsx'),
+      'utf8',
+    );
+    const expandButtonMatch = navGroup.match(/<button\b[^>]*data-sidebar-expand[^>]*>/);
+    expect(
+      expandButtonMatch,
+      'components/admin/shell/nav-group.tsx must render <button> with data-sidebar-expand',
+    ).not.toBeNull();
+    const expandButtonTag = expandButtonMatch![0];
+    expect(expandButtonTag).toContain('analytics-sidebar-expand');
+    expect(expandButtonTag).toContain('data-parent-active=');
+
+    const expandInactiveRule = extractCssBlock(
+      css,
+      ".analytics-sidebar-expand[data-parent-active='false'] {",
+    ).block;
+    expect(expandInactiveRule).toContain('background: transparent;');
+    expect(expandInactiveRule.includes('--sidebar-l2-bg')).toBe(false);
+    expect(expandInactiveRule.includes('--sidebar-l2-shadow')).toBe(false);
+
+    const expandInactiveHover = extractCssBlock(
+      css,
+      ".analytics-sidebar-expand[data-parent-active='false']:hover",
+    ).block;
+    expect(expandInactiveHover).toContain('--sh-sidebar-accent');
+    expect(expandInactiveHover.includes('var(--sidebar-accent)')).toBe(false);
+    expect(expandInactiveHover.includes('--sidebar-l2-bg')).toBe(false);
+    expect(expandInactiveHover.includes('--sidebar-l2-shadow')).toBe(false);
+
+    const expandActiveRule = extractCssBlock(
+      css,
+      ".analytics-sidebar-expand[data-parent-active='true'] {",
+    ).block;
+    expect(expandActiveRule).toContain('var(--sidebar-l2-bg)');
+    expect(expandActiveRule).toContain('var(--sidebar-l2-shadow)');
+
+    const expandActiveOpenRule = extractCssBlock(
+      css,
+      ".analytics-sidebar-expand[data-parent-active='true']:is(:active, [aria-expanded='true']) {",
+    ).block;
+    expect(expandActiveOpenRule).toContain('var(--sidebar-l2-open-bg)');
+    expect(expandActiveOpenRule).toContain('var(--sidebar-l2-open-shadow)');
+
+    for (const match of css.matchAll(/([^{}]+)\{([^{}]*var\(--sidebar-l2-[^{}]*)\}/g)) {
+      const selector = match[1].trim();
+      expect(
+        selector,
+        `var(--sidebar-l2-*) must only be used under .analytics-sidebar-expand[data-parent-active='true'], found: ${selector}`,
+      ).toContain(".analytics-sidebar-expand[data-parent-active='true']");
+      expect(
+        selector.includes("[data-parent-active='false']"),
+        `var(--sidebar-l2-*) must never be used under [data-parent-active='false']: ${selector}`,
+      ).toBe(false);
+    }
   });
 });

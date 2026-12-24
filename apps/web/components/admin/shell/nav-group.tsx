@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import {usePathname} from 'next/navigation';
-import {ChevronRightIcon} from 'lucide-react';
+import {ChevronRightIcon} from '@/components/icons';
 import Link from '@/components/loading/LoadingLink';
 import {
   Collapsible,
@@ -258,7 +258,7 @@ export function NavGroup({
           <CollapsibleTrigger className="flex w-full items-center gap-2">
             <span
               aria-hidden="true"
-              className="text-sidebar-foreground/70 [&>svg]:size-4 [&>svg]:stroke-[1.75]"
+              className="text-sidebar-foreground/70 [&>svg]:size-4"
             >
               {icon ?? items[0]?.icon}
             </span>
@@ -366,9 +366,11 @@ function NavLinkItem({
                       : `Раскрыть вложенные вкладки «${item.title}»`
                   }
                   className={cn(
-                    'sidebar-label-fade absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0',
+                    'analytics-sidebar-expand sidebar-label-fade absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0',
+                    !itemSelfActive && 'hover:bg-sidebar-accent',
                     (itemSelfActive || subActive) && 'text-sidebar-foreground/80',
                   )}
+                  data-parent-active={itemSelfActive ? 'true' : 'false'}
                   data-sidebar-expand={item.id}
                   type="button"
                 >

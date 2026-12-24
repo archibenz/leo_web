@@ -1,7 +1,7 @@
 'use client';
 
 import type {ReactNode} from 'react';
-import {SearchIcon} from 'lucide-react';
+import {SearchIcon} from '@/components/icons';
 import {InputGroup, InputGroupAddon, InputGroupInput} from '@/components/ui/input-group';
 
 // Общая шапка списочных экранов админки: заголовок, действие справа и, если

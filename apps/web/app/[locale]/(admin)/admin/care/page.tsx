@@ -4,7 +4,7 @@ import {useState, useEffect} from 'react';
 import {useTranslations} from 'next-intl';
 import {usePathname} from 'next/navigation';
 import Link from '@/components/loading/LoadingLink';
-import {MoreHorizontalIcon, PencilIcon, Trash2Icon} from 'lucide-react';
+import {MoreHorizontalIcon, PencilIcon, Trash2Icon} from '@/components/icons';
 import {PageSkeleton} from '@/components/loading/PageSkeleton';
 import {usePageLoading} from '@/components/loading/PageLoadingProvider';
 import {apiFetch} from '../../../../../lib/api';

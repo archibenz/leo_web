@@ -316,28 +316,42 @@ describe('LiquidGlassNav & SegmentedControl', () => {
 });
 
 describe('actionLinkClass & clickableKpiCardClass', () => {
-  it('uses ui-accent tokens for default tone and semantic destructive tokens for attention tone', () => {
+  it('uses Variant B depth surface classes for default tone and semantic destructive tokens with shadow-none for attention tone', () => {
     const defaultSm = actionLinkClass();
     expect(defaultSm).toContain('analytics-control');
+    expect(defaultSm).toContain('analytics-depth-btn');
+    expect(defaultSm).toContain('analytics-depth-btn-surface');
+    expect(defaultSm).not.toContain('analytics-depth-btn-grouped');
+    expect(defaultSm).not.toContain('shadow-none');
+    expect(defaultSm).not.toContain('bg-secondary/75');
+    expect(defaultSm).not.toContain('hover:bg-ui-accent');
     expect(defaultSm).toContain('min-h-9');
-    expect(defaultSm).toContain('hover:bg-ui-accent');
     expect(defaultSm).toContain('hover:text-ui-accent-foreground');
     expect(defaultSm).not.toContain('group-hover:');
 
     const groupedXs = actionLinkClass({ size: 'xs', withinGroup: true });
     expect(groupedXs).toContain('min-h-8');
-    expect(groupedXs).toContain('group-hover:bg-ui-accent');
+    expect(groupedXs).toContain('analytics-depth-btn');
+    expect(groupedXs).toContain('analytics-depth-btn-surface');
+    expect(groupedXs).toContain('analytics-depth-btn-grouped');
+    expect(groupedXs).not.toContain('shadow-none');
+    expect(groupedXs).not.toContain('bg-secondary/75');
+    expect(groupedXs).not.toContain('group-hover:bg-ui-accent');
     expect(groupedXs).toContain('group-hover:text-ui-accent-foreground');
 
     const attention = actionLinkClass({ tone: 'amber', size: 'xs' });
     expect(attention).toContain('border-destructive/45');
     expect(attention).toContain('bg-destructive/10');
     expect(attention).toContain('text-foreground');
+    expect(attention).toContain('shadow-none');
+    expect(attention).not.toContain('analytics-depth-btn');
     expect(attention).not.toMatch(/amber-\d+/);
 
     const attentionGrouped = actionLinkClass({ tone: 'warning', withinGroup: true });
+    expect(attentionGrouped).toContain('shadow-none');
     expect(attentionGrouped).toContain('group-hover:border-destructive/70');
     expect(attentionGrouped).toContain('group-hover:bg-destructive/15');
+    expect(attentionGrouped).not.toContain('analytics-depth-btn');
     expect(attentionGrouped).not.toMatch(/amber-\d+/);
   });
 

@@ -1,4 +1,4 @@
-import type {LucideIcon} from 'lucide-react';
+import type {LucideIcon} from '@/components/icons';
 import {
   Bell,
   BookOpen,
@@ -23,12 +23,12 @@ import {
   Store,
   Wallet,
   Warehouse,
-} from 'lucide-react';
+} from '@/components/icons';
 
-// Имена иконок из общего menu.json → компоненты lucide. Белый список, а не
-// динамический импорт по имени: неизвестное имя должно краснеть в тесте
-// (lib/nav/__tests__/menu.test.ts), а не молча рисовать пустое место. Такой же
-// список держит аналитика.
+// Имена иконок из общего menu.json → компоненты Solar Linear
+// (`@/components/icons`). Белый список, а не динамический импорт по имени:
+// неизвестное имя должно краснеть в тесте (lib/nav/__tests__/menu.test.ts),
+// а не молча рисовать пустое место. Такой же список держит аналитика.
 export const MENU_ICONS: Readonly<Record<string, LucideIcon>> = {
   bell: Bell,
   'book-open': BookOpen,

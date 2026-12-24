@@ -514,4 +514,35 @@ describe("WhiteThemeSwitch", () => {
 
     expect(setPreferenceSpy).toHaveBeenLastCalledWith("dark", undefined);
   });
+
+  it("renders Solar Linear data-icon attributes across footer, account, and menu variants", () => {
+    const {container} = render(
+      <NextIntlClientProvider locale="ru" messages={ru as never}>
+        <SiteThemeProvider initialPreference="light" initialHasExplicitPreference={true}>
+          <WhiteThemeSwitch variant="footer" />
+          <WhiteThemeSwitch variant="account" />
+          <WhiteThemeSwitch variant="menu" />
+        </SiteThemeProvider>
+      </NextIntlClientProvider>,
+    );
+
+    const expectedIcons: ReadonlyArray<readonly [SiteThemePreference, string]> = [
+      ["light", "sun-linear"],
+      ["auto", "cloud-sun-2-linear"],
+      ["dark", "moon-linear"],
+    ];
+
+    for (const [option, iconName] of expectedIcons) {
+      const svgs = Array.from(
+        container.querySelectorAll<SVGElement>(
+          `button[data-theme-option="${option}"] svg`,
+        ),
+      );
+      expect(svgs).toHaveLength(3);
+      for (const svg of svgs) {
+        expect(svg).toHaveAttribute("data-icon", iconName);
+        expect(svg.querySelector('[stroke-width="1.5"]')).not.toBeNull();
+      }
+    }
+  });
 });

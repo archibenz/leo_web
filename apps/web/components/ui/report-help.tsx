@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useReducer, useRef, type ReactNode } from 'react';
-import { Info } from 'lucide-react';
+import { Info } from '@/components/icons';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
