@@ -70,6 +70,25 @@
   --sh-sidebar-ring: 22 17% 9%;
   --sidebar-active-bg: linear-gradient(180deg, hsl(35 20% 91.5%) 0%, hsl(35 20% 95%) 100%);
   --sidebar-active-shadow: inset 0 2px 5px hsl(22 17% 9% / 0.11), inset 0 1px 1.5px hsl(22 17% 9% / 0.08), inset 0 -1px 0 hsl(0 0% 100% / 0.85), 0 1px 0 hsl(0 0% 100% / 0.92), 0 0 0 1px hsl(35 20% 82% / 0.72);
+  --sidebar-l2-bg: linear-gradient(180deg, hsl(35 18% 84.5%) 0%, hsl(35 19% 90%) 100%);
+  --sidebar-l2-shadow: inset 0 2.5px 5px hsl(22 17% 9% / 0.19), inset 0 1px 2px hsl(22 17% 9% / 0.14), inset 0 -1px 0 hsl(0 0% 100% / 0.62), 0 1px 0 hsl(0 0% 100% / 0.9), 0 0 0 1px hsl(35 16% 74% / 0.85);
+  --sidebar-l2-open-bg: linear-gradient(180deg, hsl(35 18% 81.5%) 0%, hsl(35 19% 87.5%) 100%);
+  --sidebar-l2-open-shadow: inset 0 3px 6px hsl(22 17% 9% / 0.25), inset 0 1px 2px hsl(22 17% 9% / 0.18), inset 0 -1px 0 hsl(0 0% 100% / 0.5), 0 1px 0 hsl(0 0% 100% / 0.86), 0 0 0 1px hsl(35 16% 70% / 0.92);
+  --depth-btn-bg: linear-gradient(180deg, hsl(35 20% 93.4%) 0%, hsl(35 20% 96.4%) 100%);
+  --depth-btn-hover-bg: linear-gradient(180deg, hsl(35 20% 91.8%) 0%, hsl(35 20% 95%) 100%);
+  --depth-btn-shadow: inset 0 1.5px 3px hsl(22 17% 9% / 0.075), inset 0 -1px 0 hsl(0 0% 100% / 0.78), 0 1px 0 hsl(0 0% 100% / 0.85), 0 0 0 1px hsl(35 19% 85% / 0.82);
+  --depth-btn-active-shadow: inset 0 2px 5px hsl(22 17% 9% / 0.13), inset 0 1px 1.5px hsl(22 17% 9% / 0.09), inset 0 -1px 0 hsl(0 0% 100% / 0.8), 0 1px 0 hsl(0 0% 100% / 0.9), 0 0 0 1px hsl(22 17% 9% / 0.34);
+  --depth-primary-bg: linear-gradient(180deg, hsl(22 17% 19%) 0%, hsl(22 17% 10%) 100%);
+  --depth-primary-hover-bg: linear-gradient(180deg, hsl(22 17% 15%) 0%, hsl(22 17% 8%) 100%);
+  --depth-primary-pressed-bg: linear-gradient(180deg, hsl(22 17% 7%) 0%, hsl(22 17% 13%) 100%);
+  --depth-primary-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.18), 0 2px 4px hsl(22 17% 9% / 0.22), 0 0 0 1px hsl(22 17% 9% / 0.9);
+  --depth-primary-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.52), 0 1px 0 hsl(0 0% 100% / 0.65), 0 0 0 1px hsl(22 17% 8% / 1);
+  --depth-danger-bg: linear-gradient(180deg, hsl(6 68% 97%) 0%, hsl(6 60% 93.5%) 100%);
+  --depth-danger-hover-bg: linear-gradient(180deg, hsl(6 64% 94.5%) 0%, hsl(6 58% 91%) 100%);
+  --depth-danger-pressed-bg: linear-gradient(180deg, hsl(6 55% 88%) 0%, hsl(6 60% 92%) 100%);
+  --depth-danger-fg: hsl(6 65% 38%);
+  --depth-danger-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.9), 0 1.5px 3px hsl(6 50% 35% / 0.1), 0 0 0 1px hsl(6 45% 82% / 0.9);
+  --depth-danger-pressed-shadow: inset 0 2px 5px hsl(6 55% 30% / 0.18), 0 1px 0 hsl(0 0% 100% / 0.78), 0 0 0 1px hsl(6 45% 74% / 0.95);
 
   /* Цвета линий на графиках дашборда. Блоки Efferd зовут их --chart-1…5;
      у нас приставка --sh-, как у всех заимствованных токенов.
@@ -193,6 +212,25 @@
     --sh-sidebar-ring: 0 0% 55%;
     --sidebar-active-bg: linear-gradient(180deg, hsl(0 0% 11%) 0%, hsl(0 0% 15.5%) 100%);
     --sidebar-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.68), inset 0 1px 1.5px hsl(0 0% 0% / 0.56), inset 0 -1px 0 hsl(0 0% 100% / 0.05), 0 1px 0 hsl(0 0% 100% / 0.09), 0 0 0 1px hsl(0 0% 0% / 0.5);
+    --sidebar-l2-bg: linear-gradient(180deg, hsl(0 0% 5%) 0%, hsl(0 0% 9.8%) 100%);
+    --sidebar-l2-shadow: inset 0 2.5px 6px hsl(0 0% 0% / 0.88), inset 0 1px 2px hsl(0 0% 0% / 0.74), inset 0 -1px 0 hsl(0 0% 100% / 0.055), 0 1px 0 hsl(0 0% 100% / 0.11), 0 0 0 1px hsl(0 0% 0% / 0.82);
+    --sidebar-l2-open-bg: linear-gradient(180deg, hsl(0 0% 3.5%) 0%, hsl(0 0% 8%) 100%);
+    --sidebar-l2-open-shadow: inset 0 3px 7px hsl(0 0% 0% / 0.95), inset 0 1px 2.5px hsl(0 0% 0% / 0.85), inset 0 -1px 0 hsl(0 0% 100% / 0.045), 0 1px 0 hsl(0 0% 100% / 0.1), 0 0 0 1px hsl(0 0% 0% / 0.92);
+    --depth-btn-bg: linear-gradient(180deg, hsl(0 0% 11.2%) 0%, hsl(0 0% 14.2%) 100%);
+    --depth-btn-hover-bg: linear-gradient(180deg, hsl(0 0% 9.8%) 0%, hsl(0 0% 13.2%) 100%);
+    --depth-btn-shadow: inset 0 1.5px 4px hsl(0 0% 0% / 0.52), inset 0 -1px 0 hsl(0 0% 100% / 0.045), 0 1px 0 hsl(0 0% 100% / 0.06), 0 0 0 1px hsl(0 0% 0% / 0.45);
+    --depth-btn-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.72), inset 0 1px 1.5px hsl(0 0% 0% / 0.58), inset 0 -1px 0 hsl(0 0% 100% / 0.06), 0 1px 0 hsl(0 0% 100% / 0.1), 0 0 0 1px hsl(0 0% 100% / 0.34);
+    --depth-primary-bg: linear-gradient(180deg, hsl(0 0% 96%) 0%, hsl(0 0% 85%) 100%);
+    --depth-primary-hover-bg: linear-gradient(180deg, hsl(0 0% 99%) 0%, hsl(0 0% 89%) 100%);
+    --depth-primary-pressed-bg: linear-gradient(180deg, hsl(0 0% 78%) 0%, hsl(0 0% 88%) 100%);
+    --depth-primary-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.85), 0 2px 5px hsl(0 0% 0% / 0.48), 0 0 0 1px hsl(0 0% 100% / 0.35);
+    --depth-primary-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.32), 0 1px 0 hsl(0 0% 100% / 0.18), 0 0 0 1px hsl(0 0% 100% / 0.25);
+    --depth-danger-bg: linear-gradient(180deg, hsl(6 42% 18%) 0%, hsl(6 42% 14%) 100%);
+    --depth-danger-hover-bg: linear-gradient(180deg, hsl(6 42% 20%) 0%, hsl(6 42% 15.5%) 100%);
+    --depth-danger-pressed-bg: linear-gradient(180deg, hsl(6 45% 11%) 0%, hsl(6 42% 15%) 100%);
+    --depth-danger-fg: hsl(6 82% 76%);
+    --depth-danger-shadow: inset 0 1px 0 hsl(6 70% 80% / 0.14), 0 2px 4px hsl(0 0% 0% / 0.45), 0 0 0 1px hsl(6 45% 32% / 0.72);
+    --depth-danger-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.65), 0 1px 0 hsl(0 0% 100% / 0.06), 0 0 0 1px hsl(6 45% 28% / 0.85);
     /* Свои, вне общего набора: смысл тот же, что в светлой, светлота
        перевёрнута — INK и песок на тёмном фоне не видны. */
     --sh-chart-1: 40 38% 93%;   /* главный ряд — светлый, как текст */
@@ -261,6 +299,25 @@
     --sh-sidebar-ring: 0 0% 55%;
     --sidebar-active-bg: linear-gradient(180deg, hsl(0 0% 11%) 0%, hsl(0 0% 15.5%) 100%);
     --sidebar-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.68), inset 0 1px 1.5px hsl(0 0% 0% / 0.56), inset 0 -1px 0 hsl(0 0% 100% / 0.05), 0 1px 0 hsl(0 0% 100% / 0.09), 0 0 0 1px hsl(0 0% 0% / 0.5);
+    --sidebar-l2-bg: linear-gradient(180deg, hsl(0 0% 5%) 0%, hsl(0 0% 9.8%) 100%);
+    --sidebar-l2-shadow: inset 0 2.5px 6px hsl(0 0% 0% / 0.88), inset 0 1px 2px hsl(0 0% 0% / 0.74), inset 0 -1px 0 hsl(0 0% 100% / 0.055), 0 1px 0 hsl(0 0% 100% / 0.11), 0 0 0 1px hsl(0 0% 0% / 0.82);
+    --sidebar-l2-open-bg: linear-gradient(180deg, hsl(0 0% 3.5%) 0%, hsl(0 0% 8%) 100%);
+    --sidebar-l2-open-shadow: inset 0 3px 7px hsl(0 0% 0% / 0.95), inset 0 1px 2.5px hsl(0 0% 0% / 0.85), inset 0 -1px 0 hsl(0 0% 100% / 0.045), 0 1px 0 hsl(0 0% 100% / 0.1), 0 0 0 1px hsl(0 0% 0% / 0.92);
+    --depth-btn-bg: linear-gradient(180deg, hsl(0 0% 11.2%) 0%, hsl(0 0% 14.2%) 100%);
+    --depth-btn-hover-bg: linear-gradient(180deg, hsl(0 0% 9.8%) 0%, hsl(0 0% 13.2%) 100%);
+    --depth-btn-shadow: inset 0 1.5px 4px hsl(0 0% 0% / 0.52), inset 0 -1px 0 hsl(0 0% 100% / 0.045), 0 1px 0 hsl(0 0% 100% / 0.06), 0 0 0 1px hsl(0 0% 0% / 0.45);
+    --depth-btn-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.72), inset 0 1px 1.5px hsl(0 0% 0% / 0.58), inset 0 -1px 0 hsl(0 0% 100% / 0.06), 0 1px 0 hsl(0 0% 100% / 0.1), 0 0 0 1px hsl(0 0% 100% / 0.34);
+    --depth-primary-bg: linear-gradient(180deg, hsl(0 0% 96%) 0%, hsl(0 0% 85%) 100%);
+    --depth-primary-hover-bg: linear-gradient(180deg, hsl(0 0% 99%) 0%, hsl(0 0% 89%) 100%);
+    --depth-primary-pressed-bg: linear-gradient(180deg, hsl(0 0% 78%) 0%, hsl(0 0% 88%) 100%);
+    --depth-primary-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.85), 0 2px 5px hsl(0 0% 0% / 0.48), 0 0 0 1px hsl(0 0% 100% / 0.35);
+    --depth-primary-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.32), 0 1px 0 hsl(0 0% 100% / 0.18), 0 0 0 1px hsl(0 0% 100% / 0.25);
+    --depth-danger-bg: linear-gradient(180deg, hsl(6 42% 18%) 0%, hsl(6 42% 14%) 100%);
+    --depth-danger-hover-bg: linear-gradient(180deg, hsl(6 42% 20%) 0%, hsl(6 42% 15.5%) 100%);
+    --depth-danger-pressed-bg: linear-gradient(180deg, hsl(6 45% 11%) 0%, hsl(6 42% 15%) 100%);
+    --depth-danger-fg: hsl(6 82% 76%);
+    --depth-danger-shadow: inset 0 1px 0 hsl(6 70% 80% / 0.14), 0 2px 4px hsl(0 0% 0% / 0.45), 0 0 0 1px hsl(6 45% 32% / 0.72);
+    --depth-danger-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.65), 0 1px 0 hsl(0 0% 100% / 0.06), 0 0 0 1px hsl(6 45% 28% / 0.85);
     --sh-chart-1: 40 38% 93%;
     --sh-chart-2: 31 53% 64%;
     --sh-chart-3: 32 9% 60%;
@@ -359,6 +416,25 @@ html[data-theme="auto"][data-theme-time="dark"] {
   --sh-sidebar-ring: 0 0% 55%;
   --sidebar-active-bg: linear-gradient(180deg, hsl(0 0% 11%) 0%, hsl(0 0% 15.5%) 100%);
   --sidebar-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.68), inset 0 1px 1.5px hsl(0 0% 0% / 0.56), inset 0 -1px 0 hsl(0 0% 100% / 0.05), 0 1px 0 hsl(0 0% 100% / 0.09), 0 0 0 1px hsl(0 0% 0% / 0.5);
+  --sidebar-l2-bg: linear-gradient(180deg, hsl(0 0% 5%) 0%, hsl(0 0% 9.8%) 100%);
+  --sidebar-l2-shadow: inset 0 2.5px 6px hsl(0 0% 0% / 0.88), inset 0 1px 2px hsl(0 0% 0% / 0.74), inset 0 -1px 0 hsl(0 0% 100% / 0.055), 0 1px 0 hsl(0 0% 100% / 0.11), 0 0 0 1px hsl(0 0% 0% / 0.82);
+  --sidebar-l2-open-bg: linear-gradient(180deg, hsl(0 0% 3.5%) 0%, hsl(0 0% 8%) 100%);
+  --sidebar-l2-open-shadow: inset 0 3px 7px hsl(0 0% 0% / 0.95), inset 0 1px 2.5px hsl(0 0% 0% / 0.85), inset 0 -1px 0 hsl(0 0% 100% / 0.045), 0 1px 0 hsl(0 0% 100% / 0.1), 0 0 0 1px hsl(0 0% 0% / 0.92);
+  --depth-btn-bg: linear-gradient(180deg, hsl(0 0% 11.2%) 0%, hsl(0 0% 14.2%) 100%);
+  --depth-btn-hover-bg: linear-gradient(180deg, hsl(0 0% 9.8%) 0%, hsl(0 0% 13.2%) 100%);
+  --depth-btn-shadow: inset 0 1.5px 4px hsl(0 0% 0% / 0.52), inset 0 -1px 0 hsl(0 0% 100% / 0.045), 0 1px 0 hsl(0 0% 100% / 0.06), 0 0 0 1px hsl(0 0% 0% / 0.45);
+  --depth-btn-active-shadow: inset 0 2px 6px hsl(0 0% 0% / 0.72), inset 0 1px 1.5px hsl(0 0% 0% / 0.58), inset 0 -1px 0 hsl(0 0% 100% / 0.06), 0 1px 0 hsl(0 0% 100% / 0.1), 0 0 0 1px hsl(0 0% 100% / 0.34);
+  --depth-primary-bg: linear-gradient(180deg, hsl(0 0% 96%) 0%, hsl(0 0% 85%) 100%);
+  --depth-primary-hover-bg: linear-gradient(180deg, hsl(0 0% 99%) 0%, hsl(0 0% 89%) 100%);
+  --depth-primary-pressed-bg: linear-gradient(180deg, hsl(0 0% 78%) 0%, hsl(0 0% 88%) 100%);
+  --depth-primary-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.85), 0 2px 5px hsl(0 0% 0% / 0.48), 0 0 0 1px hsl(0 0% 100% / 0.35);
+  --depth-primary-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.32), 0 1px 0 hsl(0 0% 100% / 0.18), 0 0 0 1px hsl(0 0% 100% / 0.25);
+  --depth-danger-bg: linear-gradient(180deg, hsl(6 42% 18%) 0%, hsl(6 42% 14%) 100%);
+  --depth-danger-hover-bg: linear-gradient(180deg, hsl(6 42% 20%) 0%, hsl(6 42% 15.5%) 100%);
+  --depth-danger-pressed-bg: linear-gradient(180deg, hsl(6 45% 11%) 0%, hsl(6 42% 15%) 100%);
+  --depth-danger-fg: hsl(6 82% 76%);
+  --depth-danger-shadow: inset 0 1px 0 hsl(6 70% 80% / 0.14), 0 2px 4px hsl(0 0% 0% / 0.45), 0 0 0 1px hsl(6 45% 32% / 0.72);
+  --depth-danger-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.65), 0 1px 0 hsl(0 0% 100% / 0.06), 0 0 0 1px hsl(6 45% 28% / 0.85);
   --sh-chart-1: 40 38% 93%;
   --sh-chart-2: 31 53% 64%;
   --sh-chart-3: 32 9% 60%;
@@ -450,6 +526,25 @@ html[data-theme="light"]:has([data-admin-shell]) {
   --sh-sidebar-ring: 22 17% 9%;
   --sidebar-active-bg: linear-gradient(180deg, hsl(35 20% 91.5%) 0%, hsl(35 20% 95%) 100%);
   --sidebar-active-shadow: inset 0 2px 5px hsl(22 17% 9% / 0.11), inset 0 1px 1.5px hsl(22 17% 9% / 0.08), inset 0 -1px 0 hsl(0 0% 100% / 0.85), 0 1px 0 hsl(0 0% 100% / 0.92), 0 0 0 1px hsl(35 20% 82% / 0.72);
+  --sidebar-l2-bg: linear-gradient(180deg, hsl(35 18% 84.5%) 0%, hsl(35 19% 90%) 100%);
+  --sidebar-l2-shadow: inset 0 2.5px 5px hsl(22 17% 9% / 0.19), inset 0 1px 2px hsl(22 17% 9% / 0.14), inset 0 -1px 0 hsl(0 0% 100% / 0.62), 0 1px 0 hsl(0 0% 100% / 0.9), 0 0 0 1px hsl(35 16% 74% / 0.85);
+  --sidebar-l2-open-bg: linear-gradient(180deg, hsl(35 18% 81.5%) 0%, hsl(35 19% 87.5%) 100%);
+  --sidebar-l2-open-shadow: inset 0 3px 6px hsl(22 17% 9% / 0.25), inset 0 1px 2px hsl(22 17% 9% / 0.18), inset 0 -1px 0 hsl(0 0% 100% / 0.5), 0 1px 0 hsl(0 0% 100% / 0.86), 0 0 0 1px hsl(35 16% 70% / 0.92);
+  --depth-btn-bg: linear-gradient(180deg, hsl(35 20% 93.4%) 0%, hsl(35 20% 96.4%) 100%);
+  --depth-btn-hover-bg: linear-gradient(180deg, hsl(35 20% 91.8%) 0%, hsl(35 20% 95%) 100%);
+  --depth-btn-shadow: inset 0 1.5px 3px hsl(22 17% 9% / 0.075), inset 0 -1px 0 hsl(0 0% 100% / 0.78), 0 1px 0 hsl(0 0% 100% / 0.85), 0 0 0 1px hsl(35 19% 85% / 0.82);
+  --depth-btn-active-shadow: inset 0 2px 5px hsl(22 17% 9% / 0.13), inset 0 1px 1.5px hsl(22 17% 9% / 0.09), inset 0 -1px 0 hsl(0 0% 100% / 0.8), 0 1px 0 hsl(0 0% 100% / 0.9), 0 0 0 1px hsl(22 17% 9% / 0.34);
+  --depth-primary-bg: linear-gradient(180deg, hsl(22 17% 19%) 0%, hsl(22 17% 10%) 100%);
+  --depth-primary-hover-bg: linear-gradient(180deg, hsl(22 17% 15%) 0%, hsl(22 17% 8%) 100%);
+  --depth-primary-pressed-bg: linear-gradient(180deg, hsl(22 17% 7%) 0%, hsl(22 17% 13%) 100%);
+  --depth-primary-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.18), 0 2px 4px hsl(22 17% 9% / 0.22), 0 0 0 1px hsl(22 17% 9% / 0.9);
+  --depth-primary-pressed-shadow: inset 0 2px 5px hsl(0 0% 0% / 0.52), 0 1px 0 hsl(0 0% 100% / 0.65), 0 0 0 1px hsl(22 17% 8% / 1);
+  --depth-danger-bg: linear-gradient(180deg, hsl(6 68% 97%) 0%, hsl(6 60% 93.5%) 100%);
+  --depth-danger-hover-bg: linear-gradient(180deg, hsl(6 64% 94.5%) 0%, hsl(6 58% 91%) 100%);
+  --depth-danger-pressed-bg: linear-gradient(180deg, hsl(6 55% 88%) 0%, hsl(6 60% 92%) 100%);
+  --depth-danger-fg: hsl(6 65% 38%);
+  --depth-danger-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.9), 0 1.5px 3px hsl(6 50% 35% / 0.1), 0 0 0 1px hsl(6 45% 82% / 0.9);
+  --depth-danger-pressed-shadow: inset 0 2px 5px hsl(6 55% 30% / 0.18), 0 1px 0 hsl(0 0% 100% / 0.78), 0 0 0 1px hsl(6 45% 74% / 0.95);
   --sh-chart-1: 22 17% 9%;
   --sh-chart-2: 31 53% 64%;
   --sh-chart-3: 32 9% 43%;
@@ -2739,6 +2834,14 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
     opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+[data-sidebar-animated='true'] .sidebar-label-fade.analytics-sidebar-expand {
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms var(--analytics-motion-ease),
+    color 150ms var(--analytics-motion-ease),
+    box-shadow 150ms var(--analytics-motion-ease);
+}
 [data-collapsible='icon'] .sidebar-label-fade {
   transform: translateX(-6px);
 }
@@ -2824,10 +2927,185 @@ html[data-vt-active="1"][data-nav-direction] .page-enter {
 .analytics-sidebar-nav-item[data-active='true'] > svg:first-child {
   transform: translateY(0.5px);
 }
+.analytics-sidebar-expand {
+  transition:
+    background-color 150ms var(--analytics-motion-ease),
+    color 150ms var(--analytics-motion-ease),
+    box-shadow 150ms var(--analytics-motion-ease);
+}
+.analytics-sidebar-expand[data-parent-active='false'] {
+  background: transparent;
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    0 0 #0000;
+}
+.analytics-sidebar-expand[data-parent-active='false']:hover {
+  background: hsl(var(--sh-sidebar-accent) / 0.7);
+}
+.analytics-sidebar-expand[data-parent-active='true'] {
+  background: var(--sidebar-l2-bg);
+  --tw-shadow: var(--sidebar-l2-shadow);
+  --tw-shadow-colored: var(--sidebar-l2-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-sidebar-expand[data-parent-active='true']:hover {
+  background: var(--sidebar-l2-bg);
+}
+.analytics-sidebar-expand[data-parent-active='true']:is(:active, [aria-expanded='true']) {
+  background: var(--sidebar-l2-open-bg);
+  --tw-shadow: var(--sidebar-l2-open-shadow);
+  --tw-shadow-colored: var(--sidebar-l2-open-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-sidebar-expand[data-parent-active='true']:is(:active, [aria-expanded='true']) > svg {
+  --tw-translate-y: 0.5px;
+  transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)) rotate(var(--tw-rotate, 0));
+}
 @media (prefers-reduced-motion: reduce) {
   .analytics-sidebar-nav-item[data-active='true'] > span,
   .analytics-sidebar-nav-item[data-active='true'] > svg:first-child {
     transform: none;
+  }
+  .analytics-sidebar-expand > svg,
+  .analytics-sidebar-expand[data-parent-active='true']:is(:active, [aria-expanded='true']) > svg {
+    --tw-translate-y: 0px;
+    transition: none;
+  }
+}
+
+/* Phase 69: Variant B recessed depth buttons (non-toggle actions and triggers) */
+.analytics-depth-btn {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--analytics-motion-fast);
+  transition-timing-function: var(--analytics-motion-ease);
+}
+.analytics-depth-btn:not([data-depth-tint='true']),
+.analytics-depth-btn:not([data-depth-tint='true']):hover,
+.group:hover .analytics-depth-btn-grouped:not([data-depth-tint='true']) {
+  border-color: transparent;
+}
+.analytics-depth-btn:hover,
+.analytics-depth-btn:active,
+.analytics-control.analytics-depth-btn:hover,
+.analytics-control.analytics-depth-btn:active {
+  transform: none;
+}
+.analytics-depth-btn > * {
+  transition: transform var(--analytics-motion-press) var(--analytics-motion-ease), color 180ms ease;
+}
+.analytics-depth-btn:is(:active, [data-state='open'], [aria-expanded='true']):not(:disabled):not([aria-disabled="true"]) > * {
+  --tw-translate-y: 0.5px;
+  transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)) rotate(var(--tw-rotate, 0));
+}
+
+.analytics-depth-btn-surface:not([data-depth-tint='true']) {
+  background: var(--depth-btn-bg);
+  --tw-shadow: var(--depth-btn-shadow);
+  --tw-shadow-colored: var(--depth-btn-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-depth-btn-surface:not([data-depth-tint='true']):hover:not(:disabled):not([aria-disabled="true"]),
+.group:hover .analytics-depth-btn-grouped:not([data-depth-tint='true']):not(:disabled):not([aria-disabled="true"]) {
+  background: var(--depth-btn-hover-bg);
+  --tw-shadow: var(--sidebar-active-shadow);
+  --tw-shadow-colored: var(--sidebar-active-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-depth-btn-surface:not([data-depth-tint='true']):is(:active, [data-state='open'], [aria-expanded='true']):not(:disabled):not([aria-disabled="true"]) {
+  background: var(--sidebar-active-bg);
+  --tw-shadow: var(--sidebar-active-shadow);
+  --tw-shadow-colored: var(--sidebar-active-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-depth-btn-surface[data-depth-active='true']:not([data-depth-tint='true']),
+.analytics-depth-btn-surface[data-depth-active='true']:not([data-depth-tint='true']):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--sidebar-active-bg);
+  --tw-shadow: var(--depth-btn-active-shadow);
+  --tw-shadow-colored: var(--depth-btn-active-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+
+.analytics-depth-btn-primary {
+  background: var(--depth-primary-bg);
+  --tw-shadow: var(--depth-primary-shadow);
+  --tw-shadow-colored: var(--depth-primary-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-depth-btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--depth-primary-hover-bg);
+  --tw-shadow: var(--depth-primary-shadow);
+  --tw-shadow-colored: var(--depth-primary-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-depth-btn-primary:is(:active, [data-state='open'], [aria-expanded='true']):not(:disabled):not([aria-disabled="true"]) {
+  background: var(--depth-primary-pressed-bg);
+  --tw-shadow: var(--depth-primary-pressed-shadow);
+  --tw-shadow-colored: var(--depth-primary-pressed-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+
+.analytics-depth-btn-destructive {
+  background: var(--depth-danger-bg);
+  color: var(--depth-danger-fg);
+  --tw-shadow: var(--depth-danger-shadow);
+  --tw-shadow-colored: var(--depth-danger-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-depth-btn-destructive:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--depth-danger-hover-bg);
+  --tw-shadow: var(--depth-danger-shadow);
+  --tw-shadow-colored: var(--depth-danger-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+.analytics-depth-btn-destructive:is(:active, [data-state='open'], [aria-expanded='true']):not(:disabled):not([aria-disabled="true"]) {
+  background: var(--depth-danger-pressed-bg);
+  --tw-shadow: var(--depth-danger-pressed-shadow);
+  --tw-shadow-colored: var(--depth-danger-pressed-shadow);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-depth-btn > *,
+  .analytics-depth-btn:is(:active, [data-state='open'], [aria-expanded='true']):not(:disabled):not([aria-disabled="true"]) > * {
+    --tw-translate-y: 0px;
+    transition: none;
   }
 }
 

@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {ExternalLinkIcon, LogOutIcon, UserIcon} from 'lucide-react';
+import {ExternalLinkIcon, LogOutIcon, UserIcon} from '@/components/icons';
 import {useAuth} from '@/contexts/AuthContext';
 import WhiteThemeSwitch from '@/app/[locale]/WhiteThemeSwitch';
 import {profileServiceItems} from './app-shared';

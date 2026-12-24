@@ -2,7 +2,7 @@
 
 import {useId, useRef, type KeyboardEvent, type RefObject} from "react";
 import {useTranslations} from "next-intl";
-import {Moon, Sun, SunMoon, type LucideIcon} from "lucide-react";
+import {Moon, Sun, SunMoon, type LucideIcon} from "@/components/icons";
 import {useSiteTheme} from "../../components/theme/SiteThemeProvider";
 import type {
   SiteThemePreference,
@@ -231,7 +231,6 @@ function WhiteThemeSwitchView({
                   <Icon
                     key={active ? `${value}-on` : value}
                     size={12.5}
-                    strokeWidth={1.7}
                     aria-hidden="true"
                     className={activeIconClass(value, active)}
                   />
@@ -308,7 +307,6 @@ function WhiteThemeSwitchView({
                   <Icon
                     key={active ? `${value}-on` : value}
                     size={13.5}
-                    strokeWidth={1.7}
                     aria-hidden="true"
                     className={activeIconClass(value, active)}
                   />
@@ -370,7 +368,6 @@ function WhiteThemeSwitchView({
               <Icon
                 key={active ? `${value}-on` : value}
                 size={13.5}
-                strokeWidth={1.75}
                 aria-hidden="true"
                 className={activeIconClass(value, active)}
               />

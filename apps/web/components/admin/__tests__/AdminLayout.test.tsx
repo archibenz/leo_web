@@ -254,4 +254,21 @@ describe('телефон владельца — кнопка навигации'
     expect(trigger.className).toMatch(/\bsize-11\b/);
     expect(trigger.className).not.toMatch(/\bh-7\b/);
   });
+
+  it('использует Variant B depth surface (analytics-depth-btn-surface), rounded-xl и size-11', () => {
+    setViewport(PHONE);
+    render(
+      <AdminLayout>
+        <h1>содержимое раздела</h1>
+      </AdminLayout>,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'toggleNav'});
+    expect(trigger).toHaveClass(
+      'analytics-depth-btn',
+      'analytics-depth-btn-surface',
+      'rounded-xl',
+      'size-11',
+    );
+  });
 });

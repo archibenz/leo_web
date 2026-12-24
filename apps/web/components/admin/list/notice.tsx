@@ -1,7 +1,7 @@
 'use client';
 
 import type {ReactNode} from 'react';
-import {InfoIcon} from 'lucide-react';
+import {InfoIcon} from '@/components/icons';
 
 // Пометка о границе раздела: «здесь можно завести, но на сайт это не уедет».
 //

@@ -55,6 +55,7 @@ const nextConfig = {
     imgOptConcurrency: 1,
     imgOptSequentialRead: true,
     optimizePackageImports: [
+      '@icons-d2/react',
       'lucide-react',
       '@radix-ui/react-avatar',
       '@radix-ui/react-checkbox',

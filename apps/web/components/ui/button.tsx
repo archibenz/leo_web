@@ -10,9 +10,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+          "analytics-depth-btn analytics-depth-btn-primary text-primary-foreground",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+          "analytics-depth-btn analytics-depth-btn-destructive",
         // `ui-accent`, а НЕ `accent`: у shadcn `accent` означает поверхность
         // наведения, у нас ключ `accent` — брендовое золото #D4A574. Из
         // коробки эти два варианта заливали кнопку золотом под курсором.
@@ -22,9 +22,9 @@ const buttonVariants = cva(
         // который владелец просил сделать светлым, и на кнопке, которую он
         // жмёт с телефона.
         outline:
-          "border border-input bg-background shadow-sm hover:bg-ui-accent hover:text-ui-accent-foreground",
+          "analytics-depth-btn analytics-depth-btn-surface border border-input text-foreground hover:text-ui-accent-foreground",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
+          "analytics-depth-btn analytics-depth-btn-surface text-secondary-foreground",
         ghost: "hover:bg-ui-accent hover:text-ui-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         owner: "wv-owner-link gap-4 rounded-[2px] border border-current bg-transparent text-current text-[13px] font-normal uppercase tracking-[0.12em] shadow-none",

@@ -25,7 +25,7 @@ import {
   WalletCards,
   Warehouse,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import {cn} from '@/lib/utils';
 import {SidebarMenuButton, useSidebar} from '@/components/ui/sidebar';
 import {
@@ -98,7 +98,7 @@ export function CustomMenuButton({
       }
       className={cn(
         'analytics-sidebar-nav-item min-h-11 gap-2.5 rounded-xl px-[11px] text-sm font-normal text-sidebar-foreground/75 md:min-h-9',
-        '[&>span]:whitespace-nowrap [&>span:last-child]:text-clip [&>svg]:size-[18px] [&>svg]:stroke-[1.7] [&>svg]:text-muted-foreground',
+        '[&>span]:whitespace-nowrap [&>span:last-child]:text-clip [&>svg]:size-[18px] [&>svg]:text-muted-foreground',
         'hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
         'data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[active=true]:[&>svg]:text-sidebar-accent-foreground',
         'transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100',
@@ -332,7 +332,7 @@ export function sidebarWithSemanticIcons(groups: SidebarNavGroup[]): SidebarNavG
     const Icon = SIDEBAR_ICONS[item.id];
     return {
       ...item,
-      icon: Icon ? <Icon aria-hidden="true" size={16} strokeWidth={1.75} /> : item.icon,
+      icon: Icon ? <Icon aria-hidden="true" size={16} /> : item.icon,
       subItems: item.subItems?.map(adapt),
     };
   };
@@ -366,7 +366,7 @@ export function dataEntryNavigationGroups(locale = 'ru'): SidebarNavGroup[] {
       id: 'shared-data-entry',
       label: dataEntrySection ? menuTitle(dataEntrySection.title, locale) : 'Ввод данных',
       fold: false,
-      icon: <ClipboardList aria-hidden="true" size={16} strokeWidth={1.75} />,
+      icon: <ClipboardList aria-hidden="true" size={16} />,
       items: common.items.filter((item) => DATA_ENTRY_ID_SET.has(item.id)),
     },
   ].filter((group) => group.items.length > 0);
@@ -403,7 +403,7 @@ export function platformGroups(platform: Platform, locale = 'ru'): SidebarNavGro
         id: `${platform}-${label}`,
         label,
         fold: false,
-        icon: <Icon aria-hidden="true" size={16} strokeWidth={1.75} />,
+        icon: <Icon aria-hidden="true" size={16} />,
         items: orderPlatformSectionItems(
           platform,
           label,

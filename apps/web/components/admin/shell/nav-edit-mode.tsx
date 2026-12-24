@@ -1,7 +1,7 @@
 'use client';
 
 import {useTranslations} from 'next-intl';
-import {PencilIcon, PencilOffIcon} from 'lucide-react';
+import {PencilIcon, PencilOffIcon} from '@/components/icons';
 import {SidebarMenu, SidebarMenuItem} from '@/components/ui/sidebar';
 import {CustomMenuButton} from './app-shared';
 import {useEditMode} from '@/components/editor/useEditMode';

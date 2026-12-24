@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useRef, useEffect } from "react"
-import { Search } from "lucide-react"
+import { Search } from "@/components/icons"
 import { cn } from "@/lib/utils"
 
 interface SearchBarProps {
@@ -136,7 +136,6 @@ const SearchBar = ({ placeholder = "Search...", onSearch, suggestions: externalS
           >
             <Search
               size={isMobile && !isFocused ? 17 : 15}
-              strokeWidth={isFocused ? 2 : 1.5}
               className={cn(
                 "transition-all duration-300",
                 isMobile && !isFocused

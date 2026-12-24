@@ -121,6 +121,8 @@ describe('split-chevron для «Витрины»', () => {
 
     const expandBtn = document.querySelector('button[data-sidebar-expand="site-storefront"]');
     expect(expandBtn).not.toBeNull();
+    expect(expandBtn).toHaveClass('analytics-sidebar-expand');
+    expect(expandBtn).toHaveAttribute('data-parent-active', 'true');
     expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
     expect(expandBtn).toHaveAttribute('aria-label', 'Раскрыть вложенные вкладки «Витрина»');
 
@@ -142,6 +144,11 @@ describe('split-chevron для «Витрины»', () => {
   it('автоматически раскрывает вложенные вкладки на /ru/admin/care и подсвечивает «Уход»', () => {
     renderGroup(goodsGroup(), '/ru/admin/care', 'site-care');
 
+    const expandBtn = document.querySelector('button[data-sidebar-expand="site-storefront"]');
+    expect(expandBtn).not.toBeNull();
+    expect(expandBtn).toHaveClass('analytics-sidebar-expand');
+    expect(expandBtn).toHaveAttribute('data-parent-active', 'false');
+
     const careLink = screen.getByRole('link', {name: 'Уход'});
     expect(careLink).toHaveAttribute('href', '/ru/admin/care');
     expect(careLink).toHaveAttribute('data-active', 'true');
@@ -152,6 +159,15 @@ describe('split-chevron для «Витрины»', () => {
         name: 'Главная',
       }),
     ).toBeNull();
+  });
+
+  it('выставляет analytics-sidebar-expand и data-parent-active="false" на /ru/admin/products', () => {
+    renderGroup(goodsGroup(), '/ru/admin/products', 'site-products');
+
+    const expandBtn = document.querySelector('button[data-sidebar-expand="site-storefront"]');
+    expect(expandBtn).not.toBeNull();
+    expect(expandBtn).toHaveClass('analytics-sidebar-expand');
+    expect(expandBtn).toHaveAttribute('data-parent-active', 'false');
   });
 });
 

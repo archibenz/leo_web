@@ -2,7 +2,7 @@
 
 import {useState, useEffect, useCallback} from 'react';
 import {useTranslations, useLocale} from 'next-intl';
-import {SearchIcon, XIcon} from 'lucide-react';
+import {SearchIcon, XIcon} from '@/components/icons';
 import {PageSkeleton} from '@/components/loading/PageSkeleton';
 import {usePageLoading} from '@/components/loading/PageLoadingProvider';
 import {apiFetch} from '../../../../../lib/api';

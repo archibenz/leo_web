@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import Image from "next/image";
 import {useLoadingRouter as useRouter} from '@/components/loading/useLoadingRouter';
 import { useTranslations } from "next-intl";
@@ -307,7 +307,7 @@ export function Carousel({ slides }: CarouselProps) {
         style={{ WebkitTapHighlightColor: "transparent" }}
         aria-label={t('previousSlide')}
       >
-        <ChevronLeft className="h-5 w-5 sm:h-[22px] sm:w-[22px]" strokeWidth={2.25} />
+        <ChevronLeft className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
       </button>
       <button
         type="button"
@@ -316,7 +316,7 @@ export function Carousel({ slides }: CarouselProps) {
         style={{ WebkitTapHighlightColor: "transparent" }}
         aria-label={t('nextSlide')}
       >
-        <ChevronRight className="h-5 w-5 sm:h-[22px] sm:w-[22px]" strokeWidth={2.25} />
+        <ChevronRight className="h-5 w-5 sm:h-[22px] sm:w-[22px]" />
       </button>
     </div>
   );

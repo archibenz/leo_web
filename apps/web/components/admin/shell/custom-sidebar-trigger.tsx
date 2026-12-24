@@ -37,8 +37,9 @@ export function CustomSidebarTrigger() {
             там уезжает в шторку, и не попав по кнопке, владелец не попадёт
             никуда. 28px для пальца мало. */}
         <SidebarTrigger
+          variant="outline"
           aria-label={t('toggleNav')}
-          className="size-11 md:size-9 motion-reduce:active:scale-100"
+          className="size-11 rounded-xl md:size-9 motion-reduce:active:scale-100"
         />
       </TooltipTrigger>
       <TooltipContent className="px-2 py-1" side="right">
