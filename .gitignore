@@ -57,8 +57,11 @@ CLAUDE.md
 AGENTS.md
 DEPLOY.md
 docker-compose.yml
-docs
 .beads
 scripts/README.md
 scripts/backup-db.sh
 scripts/check-env.sh
+
+# Wayfinder derived index & runtime lock (portable .wayfinder/memory/*.md stays tracked)
+.wayfinder/index.db*
+.wayfinder/write.lock
