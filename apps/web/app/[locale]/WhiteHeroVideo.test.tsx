@@ -338,4 +338,30 @@ describe('WhiteHeroVideo', () => {
     expect(replacement.play).toHaveBeenCalledOnce();
     expect(replacement.getAttribute('src')).toBe('/portrait.mp4');
   });
+
+  it('holds video.play() at time=0 behind an ancestor opacity:0 until opacity becomes 1', async () => {
+    const {container, getByTestId} = render(
+      <div data-testid="hero-hold" style={{opacity: '0'}}>
+        <WhiteHeroVideo {...props} />
+      </div>,
+    );
+    const hold = getByTestId('hero-hold');
+    const video = container.querySelector('video')!;
+    await waitFor(() => expect(video.getAttribute('src')).toBe('/portrait.mp4'));
+    expect(video.load).toHaveBeenCalledOnce();
+
+    show(video);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 75));
+    });
+    expect(video.play).not.toHaveBeenCalled();
+    expect(video.currentTime).toBe(0);
+
+    await act(async () => {
+      hold.style.opacity = '1';
+    });
+    await waitFor(() => expect(video.play).toHaveBeenCalledOnce());
+    expect(video.load).toHaveBeenCalledOnce();
+    expect(video.currentTime).toBe(0);
+  });
 });

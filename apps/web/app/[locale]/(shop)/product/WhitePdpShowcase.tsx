@@ -677,8 +677,6 @@ export default function WhitePdpShowcase({
                       fill
                       {...(i === activeImg ? {priority: true} : Math.abs(i - activeImg) === 1 ? {loading: 'eager' as const} : {loading: 'lazy' as const})}
                       quality={85}
-                      placeholder="blur"
-                      blurDataURL={WARM_BLUR_DATA_URL}
                       sizes="92vw"
                       className="object-contain"
                     />

@@ -7,6 +7,16 @@ function isSaveDataEnabled(): boolean {
   return (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData === true;
 }
 
+function isEffectivelyVisible(el: HTMLElement): boolean {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.display === 'none') return false;
+    if (style.visibility && style.visibility !== 'visible') return false;
+    if (style.opacity !== '' && Number(style.opacity) < 0.99) return false;
+  }
+  return true;
+}
+
 export default function WhiteHeroVideo({source, desktopSource}: {
   source: string;
   desktopSource: string;
@@ -30,9 +40,39 @@ export default function WhiteHeroVideo({source, desktopSource}: {
     let resumeRequested = false;
     let timerId: ReturnType<typeof setTimeout> | null = null;
     let rafId: number | null = null;
+    let visibilityTimerId: ReturnType<typeof setTimeout> | null = null;
+    let visibilityObserver: MutationObserver | null = null;
     let loadListenerAttached = false;
 
     const isBlocked = () => motion.matches || isSaveDataEnabled();
+    const clearVisibilityWait = () => {
+      if (visibilityTimerId !== null) {
+        clearTimeout(visibilityTimerId);
+        visibilityTimerId = null;
+      }
+      if (visibilityObserver) {
+        visibilityObserver.disconnect();
+        visibilityObserver = null;
+      }
+    };
+    const scheduleVisibilityWait = () => {
+      if (disposed || visibilityTimerId !== null) return;
+      if (typeof MutationObserver !== 'undefined') {
+        visibilityObserver = new MutationObserver(() => {
+          if (isEffectivelyVisible(video)) updatePlayback();
+        });
+        for (let node: HTMLElement | null = video; node; node = node.parentElement) {
+          visibilityObserver.observe(node, {attributes: true, attributeFilter: ['style', 'class', 'hidden']});
+        }
+        if (document.head) {
+          visibilityObserver.observe(document.head, {childList: true, subtree: true});
+        }
+      }
+      visibilityTimerId = setTimeout(() => {
+        visibilityTimerId = null;
+        updatePlayback();
+      }, 50);
+    };
     const prepare = () => {
       if (disposed || isBlocked()) return;
       video.preload = 'auto';
@@ -46,6 +86,7 @@ export default function WhiteHeroVideo({source, desktopSource}: {
       !disposed && readyToLoad && visible && !isBlocked() && !revealing && document.visibilityState === 'visible';
     const updatePlayback = () => {
       if (!canPlay()) {
+        clearVisibilityWait();
         video.pause();
         return;
       }
@@ -59,6 +100,7 @@ export default function WhiteHeroVideo({source, desktopSource}: {
           && animation.playState !== 'finished',
         ) ?? [];
         if (animations.length) {
+          clearVisibilityWait();
           revealing = true;
           void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
             revealing = false;
@@ -69,6 +111,15 @@ export default function WhiteHeroVideo({source, desktopSource}: {
         }
         revealed = true;
       }
+      // Ancestor display:none / visibility:hidden / opacity:0 (without .page-enter)
+      // must hold playback at time=0 until the hero is actually visible.
+      if (!isEffectivelyVisible(video)) {
+        video.pause();
+        clearVisibilityWait();
+        scheduleVisibilityWait();
+        return;
+      }
+      clearVisibilityWait();
       prepare();
       if (video.paused) {
         if (pendingPlay) {
@@ -80,11 +131,17 @@ export default function WhiteHeroVideo({source, desktopSource}: {
         pendingPlay = !!playback;
         void playback?.then(() => {
           pendingPlay = false;
-          if (!canPlay()) video.pause();
+          if (!canPlay()) {
+            video.pause();
+          } else if (!isEffectivelyVisible(video)) {
+            video.pause();
+            clearVisibilityWait();
+            scheduleVisibilityWait();
+          }
         }).catch((error) => {
           pendingPlay = false;
           // A pause may reject after the next visibility event requested play.
-          if (error?.name === 'AbortError' && resumeRequested && canPlay()) updatePlayback();
+          if (error?.name === 'AbortError' && resumeRequested && canPlay() && isEffectivelyVisible(video)) updatePlayback();
         });
       }
     };
@@ -130,6 +187,7 @@ export default function WhiteHeroVideo({source, desktopSource}: {
     return () => {
       disposed = true;
       clearScheduledLoad();
+      clearVisibilityWait();
       observer.disconnect();
       document.removeEventListener('visibilitychange', updatePlayback);
       motion.removeEventListener('change', updatePlayback);

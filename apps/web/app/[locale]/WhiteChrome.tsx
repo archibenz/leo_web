@@ -53,6 +53,9 @@ export default function WhiteChrome({locale, socials, children}: {locale: string
   const pathname = usePathname();
   const onShop = /^\/[^/]+\/shop(?:\/|$)/.test(pathname);
   const [shopCat, setShopCat] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (!onShop) setShopCat(undefined);
+  }, [onShop]);
   const currentAction: 'favourites' | 'bag' | undefined =
     /^\/[^/]+\/favourites(?:\/|$)/.test(pathname)
       ? 'favourites'

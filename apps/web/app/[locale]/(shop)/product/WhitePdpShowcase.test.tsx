@@ -225,7 +225,7 @@ describe('WhitePdpShowcase media & paint contract', () => {
     }
   });
 
-  it('renders lightbox images with q=85 and warm blur placeholder', async () => {
+  it('renders lightbox images with q=85 and no warm blur placeholder', async () => {
     const user = userEvent.setup();
     renderPdp(MULTI_PRODUCT);
     await user.click((await screen.findAllByRole('button', {name: /zoom image/i}))[0]!);
@@ -236,7 +236,7 @@ describe('WhitePdpShowcase media & paint contract', () => {
     for (const img of lbImgs) {
       expect(img.getAttribute('src')).toContain('q=85');
       expect(img.getAttribute('sizes')).toBe('92vw');
-      expect(img.style.backgroundImage).toContain('data:image/svg+xml');
+      expect(img.style.backgroundImage).not.toContain('data:image/svg+xml');
     }
   });
 
