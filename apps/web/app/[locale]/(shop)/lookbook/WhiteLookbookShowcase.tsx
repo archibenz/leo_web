@@ -3,11 +3,6 @@
 import Link from '@/components/loading/LoadingLink';
 import Image from 'next/image';
 import {useTranslations} from 'next-intl';
-import {useWhiteBag} from '../../../../hooks/useWhiteBag';
-import {useWhiteFavourites} from '../../../../hooks/useWhiteFavourites';
-import WhiteHeader from '../../WhiteHeader';
-import WhiteHeaderActions from '../../WhiteHeaderActions';
-import WhiteFooter from '../../WhiteFooter';
 import {whiteProductHref} from '../../../../lib/catalogue/select';
 import {isRenderableImageSrc} from '../../../../lib/imageHost';
 import type {WhiteProduct} from '../../../../lib/catalogue/types';
@@ -21,8 +16,6 @@ import {INK, MUTED} from '../../wv-palette';
 // The looks arrive in order as a prop from the server page.
 
 export default function WhiteLookbookShowcase({locale, looks}: {locale: string; looks: WhiteProduct[]}) {
-  const {count} = useWhiteBag();
-  const {count: favCount} = useWhiteFavourites();
   const ru = locale === 'ru';
   const t = useTranslations('white.lookbook');
 
@@ -32,7 +25,7 @@ export default function WhiteLookbookShowcase({locale, looks}: {locale: string; 
       <main id="wv-main" tabIndex={-1} style={{outline: 'none'}} className="flex-1">
         {/* Intro */}
         <section className="mx-auto max-w-[1400px] px-6 py-14 sm:px-10 sm:py-28">
-          <div className="wv-rise">
+          <div>
             <p className="mb-7 text-[11px] uppercase tracking-[0.32em]" style={{color: MUTED}}>{t('eyebrow')}</p>
             <h1 className="font-display text-[clamp(44px,calc(3.6vw_+_30px),72px)] font-light leading-[0.95] tracking-[-0.01em]">{t('title')}</h1>
             <p className="mt-8 max-w-md text-[15px] leading-relaxed" style={{color: MUTED}}>{t('intro')}</p>
@@ -52,13 +45,21 @@ export default function WhiteLookbookShowcase({locale, looks}: {locale: string; 
                 <Link
                   href={href}
                   aria-label={name}
-                  className={`wv-rise wv-ph wv-zoom relative block aspect-[3/4] w-full overflow-hidden ${reversed ? 'lg:order-2' : ''}`}
+                  className={`${i > 0 ? 'wv-rise ' : ''}wv-ph wv-zoom relative block aspect-[3/4] w-full overflow-hidden ${reversed ? 'lg:order-2' : ''}`}
                 >
                   {lookImage && (
-                    <Image src={lookImage} alt={name} fill priority={i === 0} sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+                    <Image
+                      src={lookImage}
+                      alt={name}
+                      fill
+                      priority={i === 0}
+                      fetchPriority={i === 0 ? 'high' : undefined}
+                      sizes="(max-width: 1024px) 100vw, (max-width: 1400px) 48vw, 660px"
+                      className="object-cover"
+                    />
                   )}
                 </Link>
-                <div className={`wv-rise wv-delay-1 ${reversed ? 'lg:order-1' : ''}`}>
+                <div className={`${i > 0 ? 'wv-rise wv-delay-1 ' : ''}${reversed ? 'lg:order-1' : ''}`}>
                   <p className="text-[12px] uppercase tabular-nums tracking-[0.2em]" style={{color: MUTED}}>
                     {t('look')} {String(i + 1).padStart(2, '0')}
                   </p>

@@ -32,6 +32,7 @@ import {hydrateViaCookieNotice, openWhite} from '../fixtures/white';
 
 const HERO = STOREFRONT_FIXTURE.sections.find((s) => s.layout === 'hero')!;
 const SETS = STOREFRONT_FIXTURE.sections.find((s) => s.layout === 'sets-teaser')!;
+const SETS_POSTER = SETS.posterUrl === '/images/white/sets-static.jpg' ? '/images/white/sets-static.webp' : SETS.posterUrl!;
 
 const NARROW = {width: 390, height: 844};
 const WIDE = {width: 1440, height: 900};
@@ -42,7 +43,10 @@ const WIDE = {width: 1440, height: 900};
 const SETTLE_MS = 2_000;
 
 test.describe('hero waits for visible content', () => {
-  for (const hiddenStyle of ['display:none', 'paused page-enter animation']) {
+  // Initial cold load intentionally omits .page-enter (ShopTemplate only
+  // animates subsequent soft navigations), so hold visibility directly via
+  // display:none or opacity:0 while WhiteHeroVideo schedules deferred load.
+  for (const hiddenStyle of ['display:none', 'opacity:0']) {
     test(`preloads at time zero behind ${hiddenStyle} and starts from the beginning after reveal`, async ({page}) => {
       await page.setViewportSize(WIDE);
       await page.addInitScript(() => {
@@ -67,7 +71,7 @@ test.describe('hero waits for visible content', () => {
         const nonce = html.match(/nonce="([^"]+)"/)?.[1] ?? '';
         const hold = hiddenStyle === 'display:none'
           ? '#wv-main{display:none!important}'
-          : '.page-enter{animation-play-state:paused!important}';
+          : '#wv-main{opacity:0!important}';
         await route.fulfill({response, body: html.replace('<head>', `<head><style id="hero-reveal-hold" nonce="${nonce}">${hold}</style>`)});
       });
       await openWhite(page, '/ru');
@@ -133,7 +137,7 @@ test.describe('collection media waits for the viewer', () => {
       }, top);
 
       await placeVideo(viewport.height + 100);
-      await expect(video).toHaveAttribute('poster', SETS.posterUrl!);
+      await expect(video).toHaveAttribute('poster', SETS_POSTER);
       await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
       await page.waitForTimeout(1_000);
       const waiting = await video.evaluate((element: HTMLVideoElement) => ({
@@ -172,7 +176,7 @@ test.describe('collection media waits for the viewer', () => {
     await hydrateViaCookieNotice(page);
     const video = page.locator('#wv-atelier video');
     await video.scrollIntoViewIfNeeded();
-    await expect(video).toHaveAttribute('poster', SETS.posterUrl!);
+    await expect(video).toHaveAttribute('poster', SETS_POSTER);
     await page.waitForTimeout(SETTLE_MS);
     expect(await video.evaluate((element: HTMLVideoElement) => ({paused: element.paused, time: element.currentTime})))
       .toEqual({paused: true, time: 0});
@@ -182,6 +186,17 @@ test.describe('collection media waits for the viewer', () => {
   });
 });
 
+const DESKTOP_POSTERS = [
+  HERO.posterDesktopUrl!,
+  '/images/white/hero-desktop.avif',
+  '/images/white/hero-desktop.webp',
+];
+const PORTRAIT_POSTERS = [
+  HERO.posterUrl!,
+  '/images/white/hero-mark2.avif',
+  '/images/white/hero-mark2.webp',
+];
+
 test.describe('hero media stays on its own side of the breakpoint', () => {
   test(`narrow (${NARROW.width}x${NARROW.height}) never fetches the desktop cut, and the video lands on the portrait cut`, async ({page}) => {
     await page.setViewportSize(NARROW);
@@ -189,7 +204,9 @@ test.describe('hero media stays on its own side of the breakpoint', () => {
     await openWhite(page, '/ru');
     const src = await waitForHeroVideoSrc(page);
 
-    expect(paths, 'narrow viewport requested the desktop poster').not.toContain(HERO.posterDesktopUrl!);
+    for (const desktopPoster of DESKTOP_POSTERS) {
+      expect(paths, `narrow viewport requested the desktop poster (${desktopPoster})`).not.toContain(desktopPoster);
+    }
     expect(paths, 'narrow viewport requested the desktop video').not.toContain(HERO.videoDesktopUrl!);
     expect(src, 'narrow viewport video did not land on the portrait cut').toContain(HERO.videoUrl!);
   });
@@ -203,7 +220,9 @@ test.describe('hero media stays on its own side of the breakpoint', () => {
     // No per-engine exception here on purpose: the video no longer ships a
     // <source> for either engine's native resource selection to get right or
     // wrong, so both are held to exactly the same bar.
-    expect(paths, 'wide viewport requested the portrait poster').not.toContain(HERO.posterUrl!);
+    for (const portraitPoster of PORTRAIT_POSTERS) {
+      expect(paths, `wide viewport requested the portrait poster (${portraitPoster})`).not.toContain(portraitPoster);
+    }
     expect(paths, 'wide viewport requested the portrait video').not.toContain(HERO.videoUrl!);
     expect(src, 'wide viewport video did not land on the desktop cut').toContain(HERO.videoDesktopUrl!);
   });
@@ -215,8 +234,13 @@ test.describe('hero media stays on its own side of the breakpoint', () => {
     await openWhite(page, '/ru');
     await page.waitForTimeout(SETTLE_MS);
 
-    expect(paths, 'wide + no JS never requested the desktop poster at all').toContain(HERO.posterDesktopUrl!);
-    expect(paths, 'wide + no JS requested the portrait poster').not.toContain(HERO.posterUrl!);
+    expect(
+      paths.some((p) => DESKTOP_POSTERS.includes(p)),
+      `wide + no JS never requested any desktop poster (${DESKTOP_POSTERS.join(', ')})`,
+    ).toBe(true);
+    for (const portraitPoster of PORTRAIT_POSTERS) {
+      expect(paths, `wide + no JS requested the portrait poster (${portraitPoster})`).not.toContain(portraitPoster);
+    }
     // The video has no <source> in the server markup at all — without JS to
     // set one, neither cut should ever be requested, on either engine.
     expect(paths, 'wide + no JS requested the desktop video').not.toContain(HERO.videoDesktopUrl!);

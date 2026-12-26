@@ -154,7 +154,16 @@ export default function WhiteSetsShowcase({
                     the whole figure stays in the frame. */}
                 <div className="wv-zoom wv-ph relative aspect-[4/5] w-full overflow-hidden">
                   {setImage && (
-                    <Image src={setImage} alt={ru ? set.ru : set.en} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+                    <Image
+                      src={setImage}
+                      alt={ru ? set.ru : set.en}
+                      fill
+                      priority={idx === 0}
+                      fetchPriority={idx === 0 ? 'high' : undefined}
+                      loading={idx === 0 ? undefined : 'lazy'}
+                      sizes="(max-width: 1024px) 100vw, (max-width: 1400px) 46vw, 640px"
+                      className="object-cover"
+                    />
                   )}
                 </div>
                 <div className="flex flex-col justify-center px-6 pt-10 pb-2 sm:px-12 lg:px-16 lg:py-10">
@@ -177,7 +186,14 @@ export default function WhiteSetsShowcase({
                         >
                           <span className="wv-ph wv-zoom relative block h-[64px] w-[48px] shrink-0 overflow-hidden lg:h-auto lg:w-full lg:shrink lg:aspect-[3/4]">
                             {itemImage && (
-                              <Image src={itemImage} alt="" fill sizes="(max-width: 1024px) 48px, 220px" className="object-cover" />
+                              <Image
+                                src={itemImage}
+                                alt=""
+                                fill
+                                loading={idx === 0 ? 'eager' : 'lazy'}
+                                sizes="(max-width: 1024px) 64px, (max-width: 1400px) 22vw, 310px"
+                                className="object-cover"
+                              />
                             )}
                           </span>
                           <span className="min-w-0 flex-1 text-[14px] leading-snug lg:flex-none" style={{color: INK}}>

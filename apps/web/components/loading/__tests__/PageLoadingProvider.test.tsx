@@ -517,14 +517,22 @@ describe('PageLoadingProvider', () => {
     expect(document.documentElement.dataset.navDirection).toBeUndefined();
   });
 
-  it('ShopTemplate omits .page-enter when mounted during an active VT even after data-vt-active clears', () => {
-    const plain = render(
+  it('ShopTemplate omits .page-enter on initial mount, enables it on soft navigation, and suppresses it during an active VT even after data-vt-active clears', () => {
+    const initial = render(
       <PageLoadingProvider>
-        <ShopTemplate><div>Plain</div></ShopTemplate>
+        <ShopTemplate><div>Initial</div></ShopTemplate>
       </PageLoadingProvider>,
     );
-    expect(plain.container.querySelector('.page-enter')).not.toBeNull();
-    plain.unmount();
+    expect(initial.container.querySelector('.page-enter')).toBeNull();
+    initial.unmount();
+
+    const softNav = render(
+      <PageLoadingProvider>
+        <ShopTemplate><div>Soft navigation</div></ShopTemplate>
+      </PageLoadingProvider>,
+    );
+    expect(softNav.container.querySelector('.page-enter')).not.toBeNull();
+    softNav.unmount();
 
     document.documentElement.dataset.vtActive = '1';
     const duringVt = render(

@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// jsdom has no localStorage; the White bag/favourites hooks read it on mount.
+// jsdom has no localStorage; product cards' bag/favourites hooks read it on mount.
 const lsStore = new Map<string, string>();
 const mockLocalStorage = {
   clear: () => lsStore.clear(),
@@ -78,6 +78,14 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
 const SF = STOREFRONT_FIXTURE;
 const HERO = SF.sections.find((s) => s.layout === 'hero')!;
 const SETS_TEASER = SF.sections.find((s) => s.layout === 'sets-teaser')!;
+const originalConnectionDescriptor = Object.getOwnPropertyDescriptor(navigator, 'connection');
+
+function setSaveData(value: boolean | undefined) {
+  Object.defineProperty(navigator, 'connection', {
+    configurable: true,
+    value: value === undefined ? undefined : {saveData: value},
+  });
+}
 
 // The storefront arrives as props from the server page, so the test hands the
 // component a catalogue instead of mocking a data module.
@@ -91,6 +99,7 @@ function renderHome(over: Partial<ComponentProps<typeof WhiteShowcase>> = {}) {
 
 beforeEach(() => {
   MockIntersectionObserver.observers = [];
+  setSaveData(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
@@ -99,16 +108,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  if (originalConnectionDescriptor) {
+    Object.defineProperty(navigator, 'connection', originalConnectionDescriptor);
+  } else {
+    delete (navigator as Navigator & {connection?: unknown}).connection;
+  }
   vi.restoreAllMocks();
 });
 
 describe('WhiteShowcase image-led home', () => {
-  it('preloads the correct hero during streamed HTML parsing without starting hidden playback', () => {
+  it('emits zero parser-time script, preloads default hero AVIF posters, and sets instant paint classes in SSR HTML', () => {
     const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     const html = renderToStaticMarkup(
       <NextIntlClientProvider locale="en" messages={enMessages as never}>
-        <WhiteShowcase locale="en" featured={[]} hero={HERO} nonce="test-nonce" />
+        <WhiteShowcase locale="en" featured={SF.products} hero={HERO} setsTeaser={SETS_TEASER} nonce="test-nonce" />
       </NextIntlClientProvider>,
     );
     const hidden = document.createElement('div');
@@ -116,36 +130,115 @@ describe('WhiteShowcase image-led home', () => {
     hidden.innerHTML = html;
     document.body.append(hidden);
     try {
-      const video = hidden.querySelector('video')!;
-      const script = hidden.querySelector('script')!;
-      expect(video).not.toHaveAttribute('src');
-      expect(video.querySelector('source')).toBeNull();
-      expect(script).toHaveAttribute('nonce', 'test-nonce');
-      new Function('matchMedia', script.textContent!)(window.matchMedia);
+      const heroVideo = hidden.querySelector('#wv-hero-video')!;
+      const setsVideo = hidden.querySelector('#wv-atelier video')!;
+      expect(hidden.querySelector('script')).toBeNull();
+      expect(heroVideo).not.toHaveAttribute('src');
+      expect(heroVideo).toHaveAttribute('preload', 'none');
+      expect(heroVideo.querySelector('source')).toBeNull();
+      expect(load).not.toHaveBeenCalled();
       expect(play).not.toHaveBeenCalled();
-      expect(video.getAttribute('src')).toBe(HERO.videoUrl);
-      expect(video.preload).toBe('auto');
-      expect(load).toHaveBeenCalledOnce();
-      expect(video.currentTime).toBe(0);
+
+      // Media-scoped AVIF preloads for default bundled hero posters.
+      const preloads = Array.from(hidden.querySelectorAll('link[rel="preload"][as="image"]'));
+      expect(preloads.map((el) => ({
+        href: el.getAttribute('href'),
+        media: el.getAttribute('media'),
+        type: el.getAttribute('type'),
+        fetchPriority: el.getAttribute('fetchpriority'),
+      }))).toEqual([
+        {
+          href: '/images/white/hero-desktop.avif',
+          media: '(min-width: 1024px)',
+          type: 'image/avif',
+          fetchPriority: 'high',
+        },
+        {
+          href: '/images/white/hero-mark2.avif',
+          media: '(max-width: 1023px)',
+          type: 'image/avif',
+          fetchPriority: 'high',
+        },
+      ]);
+
+      // Hero paints immediately on warm placeholder without opacity-0 rise delay.
+      const heroSection = hidden.querySelector('main > section')!;
+      expect(heroSection.className).toContain('wv-ph');
+      const h1Wrapper = hidden.querySelector('h1')!.parentElement!;
+      expect(h1Wrapper.className).not.toContain('wv-rise');
+
+      // Featured product cards render without wv-rise delay and lookbook copy omits wv-scrub.
+      for (const card of Array.from(hidden.querySelectorAll('.wv-card'))) {
+        expect(card.className).not.toContain('wv-rise');
+      }
+      expect(hidden.querySelector('.wv-scrub')).toBeNull();
+
+      // Sets teaser exposes the compact WebP poster directly in SSR HTML.
+      expect(setsVideo).toHaveAttribute('poster', '/images/white/sets-static.webp');
+      expect(setsVideo).toHaveAttribute('data-poster', '/images/white/sets-static.webp');
     } finally {
       hidden.remove();
     }
   });
 
-  it('does not start the hero before a real visibility observation after hydration', () => {
+  it('defers hero video loading until window load event while document is still loading', async () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+    const {container} = renderHome();
+    const video = container.querySelector('#wv-hero-video') as HTMLVideoElement;
+    expect(video).not.toHaveAttribute('src');
+    expect(video.load).not.toHaveBeenCalled();
+
+    showVideo(video, true);
+    expect(video).not.toHaveAttribute('src');
+    expect(video.play).not.toHaveBeenCalled();
+
+    await act(async () => {
+      window.dispatchEvent(new Event('load'));
+    });
+    expect(video.getAttribute('src')).toBe(HERO.videoUrl);
+    expect(video.preload).toBe('auto');
+    expect(video.load).toHaveBeenCalledOnce();
+    expect(video.play).toHaveBeenCalledOnce();
+  });
+
+  it('keeps posters without loading or playing either video under navigator.connection.saveData', async () => {
+    setSaveData(true);
+    const {container} = renderHome();
+    const heroVideo = container.querySelector('#wv-hero-video') as HTMLVideoElement;
+    const setsVideo = container.querySelector('#wv-atelier video') as HTMLVideoElement;
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    showVideo(heroVideo, true);
+    showVideo(setsVideo, true);
+    await act(async () => {});
+
+    expect(heroVideo).not.toHaveAttribute('src');
+    expect(heroVideo.preload).toBe('none');
+    expect(setsVideo).toHaveAttribute('poster', '/images/white/sets-static.webp');
+    expect(setsVideo.preload).toBe('none');
+    expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  });
+
+  it('does not start the hero before a real visibility observation after hydration', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     const {container} = renderHome();
-    expect(container.querySelector('video')!.currentTime).toBe(0);
+    const video = container.querySelector('#wv-hero-video') as HTMLVideoElement;
+    await waitFor(() => expect(video.getAttribute('src')).toBe(HERO.videoUrl));
+    expect(video.currentTime).toBe(0);
     expect(play).not.toHaveBeenCalled();
   });
 
   it('plays only while the hero and its browser tab are visible', async () => {
     const {container} = renderHome();
-    const video = container.querySelector('video')!;
+    const video = container.querySelector('#wv-hero-video') as HTMLVideoElement;
     const play = vi.mocked(video.play);
     const pause = vi.mocked(video.pause);
+    await waitFor(() => expect(video.getAttribute('src')).toBe(HERO.videoUrl));
     showVideo(video, true);
     await act(async () => {});
     expect(play).toHaveBeenCalledOnce();
@@ -172,7 +265,8 @@ describe('WhiteShowcase image-led home', () => {
     container.className = 'page-enter';
     const animation = {animationName: 'pageEnter', playState: 'running', finished};
     Object.defineProperty(container, 'getAnimations', {value: () => [animation]});
-    const video = container.querySelector('video')!;
+    const video = container.querySelector('#wv-hero-video') as HTMLVideoElement;
+    await waitFor(() => expect(video.getAttribute('src')).toBe(HERO.videoUrl));
     showVideo(video, true);
     expect(video.play).not.toHaveBeenCalled();
     expect(video.currentTime).toBe(0);
@@ -189,7 +283,8 @@ describe('WhiteShowcase image-led home', () => {
     Object.defineProperty(container, 'getAnimations', {value: () => [
       {animationName: 'pageEnter', playState: 'running', finished},
     ]});
-    const video = container.querySelector('video')!;
+    const video = container.querySelector('#wv-hero-video') as HTMLVideoElement;
+    await waitFor(() => expect(video.getAttribute('src')).toBe(HERO.videoUrl));
     showVideo(video, true);
     showVideo(video, false);
     await act(async () => { finish(); });
@@ -200,7 +295,8 @@ describe('WhiteShowcase image-led home', () => {
     let finish!: () => void;
     vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
     const {container, unmount} = renderHome();
-    const video = container.querySelector('video')!;
+    const video = container.querySelector('#wv-hero-video') as HTMLVideoElement;
+    await waitFor(() => expect(video.getAttribute('src')).toBe(HERO.videoUrl));
     showVideo(video, true);
     expect(video.play).toHaveBeenCalledOnce();
     unmount();
@@ -213,7 +309,9 @@ describe('WhiteShowcase image-led home', () => {
   it('handles blocked autoplay without a retry loop', async () => {
     vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValue(new DOMException('Blocked', 'NotAllowedError'));
     const {container} = renderHome();
-    showVideo(container.querySelector('video')!, true);
+    const video = container.querySelector('#wv-hero-video') as HTMLVideoElement;
+    await waitFor(() => expect(video.getAttribute('src')).toBe(HERO.videoUrl));
+    showVideo(video, true);
     await act(async () => {});
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
   });
@@ -260,7 +358,7 @@ describe('WhiteShowcase image-led home', () => {
     // one, on every engine (see WhiteShowcase.tsx). The shared matchMedia
     // mock above always reports narrow, so the mount effect resolves here to
     // the portrait file.
-    const video = container.querySelector('video')!;
+    const video = container.querySelector('#wv-hero-video')!;
     await waitFor(() => expect(video.getAttribute('src')).toBe(HERO.videoUrl));
     expect(video).not.toHaveAttribute('autoplay');
 
@@ -283,8 +381,11 @@ describe('WhiteShowcase image-led home', () => {
     try {
       const {container} = renderHome();
       await screen.findByRole('heading', {level: 1});
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
       // No source ever gets set — there is nothing here to later pause.
-      expect(container.querySelector('video')).not.toHaveAttribute('src');
+      expect(container.querySelector('#wv-hero-video')).not.toHaveAttribute('src');
     } finally {
       window.matchMedia = original;
     }
@@ -297,7 +398,7 @@ describe('WhiteShowcase image-led home', () => {
     expect(h1.textContent ?? '').toContain(enMessages.white.landing.heroLine1);
     expect(h1.textContent ?? '').toContain(enMessages.white.landing.heroLine2);
     expect(screen.getByText(enMessages.white.landing.season)).toBeInTheDocument();
-    const video = container.querySelector('video')!;
+    const video = container.querySelector('#wv-hero-video')!;
     await waitFor(() => expect(video.getAttribute('src')).toBe('/videos/white/hero-mark2.mp4'));
     // The bundled fallback still goes through the same <picture> layer as the
     // API-driven section, not through the retired `poster` attribute.
@@ -313,7 +414,7 @@ describe('WhiteShowcase image-led home', () => {
     expect(screen.getByText(enMessages.white.sets.landingBody)).toBeInTheDocument();
   });
 
-  it('does not emit bundled AVIF/WebP sources when custom DB posters replace the hero posters', async () => {
+  it('does not emit bundled AVIF/WebP sources or preloads when custom DB posters replace the hero posters', async () => {
     const customHero = {
       ...HERO,
       posterUrl: '/uploads/custom-mobile-poster.jpg',
@@ -326,6 +427,7 @@ describe('WhiteShowcase image-led home', () => {
       '/uploads/custom-desktop-poster.jpg',
     ]);
     expect(picture.querySelector('img')?.getAttribute('src')).toBe('/uploads/custom-mobile-poster.jpg');
+    expect(document.head.querySelectorAll('link[rel="preload"][as="image"]')).toHaveLength(0);
   });
 
   it('renders the featured pieces in the order given', async () => {

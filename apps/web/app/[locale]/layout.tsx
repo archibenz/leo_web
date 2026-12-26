@@ -2,8 +2,8 @@ import type {Metadata} from 'next';
 import type {ReactNode} from 'react';
 import {Suspense} from 'react';
 import {headers} from 'next/headers';
-import {NextIntlClientProvider} from 'next-intl';
 import {getMessages} from 'next-intl/server';
+import {LocaleIntlProvider} from '../../components/i18n/LocaleIntlProvider';
 import Metrika from '../../components/Metrika';
 import SiteEventsRouteTracker from '../../components/SiteEventsRouteTracker';
 import {PageLoadingProvider} from '../../components/loading/PageLoadingProvider';
@@ -68,12 +68,12 @@ export default async function LocaleLayout({
   // This layout keeps only what both groups need regardless of which chrome
   // they render in.
   return (
-    <NextIntlClientProvider locale={locale} messages={pickBaseMessages(messages)}>
+    <LocaleIntlProvider locale={locale} messages={pickBaseMessages(messages)}>
       <Metrika nonce={nonce} />
       <Suspense fallback={null}>
         <SiteEventsRouteTracker />
       </Suspense>
       <PageLoadingProvider>{children}</PageLoadingProvider>
-    </NextIntlClientProvider>
+    </LocaleIntlProvider>
   );
 }

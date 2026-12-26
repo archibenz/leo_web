@@ -5,12 +5,14 @@ import type {ReactNode} from 'react';
 import {usePathname} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import WhiteMobileMenu from './WhiteMobileMenu';
-import GiveawayBanner from './GiveawayBanner';
 import {SITE_NOTICE_BANNER_ENABLED} from './siteNotice';
 import {HAIR} from './wv-palette';
 import {useWhiteSearch} from './WhiteSearchContext';
+
+const GiveawayBanner = dynamic(() => import('./GiveawayBanner'));
 
 // Variant 2 "White" — shared sticky header. Owns the chrome (blur, hairline,
 // padding) and the flex-1 left/right slots that keep the REINASLEO wordmark
@@ -106,12 +108,10 @@ export default function WhiteHeader({locale, left, mobileLeft, right, activeCat,
           aria-label="REINASLEO"
         >
           {/* The brand mark — the name with the diamond set in the O.
-              eager, не priority: priority ставит preload на каждой странице,
-              и на части из них браузер ругался «preloaded but not used»
-              (вычистка 26.09). Знак — крошечный SVG, не LCP; грузится сразу
-              и без предзагрузки. */}
-          <Image src="/logos/name-mark-black.svg" alt="REINASLEO" width={1038} height={174} loading="eager" className="wv-logo-light h-[19px] w-auto sm:h-[20px]" />
-          <Image src="/logos/name-mark-white.svg" alt="REINASLEO" width={1038} height={174} loading="eager" className="wv-logo-dark h-[19px] w-auto sm:h-[20px]" />
+              Default loading (not eager/priority) avoids React 19 Fizz
+              hoisting both theme SVGs into Link: rel=preload headers. */}
+          <Image src="/logos/name-mark-black.svg" alt="REINASLEO" width={1038} height={174} className="wv-logo-light h-[19px] w-auto sm:h-[20px]" />
+          <Image src="/logos/name-mark-white.svg" alt="" aria-hidden="true" width={1038} height={174} className="wv-logo-dark h-[19px] w-auto sm:h-[20px]" />
         </Link>
         <div className="flex flex-1 items-center justify-end">{right}</div>
       </div>

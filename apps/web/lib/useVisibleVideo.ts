@@ -2,6 +2,11 @@
 
 import {useEffect, type RefObject} from 'react';
 
+function isSaveDataEnabled(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData === true;
+}
+
 export function useVisibleVideo(ref: RefObject<HTMLVideoElement | null>, source: string, poster: string) {
   useEffect(() => {
     const video = ref.current;
@@ -12,17 +17,18 @@ export function useVisibleVideo(ref: RefObject<HTMLVideoElement | null>, source:
     let prepared = false;
     let disposed = false;
 
+    const isBlocked = () => motion.matches || isSaveDataEnabled();
     const showPoster = () => {
       if (video.getAttribute('poster') !== poster) video.setAttribute('poster', poster);
     };
     const prepare = () => {
       showPoster();
-      if (prepared || motion.matches) return;
+      if (prepared || isBlocked()) return;
       prepared = true;
       video.preload = 'auto';
       video.load();
     };
-    const canPlay = () => !disposed && visible && !motion.matches && document.visibilityState === 'visible';
+    const canPlay = () => !disposed && visible && !isBlocked() && document.visibilityState === 'visible';
     const updatePlayback = () => {
       if (!canPlay()) {
         video.pause();
@@ -37,12 +43,12 @@ export function useVisibleVideo(ref: RefObject<HTMLVideoElement | null>, source:
       }
     };
     const updateMotion = () => {
-      if (motion.matches) showPoster();
+      if (isBlocked()) showPoster();
       if (near) prepare();
       updatePlayback();
     };
 
-    if (motion.matches) showPoster();
+    if (isBlocked()) showPoster();
     // Without a visibility signal the still image is the safe fallback.
     if (typeof IntersectionObserver === 'undefined') {
       showPoster();

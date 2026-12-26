@@ -3,15 +3,10 @@
 import Link from '@/components/loading/LoadingLink';
 import {Fragment, useEffect, useRef} from 'react';
 import {useTranslations} from 'next-intl';
-import {useWhiteBag} from '../../hooks/useWhiteBag';
-import {useWhiteFavourites} from '../../hooks/useWhiteFavourites';
-import WhiteHeader from './WhiteHeader';
-import WhiteHeaderActions from './WhiteHeaderActions';
-import WhiteFooter from './WhiteFooter';
 import WhiteProductCard from './WhiteProductCard';
 import WhiteTicker from './WhiteTicker';
 import WhiteHeroVideo from './WhiteHeroVideo';
-import {INK, MUTED, HAIR} from './wv-palette';
+import {MUTED, HAIR} from './wv-palette';
 import {WhiteArrow} from './wv-icons';
 import EditableSection from '../../components/editor/EditableSection';
 import {useVisibleVideo} from '../../lib/useVisibleVideo';
@@ -37,6 +32,7 @@ const HERO_POSTER_DESKTOP_AVIF = '/images/white/hero-desktop.avif';
 const HERO_POSTER_DESKTOP_WEBP = '/images/white/hero-desktop.webp';
 const HERO_VIDEO_DESKTOP = '/videos/white/hero-desktop.mp4';
 const SETS_POSTER = '/images/white/sets-static.jpg';
+const SETS_POSTER_WEBP = '/images/white/sets-static.webp';
 const SETS_VIDEO = '/videos/white/sets-static.mp4';
 
 export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticker, nonce}: {
@@ -49,8 +45,6 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
   nonce?: string;
 }) {
   const setsVideoRef = useRef<HTMLVideoElement>(null);
-  const {count} = useWhiteBag();
-  const {count: favCount} = useWhiteFavourites();
   const t = useTranslations('white.landing');
   const ts = useTranslations('white.sets');
   const ru = locale === 'ru';
@@ -66,6 +60,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
   const heroLines = heroHeadline ? heroHeadline.split('\n') : [t('heroLine1'), t('heroLine2')];
 
   const setsPoster = setsTeaser?.posterUrl ?? SETS_POSTER;
+  const setsPosterEffective = setsPoster === SETS_POSTER ? SETS_POSTER_WEBP : setsPoster;
   const setsVideo = setsTeaser?.videoUrl ?? SETS_VIDEO;
   const setsEyebrow = (ru ? setsTeaser?.eyebrowRu : setsTeaser?.eyebrowEn) ?? ts('eyebrow');
   const setsHeadline = ru ? setsTeaser?.headlineRu : setsTeaser?.headlineEn;
@@ -90,10 +85,30 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
   }, []);
 
   // Preload near the viewport; playback waits until the film is on screen.
-  useVisibleVideo(setsVideoRef, setsVideo, setsPoster);
+  useVisibleVideo(setsVideoRef, setsVideo, setsPosterEffective);
 
   return (
     <>
+      {heroPosterDesktop === HERO_POSTER_DESKTOP && (
+        <link
+          rel="preload"
+          as="image"
+          href={HERO_POSTER_DESKTOP_AVIF}
+          type="image/avif"
+          media="(min-width: 1024px)"
+          fetchPriority="high"
+        />
+      )}
+      {heroPoster === HERO_POSTER && (
+        <link
+          rel="preload"
+          as="image"
+          href={HERO_POSTER_AVIF}
+          type="image/avif"
+          media="(max-width: 1023px)"
+          fetchPriority="high"
+        />
+      )}
 
       {/* Under the header, above the hero — a calm strip, not a promo insert.
           A ticker used to live on this page and was removed on purpose (see
@@ -107,7 +122,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
       {/* Hero — a full-bleed fashion-film loop with the season + line set over
           its base. */}
       <EditableSection section={hero} label="Герой">
-      <section className="relative h-[82vh] min-h-[540px] w-full overflow-hidden">
+      <section className="wv-ph relative h-[82vh] min-h-[540px] w-full overflow-hidden">
         {/* The season banner is a quiet fashion-film loop; the still frame
             below (the <picture>) is the poster, so slow networks and
             reduced-motion see the photo — and it's what's on screen for the
@@ -182,7 +197,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
           tabIndex={-1}
           className="absolute inset-0 z-[5]"
         />
-        <div className="wv-rise pointer-events-none absolute inset-x-0 bottom-0 z-[6] px-6 pb-12 [text-shadow:0_1px_26px_rgba(28,23,20,0.5)] sm:px-10 sm:pb-16">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] px-6 pb-12 [text-shadow:0_1px_26px_rgba(28,23,20,0.5)] sm:px-10 sm:pb-16">
           <p className="text-[11px] uppercase tracking-[0.34em] text-white">{heroEyebrow}</p>
           <h1 className="mt-4 font-display text-[clamp(54px,15vw,96px)] font-light leading-[0.9] tracking-[-0.015em] text-white">
             {heroLines.map((line, i) => (
@@ -218,7 +233,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
       <section className="mx-auto max-w-[1400px] pb-24 sm:px-10">
         <div className="grid grid-cols-1 gap-y-10 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-14 lg:grid-cols-3 lg:gap-x-10 lg:gap-y-16">
           {featured.map((p, i) => (
-            <WhiteProductCard key={p.key} locale={locale} product={p} index={i} rise bleed imageSizes="(min-width: 1400px) 413px, (min-width: 1024px) calc(33.334vw - 54px), (min-width: 640px) calc(50vw - 56px), 100vw" />
+            <WhiteProductCard key={p.key} locale={locale} product={p} index={i} rise={false} bleed imageSizes="(min-width: 1400px) 413px, (min-width: 1024px) calc(33.334vw - 54px), (min-width: 640px) calc(50vw - 56px), 100vw" />
           ))}
         </div>
       </section>
@@ -256,7 +271,8 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
               loop
               playsInline
               preload="none"
-              data-poster={setsPoster}
+              poster={setsPosterEffective}
+              data-poster={setsPosterEffective}
               aria-label={setsLines[0]}
               className="absolute inset-0 h-full w-full object-cover"
             >
@@ -272,7 +288,7 @@ export default function WhiteShowcase({locale, featured, hero, setsTeaser, ticke
               className="absolute inset-0"
             />
           </div>
-          <div className="wv-rise wv-scrub wv-delay-1 flex flex-col justify-center px-6 pt-12 pb-2 sm:px-2 lg:px-10 lg:py-12 xl:px-16">
+          <div className="wv-rise wv-delay-1 flex flex-col justify-center px-6 pt-12 pb-2 sm:px-2 lg:px-10 lg:py-12 xl:px-16">
             <p className="mb-7 text-[11px] uppercase tracking-[0.32em]" style={{color: MUTED}}>{setsEyebrow}</p>
             <h2 className="font-display text-[30px] font-light leading-[1.1] tracking-tight sm:text-[40px]">
               {setsLines.map((line, i) => (

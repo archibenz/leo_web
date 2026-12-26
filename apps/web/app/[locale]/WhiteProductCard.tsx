@@ -8,6 +8,7 @@ import {useWhiteBag} from '../../hooks/useWhiteBag';
 import {useWhiteFavourites} from '../../hooks/useWhiteFavourites';
 import {WHITE_SIZES, whiteInStock, whiteAvailability, whiteProductHref, whitePrice, whitePriceRange} from '../../lib/catalogue/select';
 import {isRenderableImageSrc} from '../../lib/imageHost';
+import {WARM_BLUR_DATA_URL} from '../../lib/imageBlur';
 import type {WhiteProduct} from '../../lib/catalogue/types';
 import {hasOzonListing, isMultiMarketplaceOnly, isOzonOnly} from '../../lib/ozon';
 import {trackSiteEvent} from '../../lib/siteEvents';
@@ -147,7 +148,7 @@ function WhiteProductCard({
     addedTimer.current = setTimeout(() => setAdded(false), 1600);
   };
 
-  const riseCls = rise ? `wv-rise wv-delay-${(index % 3) + 1}` : '';
+  const riseCls = rise && !priority && !eager ? `wv-rise wv-delay-${(index % 3) + 1}` : '';
 
   return (
     <div
@@ -162,12 +163,6 @@ function WhiteProductCard({
         {added ? t('addedToBag', {name}) : ''}
       </span>
       <div className="wv-ph wv-zoom relative aspect-[2/3] w-full overflow-hidden">
-        {/* Six squares uncovering the photograph — see .wv-tiles. Decorative,
-            and it sits under the link layer, so nothing here is in the way of
-            a tap. */}
-        <span aria-hidden="true" className="wv-tiles">
-          <span /><span /><span /><span /><span /><span />
-        </span>
         {/* Real photo (gradient asset base). Slow zoom on hover for editorial
             feel — disabled under reduced-motion. pointer-events-none so the
             link layer above stays the click target. */}
@@ -177,7 +172,10 @@ function WhiteProductCard({
             alt={name}
             fill
             priority={priority}
+            fetchPriority={priority ? 'high' : undefined}
             loading={priority || eager ? 'eager' : 'lazy'}
+            placeholder="blur"
+            blurDataURL={WARM_BLUR_DATA_URL}
             sizes={imageSizes ?? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px'}
             className="pointer-events-none object-cover"
           />

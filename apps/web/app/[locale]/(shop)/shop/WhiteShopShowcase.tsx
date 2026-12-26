@@ -378,7 +378,7 @@ export default function WhiteShopShowcase({locale, products, soldOutKeys = [], s
             two columns it would eat the gutter between them. */}
         {resultsPending ? <PageSkeleton kind="catalog" embedded className="px-6 pt-4 pb-12 sm:px-0 sm:pt-10" /> : <div className="grid grid-cols-2 gap-x-3 gap-y-8 px-6 pt-4 pb-12 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 sm:px-0 sm:pt-10 lg:grid-cols-3 lg:gap-x-8">
           {shown.map((p, i) => (
-            <WhiteProductCard key={p.key} locale={locale} product={p} index={i} priority={i < 2} eager={i < 3} rise soldOut={soldOutSet.has(p.key)} imageSizes="(min-width: 1400px) 419px, (min-width: 1024px) calc(33.334vw - 48px), (min-width: 640px) calc(50vw - 52px), calc(50vw - 30px)" />
+            <WhiteProductCard key={p.key} locale={locale} product={p} index={i} priority={i < 4} eager={i < 6} rise={false} soldOut={soldOutSet.has(p.key)} imageSizes="(min-width: 1400px) 419px, (min-width: 1024px) calc(33.334vw - 48px), (min-width: 640px) calc(50vw - 52px), calc(50vw - 30px)" />
           ))}
         </div>}
 

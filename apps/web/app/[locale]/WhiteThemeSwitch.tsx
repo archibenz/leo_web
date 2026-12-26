@@ -2,7 +2,7 @@
 
 import {useId, useRef, type KeyboardEvent, type RefObject} from "react";
 import {useTranslations} from "next-intl";
-import {Moon, Sun, SunMoon, type LucideIcon} from "@/components/icons";
+import {Moon, Sun, SunMoon, type LucideIcon} from "@/components/icons/theme";
 import {useSiteTheme} from "../../components/theme/SiteThemeProvider";
 import type {
   SiteThemePreference,

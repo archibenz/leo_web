@@ -27,8 +27,13 @@ vi.mock('../../WhiteSearchContext', () => ({
   }),
 }));
 
+const cardPropsSpy = vi.hoisted(() => vi.fn());
+
 vi.mock('../../WhiteProductCard', () => ({
-  default: ({product}: {product: WhiteProduct}) => <p data-testid="product-card">{product.en}</p>,
+  default: (props: {product: WhiteProduct; priority?: boolean; eager?: boolean; rise?: boolean}) => {
+    cardPropsSpy(props);
+    return <p data-testid="product-card">{props.product.en}</p>;
+  },
 }));
 
 const fixtures: WhiteProduct[] = [
@@ -110,6 +115,7 @@ beforeEach(() => {
   searchCtx.openSearch.mockClear();
   searchCtx.closeSearch.mockClear();
   searchCtx.seedSearchProducts.mockClear();
+  cardPropsSpy.mockClear();
   mockSearchParams = new URLSearchParams();
   window.history.replaceState(null, '', '/en/shop');
 });
@@ -271,4 +277,32 @@ it('re-syncs cat, query and sort when searchParams changes after history.replace
   expect(screen.getAllByTestId('product-card').map((n) => n.textContent)).toEqual(['Silk midi dress']);
   expect(screen.getByRole('combobox')).toHaveValue('new');
   expect(screen.getByRole('button', {name: 'Dresses'})).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('passes priority={i < 4}, eager={i < 6}, and rise={false} to product cards', () => {
+  const sevenProducts: WhiteProduct[] = Array.from({length: 7}, (_, idx) => ({
+    ...fixtures[idx % fixtures.length]!,
+    id: `item-${idx}`,
+    key: idx + 1,
+    slug: `item-${idx}`,
+    en: `Item ${idx + 1}`,
+  }));
+
+  renderShowcase({products: sevenProducts});
+
+  const calls = cardPropsSpy.mock.calls.map(([props]) => ({
+    key: props.product.key,
+    priority: props.priority,
+    eager: props.eager,
+    rise: props.rise,
+  }));
+  expect(calls).toEqual([
+    {key: 1, priority: true, eager: true, rise: false},
+    {key: 2, priority: true, eager: true, rise: false},
+    {key: 3, priority: true, eager: true, rise: false},
+    {key: 4, priority: true, eager: true, rise: false},
+    {key: 5, priority: false, eager: true, rise: false},
+    {key: 6, priority: false, eager: true, rise: false},
+    {key: 7, priority: false, eager: false, rise: false},
+  ]);
 });

@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
 
 import * as Icons from '@/components/icons';
+import * as ThemeIcons from '@/components/icons/theme';
 import {MENU_ICONS} from '@/components/admin/shell/menu-icons';
 
 const WEB_ROOT = join(__dirname, '..', '..');
@@ -65,28 +66,47 @@ describe('Solar Linear icons contract (Phase 69)', () => {
     }
   });
 
-  it('components/icons/index.tsx has CC BY 4.0 attribution, deep-only @icons-d2/react imports, and next.config.mjs optimizes @icons-d2/react', () => {
-    const indexSrc = readFileSync(join(WEB_ROOT, 'components/icons/index.tsx'), 'utf8');
-    expect(indexSrc).toContain('Solar Icons by 480 Design, adapted by icons-d2');
-    expect(indexSrc).toContain('CC BY 4.0');
+  it('every runtime icon exported by @/components/icons/theme renders valid Solar Linear SVG', () => {
+    const entries = Object.entries(ThemeIcons).filter(
+      ([name]) => name !== 'default' && name !== 'module.exports' && name !== '__esModule',
+    ) as Array<[string, ThemeIcons.LucideIcon]>;
 
-    const codeWithoutComments = indexSrc
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\/\/[^\n]*/g, '');
-    const specifiers = [
-      ...codeWithoutComments.matchAll(/(?:\bfrom|\bimport)\s+['"]([^'"]+)['"]/g),
-    ].map(([, spec]) => spec);
+    expect(entries.map(([name]) => name).sort()).toEqual(['Moon', 'Sun', 'SunMoon']);
 
-    expect(specifiers.length).toBeGreaterThan(0);
-    expect(specifiers).not.toContain('@icons-d2/react');
-    expect(specifiers).not.toContain('react');
+    for (const [name, Icon] of entries) {
+      const html = renderToStaticMarkup(<Icon />);
+      expect(html, `theme.${name}: expected <svg root, got ${html.slice(0, 60)}`).toMatch(/^<svg\b/);
+      expect(html, `theme.${name}: missing Solar Linear data-icon`).toMatch(
+        /\bdata-icon="[a-z0-9-]+-linear"/,
+      );
+      expect(html, `theme.${name}: missing viewBox="0 0 24 24"`).toContain('viewBox="0 0 24 24"');
+    }
+  });
 
+  it('components/icons/index.tsx and theme.tsx have CC BY 4.0 attribution, deep-only @icons-d2/react imports, and next.config.mjs optimizes @icons-d2/react', () => {
     const allowedDeepImport = /^@icons-d2\/react\/(create-icon|icons\/[a-z0-9-]+-linear)$/;
-    const invalidSpecifiers = specifiers.filter((spec) => !allowedDeepImport.test(spec));
-    expect(
-      invalidSpecifiers,
-      `Invalid import/export specifiers in components/icons/index.tsx:\n${invalidSpecifiers.join('\n')}`,
-    ).toEqual([]);
+    for (const relPath of ['components/icons/index.tsx', 'components/icons/theme.tsx']) {
+      const src = readFileSync(join(WEB_ROOT, relPath), 'utf8');
+      expect(src, relPath).toContain('Solar Icons by 480 Design, adapted by icons-d2');
+      expect(src, relPath).toContain('CC BY 4.0');
+
+      const codeWithoutComments = src
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/[^\n]*/g, '');
+      const specifiers = [
+        ...codeWithoutComments.matchAll(/(?:\bfrom|\bimport)\s+['"]([^'"]+)['"]/g),
+      ].map(([, spec]) => spec);
+
+      expect(specifiers.length, relPath).toBeGreaterThan(0);
+      expect(specifiers, relPath).not.toContain('@icons-d2/react');
+      expect(specifiers, relPath).not.toContain('react');
+
+      const invalidSpecifiers = specifiers.filter((spec) => !allowedDeepImport.test(spec));
+      expect(
+        invalidSpecifiers,
+        `Invalid import/export specifiers in ${relPath}:\n${invalidSpecifiers.join('\n')}`,
+      ).toEqual([]);
+    }
 
     const nextConfigSrc = readFileSync(join(WEB_ROOT, 'next.config.mjs'), 'utf8');
     const optimizeBlock = nextConfigSrc.match(/optimizePackageImports\s*:\s*\[([\s\S]*?)\]/);

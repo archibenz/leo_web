@@ -2,6 +2,7 @@ package com.reinasleo.api.config;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import com.reinasleo.api.security.CookieMutationOriginFilter;
 import com.reinasleo.api.security.JwtAuthFilter;
 import com.reinasleo.api.security.MetricsAuthFilter;
@@ -27,15 +28,40 @@ public class WebConfig implements WebMvcConfigurer {
     @Bean
     public jakarta.servlet.Filter cacheControlFilter() {
         return (request, response, chain) -> {
-            chain.doFilter(request, response);
             if (response instanceof HttpServletResponse res && request instanceof HttpServletRequest req) {
-                String path = req.getRequestURI();
-                if (path.startsWith("/api/catalog/")) {
-                    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-                } else if (path.startsWith("/api/lookbook")) {
-                    res.setHeader("Cache-Control", "public, max-age=300");
+                String method = req.getMethod();
+                if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)) {
+                    String path = req.getRequestURI();
+                    String defaultCacheControl = null;
+                    if (path.startsWith("/api/catalog/")) {
+                        defaultCacheControl = "public, max-age=60, stale-while-revalidate=300";
+                    } else if (path.startsWith("/api/lookbook")) {
+                        defaultCacheControl = "public, max-age=300";
+                    }
+                    if (defaultCacheControl != null) {
+                        res.setHeader("Cache-Control", defaultCacheControl);
+                        // Replace instead of appending when a controller writes Cache-Control
+                        // via ResponseEntity, avoiding duplicate headers while keeping the
+                        // default set before Tomcat can commit a large response body.
+                        HttpServletResponse wrapped = new HttpServletResponseWrapper(res) {
+                            @Override
+                            public void addHeader(String name, String value) {
+                                if ("Cache-Control".equalsIgnoreCase(name)) {
+                                    super.setHeader(name, value);
+                                } else {
+                                    super.addHeader(name, value);
+                                }
+                            }
+                        };
+                        chain.doFilter(request, wrapped);
+                        if (!wrapped.isCommitted() && wrapped.getStatus() >= 400) {
+                            wrapped.setHeader("Cache-Control", "no-store");
+                        }
+                        return;
+                    }
                 }
             }
+            chain.doFilter(request, response);
         };
     }
 
