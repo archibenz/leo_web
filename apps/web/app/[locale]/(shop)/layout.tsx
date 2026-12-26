@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {headers} from 'next/headers';
-import {NextIntlClientProvider} from 'next-intl';
 import {getMessages} from 'next-intl/server';
+import {ShopIntlProvider} from '../../../components/i18n/ShopIntlProvider';
 import WhiteChrome from '../WhiteChrome';
 import IntentEditNotice from '../../../components/editor/IntentEditNotice';
 import {pickShopMessages} from '../../../lib/clientMessages';
@@ -80,12 +80,12 @@ export default async function ShopLayout({
           главной и в карточке её гасит правило в globals.css: там страница
           ставит свою, подробную. Держать её здесь, а не в десяти страницах,
           значит не полагаться на то, что следующую страницу не забудут. */}
-      <NextIntlClientProvider locale={locale} messages={pickShopMessages(messages)}>
+      <ShopIntlProvider locale={locale} messages={pickShopMessages(messages)}>
         <WhiteChrome locale={locale} socials={socials}>
           <IntentEditNotice />
           {children}
         </WhiteChrome>
-      </NextIntlClientProvider>
+      </ShopIntlProvider>
     </>
   );
 }

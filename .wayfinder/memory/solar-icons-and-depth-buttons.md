@@ -4,7 +4,7 @@ tags: [design-system, icons, buttons, sidebar, ui]
 kind: fact
 subject: [subject:apps/web]
 created: 2026-12-25T12:24:38Z
-updated: 2026-12-25T12:24:38Z
+updated: 2026-12-26T14:25:00Z
 source: docs/DESIGN_SYSTEM.md
 anchors:
   - apps/web/components/icons/index.tsx:8
@@ -19,9 +19,10 @@ anchors:
     sha: 11935edfec02d5ea
 ---
 
-Admin UI, shared UI primitives, and `WhiteThemeSwitch` import icons exclusively through `apps/web/components/icons/index.tsx`, backed by `@icons-d2/react` pinned at `0.1.0`:
+Admin UI and shared UI primitives import icons through `apps/web/components/icons/index.tsx`, backed by `@icons-d2/react` pinned at `0.1.0`:
 - Exports `63` runtime Solar Linear icons (`62` aliased re-exports plus custom `createIcon`-based `PencilOffIcon` with `strokeWidth: '1.5'`) plus `LucideIcon` and `LucideProps` compatibility type aliases.
-- Uses deep subpath imports only (`@icons-d2/react/create-icon` and `@icons-d2/react/icons/<slug>-linear`); barrel imports from `@icons-d2/react` and direct `react` imports are prohibited in this adapter.
+- `WhiteThemeSwitch` uses the isolated `apps/web/components/icons/theme.tsx` entry point (`Moon`, `Sun`, `SunMoon`) so public storefront bundles do not pull the 63-icon admin barrel.
+- Uses deep subpath imports only (`@icons-d2/react/create-icon` and `@icons-d2/react/icons/<slug>-linear`); barrel imports from `@icons-d2/react` and direct `react` imports are prohibited in both adapters (`components/icons/index.tsx` and `components/icons/theme.tsx`).
 - Carries the required CC BY 4.0 attribution (`Solar Icons by 480 Design, adapted by icons-d2 (https://icons.d2studio.dev), CC BY 4.0.`).
 - Listed in `experimental.optimizePackageImports` in `apps/web/next.config.mjs`. Two public account components (`WhiteAccountShowcase.tsx`, `WhiteTelegramLink.tsx`) remain on `lucide-react`, and editorial storefront glyphs live in `apps/web/app/[locale]/wv-icons.tsx`.
 

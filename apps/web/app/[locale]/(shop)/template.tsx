@@ -1,6 +1,6 @@
 'use client';
 
-import {useState, type ReactNode} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {PageContentReady} from '../../../components/loading/PageLoadingProvider';
 
 // Переход между страницами витрины.
@@ -19,13 +19,18 @@ import {PageContentReady} from '../../../components/loading/PageLoadingProvider'
 //
 // Проверено замером на живом стенде: при переходе между разделами админки
 // обращений к `/api/auth/me` не прибавляется.
+let hasMountedInitialView = false;
+
 export default function ShopTemplate({children}: {children: ReactNode}) {
-  const [skipPageEnter] = useState(
-    () => typeof document !== 'undefined' && document.documentElement.dataset.vtActive === '1',
+  const [animateEnter] = useState(
+    () => hasMountedInitialView && typeof document !== 'undefined' && document.documentElement.dataset.vtActive !== '1',
   );
+  useEffect(() => {
+    hasMountedInitialView = true;
+  }, []);
   return (
     <PageContentReady>
-      <div className={skipPageEnter ? undefined : 'page-enter'}>{children}</div>
+      <div className={animateEnter ? 'page-enter' : undefined}>{children}</div>
     </PageContentReady>
   );
 }

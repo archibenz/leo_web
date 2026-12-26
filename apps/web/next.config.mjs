@@ -8,8 +8,8 @@ const nextConfig = {
   output: 'standalone',
   // gzip отдаёт nginx — не держим zlib-буферы в Node и не дублируем Vary: Accept-Encoding.
   compress: false,
-  // Уменьшаем встроенный кеш Next (по умолчанию 50 MiB) под жёсткий лимит RAM.
-  cacheMaxMemorySize: 8 * 1024 * 1024,
+  // Увеличиваем лимит встроенного кеша Next (по умолчанию 50 MiB) с 8 до 32 MiB под текущий бюджет RAM.
+  cacheMaxMemorySize: 32 * 1024 * 1024,
   // Релиз в отчётах об ошибках — sha коммита сборки (scripts/release.mjs).
   env: {NEXT_PUBLIC_RELEASE: buildRelease()},
   devIndicators: false,
@@ -52,7 +52,7 @@ const nextConfig = {
     memoryBasedWorkersCount: true,
     preloadEntriesOnStart: false,
     webpackMemoryOptimizations: true,
-    imgOptConcurrency: 1,
+    imgOptConcurrency: 3,
     imgOptSequentialRead: true,
     optimizePackageImports: [
       '@icons-d2/react',
@@ -80,11 +80,19 @@ const nextConfig = {
   // sent to the locale-prefixed showcase before the matcher ever sees it.
   // Temporary (307) on purpose — White is a prototype; the entry may move/retire.
   async headers() {
-    const cacheHeader = [{key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800'}];
-    return ['/images/:path*', '/videos/:path*', '/logos/:path*'].map((source) => ({
-      source,
-      headers: cacheHeader,
-    }));
+    const assetCacheHeader = [
+      {key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000'},
+    ];
+    const iconCacheHeader = [
+      {key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800'},
+    ];
+    return [
+      ...['/images/:path*', '/videos/:path*', '/logos/:path*'].map((source) => ({
+        source,
+        headers: assetCacheHeader,
+      })),
+      {source: '/icons/:path*', headers: iconCacheHeader},
+    ];
   },
   async redirects() {
     return [

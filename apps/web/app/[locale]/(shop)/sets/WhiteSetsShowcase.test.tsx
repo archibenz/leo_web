@@ -177,4 +177,44 @@ describe('WhiteSetsShowcase', () => {
     expect(line.productId).toBe(worn.id);
     expect(line.slug).toBe(skirt.slug);
   });
+
+  it('prioritizes set #1 hero and eager-loads set #1 thumbnails while keeping later sets lazy', () => {
+    const firstSet = SF.sets[0]!;
+    const secondSet: WhiteSet = {
+      ...firstSet,
+      key: `${firstSet.key}-second`,
+      en: 'Second Look',
+      ru: 'Второй образ',
+    };
+    const {container} = renderSets('en', [firstSet, secondSet]);
+    const sections = container.querySelectorAll('main section');
+    expect(sections).toHaveLength(2);
+
+    const firstHero = sections[0]!.querySelector(`img[alt="${firstSet.en}"]`);
+    const secondHero = sections[1]!.querySelector(`img[alt="${secondSet.en}"]`);
+    expect(firstHero).not.toBeNull();
+    expect(secondHero).not.toBeNull();
+
+    // Set #1 hero is priority + fetchPriority="high" (not lazy).
+    expect(firstHero!.getAttribute('fetchpriority')).toBe('high');
+    expect(firstHero!.getAttribute('loading')).not.toBe('lazy');
+    expect(firstHero!.getAttribute('sizes')).toBe('(max-width: 1024px) 100vw, (max-width: 1400px) 46vw, 640px');
+
+    // Later set heroes stay lazy without high fetchPriority.
+    expect(secondHero!.getAttribute('fetchpriority')).toBeNull();
+    expect(secondHero!.getAttribute('loading')).toBe('lazy');
+
+    // Set #1 item thumbnails are eager with tightened desktop sizes; later sets stay lazy.
+    const firstThumbs = sections[0]!.querySelectorAll('ul img');
+    const secondThumbs = sections[1]!.querySelectorAll('ul img');
+    expect(firstThumbs.length).toBeGreaterThan(0);
+    expect(secondThumbs.length).toBeGreaterThan(0);
+    for (const img of firstThumbs) {
+      expect(img.getAttribute('loading')).toBe('eager');
+      expect(img.getAttribute('sizes')).toBe('(max-width: 1024px) 64px, (max-width: 1400px) 22vw, 310px');
+    }
+    for (const img of secondThumbs) {
+      expect(img.getAttribute('loading')).toBe('lazy');
+    }
+  });
 });

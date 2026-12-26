@@ -1,8 +1,8 @@
 import type {Metadata} from 'next';
 import type {ReactNode} from 'react';
 import {cookies} from 'next/headers';
-import {NextIntlClientProvider} from 'next-intl';
 import {getMessages} from 'next-intl/server';
+import {AdminIntlProvider} from '../../../components/i18n/AdminIntlProvider';
 import {AuthProvider} from '../../../contexts';
 import Toaster from '../../../components/Toaster';
 import AdminLayout from '../../../components/admin/AdminLayout';
@@ -60,7 +60,7 @@ export default async function AdminRouteLayout({
   const initialSidebarOpen = resolveInitialSidebarOpen(cookieStore.get(SIDEBAR_COOKIE_NAME)?.value);
   return (
     <div data-admin-shell="" className="contents">
-      <NextIntlClientProvider locale={locale} messages={pickAdminMessages(messages)}>
+      <AdminIntlProvider locale={locale} messages={pickAdminMessages(messages)}>
         <DesktopOnlyStub />
         <div data-admin-desktop="" className="hidden lg:contents">
           <AuthProvider>
@@ -68,7 +68,7 @@ export default async function AdminRouteLayout({
             <Toaster />
           </AuthProvider>
         </div>
-      </NextIntlClientProvider>
+      </AdminIntlProvider>
     </div>
   );
 }

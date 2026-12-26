@@ -5,6 +5,7 @@ import WhiteProductCard from './WhiteProductCard';
 import {removeWhiteFavourite} from '../../hooks/useWhiteFavourites';
 import {removeFromWhiteBag} from '../../hooks/useWhiteBag';
 import {STOREFRONT_FIXTURE} from '../../lib/catalogue/fixture';
+import {WARM_BLUR_DATA_URL} from '../../lib/imageBlur';
 
 // Quick Add is gated on stock, and the catalogue currently reports everything as
 // unavailable (no stock source yet). These tests cover the add mechanics, so
@@ -194,6 +195,51 @@ describe('WhiteProductCard image loading', () => {
     expect(container.querySelectorAll('img')).toHaveLength(1);
     fireEvent.pointerEnter(card, {pointerType: 'mouse'});
     expect(container.querySelectorAll('img')).toHaveLength(2);
+  });
+
+  it('omits the .wv-tiles shutter overlay and applies the warm blur placeholder', () => {
+    expect(WARM_BLUR_DATA_URL.startsWith('data:image/svg+xml;base64,')).toBe(true);
+    expect(WARM_BLUR_DATA_URL.length).toBeLessThan(220);
+
+    const {container} = renderCard(<WhiteProductCard locale="en" product={PRODUCT} />);
+    expect(container.querySelector('.wv-tiles')).toBeNull();
+    const img = container.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img!.style.backgroundImage).toContain('data:image/svg+xml');
+  });
+
+  it('sets fetchpriority="high" only when priority is set', () => {
+    const {container, rerender} = renderCard(<WhiteProductCard locale="en" product={PRODUCT} />);
+    expect(container.querySelector('img')!.getAttribute('fetchpriority')).toBeNull();
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={{white: {card: enMessages.white.card}}}>
+        <WhiteProductCard locale="en" product={PRODUCT} priority />
+      </NextIntlClientProvider>,
+    );
+    expect(container.querySelector('img')!.getAttribute('fetchpriority')).toBe('high');
+  });
+
+  it('defaults rise to false and never adds wv-rise/wv-delay-* when priority or eager is set', () => {
+    const {container, rerender} = renderCard(<WhiteProductCard locale="en" product={PRODUCT} />);
+    const card = () => container.querySelector('.wv-card')!;
+    expect(card().className).not.toMatch(/\bwv-(rise|delay-)/);
+
+    for (const props of [{rise: true, priority: true}, {rise: true, eager: true}]) {
+      rerender(
+        <NextIntlClientProvider locale="en" messages={{white: {card: enMessages.white.card}}}>
+          <WhiteProductCard locale="en" product={PRODUCT} {...props} />
+        </NextIntlClientProvider>,
+      );
+      expect(card().className).not.toMatch(/\bwv-(rise|delay-)/);
+    }
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={{white: {card: enMessages.white.card}}}>
+        <WhiteProductCard locale="en" product={PRODUCT} rise />
+      </NextIntlClientProvider>,
+    );
+    expect(card().className).toMatch(/\bwv-rise\b/);
   });
 });
 

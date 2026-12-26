@@ -32,6 +32,7 @@ import {hydrateViaCookieNotice, openWhite} from '../fixtures/white';
 
 const HERO = STOREFRONT_FIXTURE.sections.find((s) => s.layout === 'hero')!;
 const SETS = STOREFRONT_FIXTURE.sections.find((s) => s.layout === 'sets-teaser')!;
+const SETS_POSTER = SETS.posterUrl === '/images/white/sets-static.jpg' ? '/images/white/sets-static.webp' : SETS.posterUrl!;
 
 const NARROW = {width: 390, height: 844};
 const WIDE = {width: 1440, height: 900};
@@ -42,7 +43,10 @@ const WIDE = {width: 1440, height: 900};
 const SETTLE_MS = 2_000;
 
 test.describe('hero waits for visible content', () => {
-  for (const hiddenStyle of ['display:none', 'paused page-enter animation']) {
+  // Initial cold load intentionally omits .page-enter (ShopTemplate only
+  // animates subsequent soft navigations), so hold visibility directly via
+  // display:none or opacity:0 while WhiteHeroVideo schedules deferred load.
+  for (const hiddenStyle of ['display:none', 'opacity:0']) {
     test(`preloads at time zero behind ${hiddenStyle} and starts from the beginning after reveal`, async ({page}) => {
       await page.setViewportSize(WIDE);
       await page.addInitScript(() => {
@@ -67,7 +71,7 @@ test.describe('hero waits for visible content', () => {
         const nonce = html.match(/nonce="([^"]+)"/)?.[1] ?? '';
         const hold = hiddenStyle === 'display:none'
           ? '#wv-main{display:none!important}'
-          : '.page-enter{animation-play-state:paused!important}';
+          : '#wv-main{opacity:0!important}';
         await route.fulfill({response, body: html.replace('<head>', `<head><style id="hero-reveal-hold" nonce="${nonce}">${hold}</style>`)});
       });
       await openWhite(page, '/ru');
@@ -133,7 +137,7 @@ test.describe('collection media waits for the viewer', () => {
       }, top);
 
       await placeVideo(viewport.height + 100);
-      await expect(video).toHaveAttribute('poster', SETS.posterUrl!);
+      await expect(video).toHaveAttribute('poster', SETS_POSTER);
       await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
       await page.waitForTimeout(1_000);
       const waiting = await video.evaluate((element: HTMLVideoElement) => ({
@@ -172,7 +176,7 @@ test.describe('collection media waits for the viewer', () => {
     await hydrateViaCookieNotice(page);
     const video = page.locator('#wv-atelier video');
     await video.scrollIntoViewIfNeeded();
-    await expect(video).toHaveAttribute('poster', SETS.posterUrl!);
+    await expect(video).toHaveAttribute('poster', SETS_POSTER);
     await page.waitForTimeout(SETTLE_MS);
     expect(await video.evaluate((element: HTMLVideoElement) => ({paused: element.paused, time: element.currentTime})))
       .toEqual({paused: true, time: 0});

@@ -1,6 +1,6 @@
 'use client';
 
-import {Suspense, type ReactNode} from 'react';
+import {Suspense, useEffect, useState, type ReactNode} from 'react';
 import {usePathname, useSearchParams} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {useWhiteBag} from '../../hooks/useWhiteBag';
@@ -38,30 +38,13 @@ function MobileSearchButton() {
   );
 }
 
-function WhiteChromeHeaderWithQuery({
-  locale,
-  onShop,
-  currentAction,
-  favCount,
-  count,
-}: {
-  locale: string;
-  onShop: boolean;
-  currentAction?: 'favourites' | 'bag';
-  favCount: number;
-  count: number;
-}) {
+function ShopCatReader({onCat}: {onCat: (cat: string) => void}) {
   const searchParams = useSearchParams();
-  const activeCat = onShop ? (searchParams.get('cat') ?? 'all') : null;
-  return (
-    <WhiteHeader
-      locale={locale}
-      activeCat={activeCat ?? undefined}
-      left={null}
-      mobileLeft={<MobileSearchButton />}
-      right={<WhiteHeaderActions locale={locale} favCount={favCount} count={count} current={currentAction} search />}
-    />
-  );
+  const cat = searchParams.get('cat') ?? 'all';
+  useEffect(() => {
+    onCat(cat);
+  }, [cat, onCat]);
+  return null;
 }
 
 export default function WhiteChrome({locale, socials, children}: {locale: string; socials: readonly SocialLink[]; children: ReactNode}) {
@@ -69,27 +52,25 @@ export default function WhiteChrome({locale, socials, children}: {locale: string
   const {count: favCount} = useWhiteFavourites();
   const pathname = usePathname();
   const onShop = /^\/[^/]+\/shop(?:\/|$)/.test(pathname);
+  const [shopCat, setShopCat] = useState<string | undefined>(undefined);
   const currentAction: 'favourites' | 'bag' | undefined =
     /^\/[^/]+\/favourites(?:\/|$)/.test(pathname)
       ? 'favourites'
       : /^\/[^/]+\/bag(?:\/|$)/.test(pathname)
         ? 'bag'
         : undefined;
-  const headerFallback = (
-    <WhiteHeader
-      locale={locale}
-      left={null}
-      mobileLeft={<MobileSearchButton />}
-      right={<WhiteHeaderActions locale={locale} favCount={favCount} count={count} current={currentAction} search />}
-    />
-  );
 
   return (
     <WhiteSearchProvider locale={locale}>
       <div className="wv-root relative flex min-h-screen flex-col font-sans antialiased" style={{background: BG, color: INK}}>
-        <Suspense fallback={headerFallback}>
-          <WhiteChromeHeaderWithQuery locale={locale} onShop={onShop} currentAction={currentAction} favCount={favCount} count={count} />
-        </Suspense>
+        <Suspense fallback={null}>{onShop ? <ShopCatReader onCat={setShopCat} /> : null}</Suspense>
+        <WhiteHeader
+          locale={locale}
+          activeCat={onShop ? (shopCat ?? 'all') : undefined}
+          left={null}
+          mobileLeft={<MobileSearchButton />}
+          right={<WhiteHeaderActions locale={locale} favCount={favCount} count={count} current={currentAction} search />}
+        />
         {/* wv-page: граница «страница, не шапка и не подвал» для e2e (см.
             e2e/tests/12-edit-switch.spec.ts) — режим правки не имеет права
             менять шапку, и спека проверяет это по области, а не по словам. */}

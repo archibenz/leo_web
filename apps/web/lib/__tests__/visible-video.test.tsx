@@ -86,7 +86,7 @@ describe('the collection video plays only while visible', () => {
     load.mockClear();
     intersect(sets, true, false);
 
-    expect(sets).toHaveAttribute('poster', '/images/white/sets-static.jpg');
+    expect(sets).toHaveAttribute('poster', '/images/white/sets-static.webp');
     expect(play).not.toHaveBeenCalled();
     expect(sets.preload).toBe('auto');
     expect(load.mock.contexts).toContain(sets);
@@ -129,7 +129,7 @@ describe('the collection video plays only while visible', () => {
     intersect(hero, true, true);
     intersect(sets, true, true);
     expect(hero).not.toHaveAttribute('src');
-    expect(sets).toHaveAttribute('poster', '/images/white/sets-static.jpg');
+    expect(sets).toHaveAttribute('poster', '/images/white/sets-static.webp');
     expect(play).not.toHaveBeenCalled();
     expect(load).not.toHaveBeenCalled();
   });

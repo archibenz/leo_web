@@ -19,6 +19,7 @@ import {INK, INK_INV, MUTED, HAIR, SIGNAL} from '../../wv-palette';
 import {WhiteFavHeart, WhiteArrow} from '../../wv-icons';
 import {WHITE_SIZES, findProductByKey, whiteInStock, whiteAvailability, whitePrice} from '../../../../lib/catalogue/select';
 import {isRenderableImageSrc, keepRenderableImages} from '../../../../lib/imageHost';
+import {WARM_BLUR_DATA_URL} from '../../../../lib/imageBlur';
 import type {WhiteProduct, WhiteSet} from '../../../../lib/catalogue/types';
 import EditableBlock from '../../../../components/editor/EditableBlock';
 
@@ -356,7 +357,7 @@ export default function WhitePdpShowcase({
               px-6 gutter (-mx-6) and the frames butt together seamlessly
               (gap-0). The gutter and the small gap return at sm, where the
               gallery sits inside the two-column layout. */}
-          <div ref={galleryRef} className="wv-rise -mx-6 flex scroll-mt-20 flex-col gap-0 sm:mx-0 sm:gap-2">
+          <div ref={galleryRef} className="-mx-6 flex scroll-mt-20 flex-col gap-0 sm:mx-0 sm:gap-2">
             {gallery.map((src, i) => (
               <button
                 key={i}
@@ -366,15 +367,18 @@ export default function WhitePdpShowcase({
                   setZoomed(true);
                 }}
                 aria-label={`${t('zoomImage')} ${i + 1}`}
-                className="wv-zoom relative block aspect-[2/3] w-full overflow-hidden"
+                className="wv-ph wv-zoom relative block aspect-[2/3] w-full overflow-hidden"
               >
                 <Image
                   src={src}
                   alt={frameAlt(i)}
                   fill
                   {...(i === 0 ? {priority: true} : {loading: 'lazy' as const})}
-                  quality={90}
-                  sizes="(max-width: 1024px) 100vw, 560px"
+                  fetchPriority={i === 0 ? 'high' : undefined}
+                  quality={75}
+                  placeholder="blur"
+                  blurDataURL={WARM_BLUR_DATA_URL}
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 92vw, 680px"
                   className="object-cover"
                 />
               </button>
@@ -382,7 +386,7 @@ export default function WhitePdpShowcase({
           </div>
 
           {/* Info */}
-          <div className="wv-rise wv-delay-1 lg:sticky lg:top-24 lg:self-start lg:pt-6">
+          <div className="lg:sticky lg:top-24 lg:self-start lg:pt-6">
             <p className="text-[11px] uppercase tracking-[0.3em]" style={{color: MUTED}}>{t('season')}</p>
             {/* Точка правки названия модели — там же, где покупатель его
                 читает. Тот же модельный target, что и у описания ниже: обе
@@ -599,7 +603,7 @@ export default function WhitePdpShowcase({
           </div>
           <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 pb-10 sm:gap-x-6 lg:grid-cols-4">
             {lookItems.map((pr, i) => (
-              <WhiteProductCard key={pr.key} locale={locale} product={pr} index={i} quickAdd />
+              <WhiteProductCard key={pr.key} locale={locale} product={pr} index={i} quickAdd rise={false} imageSizes="(max-width: 1024px) 50vw, 25vw" />
             ))}
           </div>
         </section>
@@ -614,7 +618,7 @@ export default function WhitePdpShowcase({
             </h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-6 lg:grid-cols-4">
               {related.map((p) => (
-                <WhiteProductCard key={p.key} locale={locale} product={p} />
+                <WhiteProductCard key={p.key} locale={locale} product={p} rise={false} imageSizes="(max-width: 1024px) 50vw, 25vw" />
               ))}
             </div>
           </div>
@@ -672,7 +676,9 @@ export default function WhitePdpShowcase({
                       alt={frameAlt(i)}
                       fill
                       {...(i === activeImg ? {priority: true} : Math.abs(i - activeImg) === 1 ? {loading: 'eager' as const} : {loading: 'lazy' as const})}
-                      quality={90}
+                      quality={85}
+                      placeholder="blur"
+                      blurDataURL={WARM_BLUR_DATA_URL}
                       sizes="92vw"
                       className="object-contain"
                     />

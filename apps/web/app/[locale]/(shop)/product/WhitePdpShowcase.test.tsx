@@ -196,3 +196,61 @@ describe('WhitePdpShowcase — no made-up size guide', () => {
     }
   });
 });
+
+describe('WhitePdpShowcase media & paint contract', () => {
+  it('omits wv-rise on gallery/info columns and renders gallery frames with wv-ph, blur, q=75, and hero fetchPriority', () => {
+    const {container} = renderPdp(MULTI_PRODUCT);
+
+    expect(container.querySelector('.wv-rise')).toBeNull();
+    expect(container.querySelector('.wv-delay-1')).toBeNull();
+
+    const zoomButtons = screen.getAllByRole('button', {name: /zoom image/i});
+    expect(zoomButtons).toHaveLength(GALLERY_LEN);
+    for (const btn of zoomButtons) {
+      expect(btn).toHaveClass('wv-ph');
+    }
+
+    const galleryImgs = zoomButtons.map((btn) => btn.querySelector('img')!);
+    expect(galleryImgs[0]!.getAttribute('fetchpriority')).toBe('high');
+    expect(galleryImgs[0]!.getAttribute('loading')).not.toBe('lazy');
+    for (let i = 0; i < galleryImgs.length; i++) {
+      const img = galleryImgs[i]!;
+      expect(img.getAttribute('sizes')).toBe('(max-width: 640px) 100vw, (max-width: 1024px) 92vw, 680px');
+      expect(img.getAttribute('src')).toContain('q=75');
+      expect(img.style.backgroundImage).toContain('data:image/svg+xml');
+      if (i > 0) {
+        expect(img.getAttribute('fetchpriority')).toBeNull();
+        expect(img.getAttribute('loading')).toBe('lazy');
+      }
+    }
+  });
+
+  it('renders lightbox images with q=85 and warm blur placeholder', async () => {
+    const user = userEvent.setup();
+    renderPdp(MULTI_PRODUCT);
+    await user.click((await screen.findAllByRole('button', {name: /zoom image/i}))[0]!);
+
+    const dialog = await screen.findByRole('dialog');
+    const lbImgs = [...dialog.querySelectorAll('img')];
+    expect(lbImgs).toHaveLength(GALLERY_LEN);
+    for (const img of lbImgs) {
+      expect(img.getAttribute('src')).toContain('q=85');
+      expect(img.getAttribute('sizes')).toBe('92vw');
+      expect(img.style.backgroundImage).toContain('data:image/svg+xml');
+    }
+  });
+
+  it('passes compact 25vw/50vw imageSizes and rise={false} to lookItems and related cards without .wv-tiles', () => {
+    const {container} = renderPdp(PRODUCTS[0]!);
+    const cards = [...container.querySelectorAll('.wv-card')];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(container.querySelector('.wv-tiles')).toBeNull();
+    for (const card of cards) {
+      expect(card.className).not.toMatch(/\bwv-(rise|delay-)/);
+      const img = card.querySelector('img');
+      if (img) {
+        expect(img.getAttribute('sizes')).toBe('(max-width: 1024px) 50vw, 25vw');
+      }
+    }
+  });
+});
